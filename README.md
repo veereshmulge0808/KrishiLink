@@ -2,23 +2,19 @@
 
 > A full-stack agri-logistics platform connecting **smallholder farmers** across Karnataka with **bulk buyers** in Bengaluru through a network of **village mini hubs**, a **central Bengaluru hub**, **ML price/demand forecasting**, and **Google OR-Tools + OSRM route optimization**.
 
-![React](https://img.shields.io/badge/Frontend-React%2018%20%2B%20TypeScript%20%2B%20Vite-61DAFB?style=flat-square&logo=react&logoColor=black)
-![FastAPI](https://img.shields.io/badge/Core%20API-FastAPI%20%2B%20SQLAlchemy%202-009688?style=flat-square&logo=fastapi&logoColor=white)
-![ML](https://img.shields.io/badge/ML%20%26%20Routing-LightGBM%20%2B%20OR--Tools%20%2B%20OSRM-FF6F00?style=flat-square)
-![Database](https://img.shields.io/badge/Database-PostgreSQL%20%2B%20PostGIS%20%7C%20SQLite-336791?style=flat-square&logo=postgresql&logoColor=white)
-![Maps](https://img.shields.io/badge/Maps-Leaflet%20%2B%20OpenStreetMap-199900?style=flat-square&logo=leaflet&logoColor=white)
+**Tech Stack:** React 18 · TypeScript · Vite · FastAPI · SQLAlchemy 2 · LightGBM · Google OR-Tools · OSRM · Leaflet · PostgreSQL/PostGIS · SQLite
 
 ---
 
 ## System Architecture
 
-KrishiLink runs as a three-service local stack behind a single Core API gateway (`http://localhost:8000`):
+KrishiLink runs as a three-service stack behind a single Core API gateway (port `8000`):
 
 ```mermaid
 flowchart LR
-    Web["React + Vite + Leaflet UI<br/>http://localhost:5173"] -->|REST / JWT| Core["FastAPI Core Gateway<br/>http://localhost:8000"]
+    Web["React + Vite + Leaflet UI<br/>Port 5173"] -->|REST / JWT| Core["FastAPI Core Gateway<br/>Port 8000"]
     Core -->|SQLAlchemy 2 / Alembic| DB[("PostgreSQL + PostGIS<br/>or SQLite krishilink.db")]
-    Core -->|Proxies /pricing, /demand, /ml, /routing| ML["ML & OR-Tools Worker<br/>http://127.0.0.1:8001"]
+    Core -->|Proxies /pricing, /demand, /ml, /routing| ML["ML & OR-Tools Worker<br/>Port 8001"]
     ML -->|Road Matrix & Polylines| OSRM["OSRM Routing Engine<br/>(OpenStreetMap)"]
 ```
 
@@ -159,11 +155,10 @@ npm run dev -- --port 5173
 npm run dev -- --port 5173
 ```
 
-### Live Service URLs
-- **Frontend App:** http://localhost:5173
-- **Core API Swagger Docs:** http://localhost:8000/docs
-- **Core API Health:** http://localhost:8000/api/v1/health
-- **ML & Routing Worker Health:** http://127.0.0.1:8001/health
+### Service Ports
+- **Frontend App:** Vite dev server on port `5173`
+- **Core API Gateway & Swagger Docs:** FastAPI on port `8000` (`/docs` and `/api/v1/health`)
+- **ML & Routing Worker:** FastAPI worker on port `8001` (`/health`)
 
 ---
 
@@ -183,7 +178,7 @@ All 5 roles are pre-seeded for local testing (universal password: **`123456`**).
 
 ## Key API Endpoints
 
-All frontend traffic targets the unified Core API Gateway (`http://localhost:8000/api/v1`):
+All frontend traffic targets the unified Core API Gateway (`/api/v1` on port `8000`):
 
 | Domain | Method & Path | Purpose |
 |---|---|---|
