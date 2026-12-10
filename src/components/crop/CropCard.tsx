@@ -56,7 +56,7 @@ export const CropCard: React.FC<CropCardProps> = ({
         {/* Icon & Name */}
         <div className="flex flex-col items-center py-1 text-center">
           <div className="p-2 rounded-2xl bg-slate-50 dark:bg-slate-800/80 mb-2 group-hover:scale-105 transition-transform flex items-center justify-center">
-            <CropIcon emoji={crop.image_emoji} cropId={crop.id} size="lg" />
+            <CropIcon emoji={crop.image_emoji} cropId={crop.id} name={crop.name_en} size="lg" />
           </div>
           
           <h4 className="font-extrabold text-slate-900 text-sm sm:text-base leading-snug line-clamp-2 min-h-[38px] flex items-center justify-center dark:text-white">

@@ -94,7 +94,7 @@ export const FarmerToday: React.FC = () => {
               onClick={() => handleOpenCropSheet(crop)}
               className="p-4 rounded-3xl bg-white dark:bg-slate-900 border-2 border-slate-200/80 hover:border-emerald-500 hover:shadow-md transition-all cursor-pointer flex flex-col items-center text-center select-none active:scale-95 min-h-[140px] justify-between"
             >
-              <CropIcon emoji={crop.image_emoji} cropId={crop.id} size="xl" className="mb-1" />
+              <CropIcon emoji={crop.image_emoji} cropId={crop.id} name={crop.name_en} size="xl" className="mb-1" />
               <div>
                 <h4 className="font-black text-base sm:text-lg text-slate-900 dark:text-white leading-tight">
                   {isKn ? crop.name_kn : crop.name_en}

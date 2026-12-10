@@ -57,6 +57,44 @@ function ChangeMapView({ center, zoom }: { center: [number, number]; zoom?: numb
   useEffect(() => {
     map.setView(center, zoom || map.getZoom());
   }, [center, zoom, map]);
+  useEffect(() => {
+    const timer = setTimeout(() => map.invalidateSize(), 120);
+    const container = map.getContainer();
+    const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(() => map.invalidateSize()) : null;
+    if (ro && container) ro.observe(container);
+    return () => {
+      clearTimeout(timer);
+      ro?.disconnect();
+    };
+  }, [map]);
+  return null;
+}
+
+function FitRouteBounds({
+  optimizedRoutes,
+  selectedVehicleId,
+}: {
+  optimizedRoutes: OptimizedRoute[];
+  selectedVehicleId?: string | null;
+}) {
+  const map = useMap();
+  useEffect(() => {
+    const activeRoutes = selectedVehicleId
+      ? optimizedRoutes.filter((r) => r.vehicle_id === selectedVehicleId)
+      : optimizedRoutes;
+    const pts: [number, number][] = [];
+    for (const r of activeRoutes) {
+      for (const [lon, lat] of r.geometry || []) {
+        pts.push([lat, lon]);
+      }
+      for (const s of r.stops || []) {
+        pts.push([s.lat, s.lon]);
+      }
+    }
+    if (pts.length >= 2) {
+      map.fitBounds(L.latLngBounds(pts), { padding: [32, 32], maxZoom: 13 });
+    }
+  }, [optimizedRoutes, selectedVehicleId, map]);
   return null;
 }
 
@@ -192,6 +230,7 @@ export const LiveMap: React.FC<LiveMapProps> = ({
         className="h-full w-full z-0"
       >
         <ChangeMapView center={activeCenter} />
+        <FitRouteBounds optimizedRoutes={optimizedRoutes} selectedVehicleId={selectedVehicleId} />
         <CustomZoomControls initialCenter={activeCenter} initialZoom={zoom} />
 
         <TileLayer
@@ -254,18 +293,26 @@ export const LiveMap: React.FC<LiveMapProps> = ({
           )
         )}
 
-        {/* Numbered Stops along this route */}
+        {/* Numbered Stops along this route (visited stops disappear once truck moves forward) */}
         {layers.stops &&
           route.stops.map((stop) => {
+            const isCompleted = sim?.completed_stop_ids?.includes(stop.stop_id);
+            if (isCompleted) return null;
+
+            const isDwelling = sim?.dwelling_stop_id === stop.stop_id;
             const isNextStop = sim?.next_stop_id === stop.stop_id && !sim.is_finished;
+            const pinColor = isDwelling
+              ? '#D97706'
+              : isNextStop
+              ? '#DC2626'
+              : color;
+            const pinLabel = String(stop.sequence);
+
             return (
               <Marker
                 key={`${route.vehicle_id}-${stop.stop_id}`}
                 position={[stop.lat, stop.lon]}
-                icon={createCustomIcon(
-                  isNextStop ? '#DC2626' : color,
-                  String(stop.sequence)
-                )}
+                icon={createCustomIcon(pinColor, pinLabel)}
               >
                 <Popup>
                   <div className="p-1 text-xs">
@@ -273,10 +320,17 @@ export const LiveMap: React.FC<LiveMapProps> = ({
                       #{stop.sequence} {stop.name}
                     </p>
                     <p className="text-slate-600">Assigned: {route.vehicle_id}</p>
-                    <p className="text-slate-600">Load: {stop.demand_kg} kg</p>
+                    <p className="text-slate-600">
+                      Load: {stop.demand_kg} kg • Service: {stop.service_minutes ?? 10} min
+                    </p>
                     <p className="text-emerald-700 font-semibold">
                       ML ETA: {stop.eta} ({stop.window})
                     </p>
+                    {isDwelling && (
+                      <span className="inline-block mt-1 px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 font-bold">
+                        ⏳ Servicing at stop
+                      </span>
+                    )}
                   </div>
                 </Popup>
               </Marker>
@@ -292,7 +346,14 @@ export const LiveMap: React.FC<LiveMapProps> = ({
             <Popup>
               <div className="p-1 text-xs">
                 <p className="font-bold text-blue-700 text-sm">🚚 {sim.vehicle_id}</p>
-                <p>Speed: {sim.speed_kmh} km/h • Progress: {sim.progress_pct}%</p>
+                <p>
+                  {sim.dwelling_stop_id
+                    ? '⏳ Servicing stop (0 km/h)'
+                    : sim.is_finished
+                    ? '✅ Returned to hub'
+                    : `Speed: ${sim.speed_kmh} km/h`}
+                  {' • '}Progress: {sim.progress_pct}%
+                </p>
                 <p>Next: <strong>{sim.next_stop_name}</strong></p>
                 <p className="font-semibold text-emerald-600">
                   Remaining: {sim.remaining_km} km ({sim.eta_minutes} min)

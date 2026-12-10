@@ -1,13 +1,13 @@
 {
-  "delivery_date": "2026-11-21",
-  "published_at": "2026-11-20T07:40:44.507416+00:00",
+  "delivery_date": "2026-12-11",
+  "published_at": "2026-12-10T14:13:12.633253+00:00",
   "counts": {
     "price_bands": 55,
     "demand_forecasts": 50,
     "demand_curve_points": 35
   },
   "meta": {
-    "as_of_date": "2026-11-20",
+    "as_of_date": "2026-12-10",
     "quality_report": {
       "market_prices": {
         "raw_rows": 7300,

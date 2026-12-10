@@ -55,7 +55,7 @@ export const LandingPage: React.FC = () => {
         'In-Place Delivery Address Switching',
       ],
       icon: <ShoppingBag className="h-6 w-6 text-emerald-600" />,
-      path: '/buyer',
+      path: '/auth/login?role=buyer',
       cta: 'Enter Buyer Market',
       accentColor: 'border-emerald-500/40 hover:border-emerald-500 hover:ring-2 hover:ring-emerald-500/20',
       btnColor: 'bg-emerald-600 hover:bg-emerald-700 text-white',
@@ -76,7 +76,7 @@ export const LandingPage: React.FC = () => {
         'Instant UPI / Bank Account Payouts',
       ],
       icon: <Sprout className="h-6 w-6 text-amber-600" />,
-      path: '/farmer',
+      path: '/auth/login?role=farmer',
       cta: 'Open Farmer Portal (ಕೃಷಿ)',
       accentColor: 'border-amber-500/40 hover:border-amber-500 hover:ring-2 hover:ring-amber-500/20',
       btnColor: 'bg-emerald-700 hover:bg-emerald-800 text-white',
@@ -97,7 +97,7 @@ export const LandingPage: React.FC = () => {
         'Offline Queue & Instant Auto-Sync',
       ],
       icon: <Truck className="h-6 w-6 text-blue-600" />,
-      path: '/driver',
+      path: '/auth/login?role=driver',
       cta: 'Launch Driver Console',
       accentColor: 'border-blue-500/40 hover:border-blue-500 hover:ring-2 hover:ring-blue-500/20',
       btnColor: 'bg-blue-600 hover:bg-blue-700 text-white',
@@ -118,7 +118,7 @@ export const LandingPage: React.FC = () => {
         'Audit Log & ML Price Publish Control',
       ],
       icon: <Shield className="h-6 w-6 text-purple-600" />,
-      path: '/admin',
+      path: '/auth/login?role=admin',
       cta: 'Open Admin Control Tower',
       accentColor: 'border-purple-500/40 hover:border-purple-500 hover:ring-2 hover:ring-purple-500/20',
       btnColor: 'bg-slate-900 hover:bg-black text-white dark:bg-white dark:text-slate-900',
@@ -763,17 +763,6 @@ export const LandingPage: React.FC = () => {
           </div>
         </div>
       </section>
-
-      {/* =========================================================================
-          FLOATING DEMO SWITCHER BAR
-          ========================================================================= */}
-      <div className="bg-white dark:bg-slate-900 py-3.5 px-4 border-t border-slate-200 dark:border-slate-800 flex flex-col sm:flex-row items-center justify-center gap-3">
-        <span className="text-xs font-black uppercase tracking-wider text-slate-500 flex items-center gap-1.5">
-          <Sparkles className="h-4 w-4 text-amber-500" />
-          <span>Switch Dashboard View Directly:</span>
-        </span>
-        <RoleSwitcher />
-      </div>
 
       {/* =========================================================================
           FOOTER

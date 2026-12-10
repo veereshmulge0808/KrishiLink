@@ -113,7 +113,7 @@ export const Pricing: React.FC = () => {
               }`}
             >
               <Radio className="h-3 w-3" />
-              {isLiveML ? 'Live ML (localhost:8001)' : 'Demo Fallback'}
+              {isLiveML ? 'Live ML (Core API)' : 'Demo Fallback'}
             </span>
           </div>
           <p className="text-xs text-slate-500 mt-1">
