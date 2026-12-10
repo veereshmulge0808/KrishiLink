@@ -89,7 +89,7 @@ export const router = createBrowserRouter([
   {
     path: '/buyer',
     element: (
-      <RoleGuard allowedRoles={['buyer', 'admin']}>
+      <RoleGuard allowedRoles={['buyer']}>
         <BuyerLayout />
       </RoleGuard>
     ),
@@ -108,7 +108,7 @@ export const router = createBrowserRouter([
   {
     path: '/farmer',
     element: (
-      <RoleGuard allowedRoles={['farmer', 'admin']}>
+      <RoleGuard allowedRoles={['farmer']}>
         <FarmerLayout />
       </RoleGuard>
     ),
@@ -125,7 +125,7 @@ export const router = createBrowserRouter([
   {
     path: '/driver',
     element: (
-      <RoleGuard allowedRoles={['driver', 'admin']}>
+      <RoleGuard allowedRoles={['driver']}>
         <DriverLayout />
       </RoleGuard>
     ),

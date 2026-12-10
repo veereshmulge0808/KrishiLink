@@ -61,11 +61,6 @@ export const FarmerLayout: React.FC = () => {
         </div>
       </header>
 
-      {/* Demo Role Switcher */}
-      <div className="bg-slate-100 dark:bg-slate-800/80 px-3 py-1.5 flex justify-center border-b border-slate-200 dark:border-slate-700">
-        <RoleSwitcher />
-      </div>
-
       {/* Main Outlet */}
       <main className="flex-1 pb-24 p-4 overflow-y-auto">
         <Outlet />

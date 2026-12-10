@@ -1,282 +1,282 @@
 [
   {
     "hub_id": "hub_blr_main",
-    "delivery_date": "2026-11-21",
+    "delivery_date": "2026-12-11",
     "hour_ist": "04:00",
-    "q10_kg": 158.12,
-    "q50_kg": 181.26,
-    "q90_kg": 204.16
+    "q10_kg": 159.12,
+    "q50_kg": 183.75,
+    "q90_kg": 205.12
   },
   {
     "hub_id": "hub_blr_main",
-    "delivery_date": "2026-11-21",
+    "delivery_date": "2026-12-11",
     "hour_ist": "05:00",
-    "q10_kg": 395.3,
-    "q50_kg": 453.14,
-    "q90_kg": 510.4
+    "q10_kg": 397.81,
+    "q50_kg": 459.38,
+    "q90_kg": 512.81
   },
   {
     "hub_id": "hub_blr_main",
-    "delivery_date": "2026-11-21",
+    "delivery_date": "2026-12-11",
     "hour_ist": "06:00",
-    "q10_kg": 711.54,
-    "q50_kg": 815.66,
-    "q90_kg": 918.73
+    "q10_kg": 716.05,
+    "q50_kg": 826.88,
+    "q90_kg": 923.05
   },
   {
     "hub_id": "hub_blr_main",
-    "delivery_date": "2026-11-21",
+    "delivery_date": "2026-12-11",
     "hour_ist": "07:00",
-    "q10_kg": 1075.21,
-    "q50_kg": 1232.55,
-    "q90_kg": 1388.3
+    "q10_kg": 1082.03,
+    "q50_kg": 1249.5,
+    "q90_kg": 1394.84
   },
   {
     "hub_id": "hub_blr_main",
-    "delivery_date": "2026-11-21",
+    "delivery_date": "2026-12-11",
     "hour_ist": "08:00",
-    "q10_kg": 1359.82,
-    "q50_kg": 1558.81,
-    "q90_kg": 1755.79
+    "q10_kg": 1368.45,
+    "q50_kg": 1580.25,
+    "q90_kg": 1764.06
   },
   {
     "hub_id": "hub_blr_main",
-    "delivery_date": "2026-11-21",
+    "delivery_date": "2026-12-11",
     "hour_ist": "09:00",
-    "q10_kg": 1517.94,
-    "q50_kg": 1740.07,
-    "q90_kg": 1959.96
+    "q10_kg": 1527.57,
+    "q50_kg": 1764.0,
+    "q90_kg": 1969.18
   },
   {
     "hub_id": "hub_blr_main",
-    "delivery_date": "2026-11-21",
+    "delivery_date": "2026-12-11",
     "hour_ist": "10:00",
-    "q10_kg": 1581.19,
-    "q50_kg": 1812.57,
-    "q90_kg": 2041.62
+    "q10_kg": 1591.22,
+    "q50_kg": 1837.5,
+    "q90_kg": 2051.23
   },
   {
     "hub_id": "hub_hsr",
-    "delivery_date": "2026-11-21",
+    "delivery_date": "2026-12-11",
     "hour_ist": "04:00",
-    "q10_kg": 71.42,
-    "q50_kg": 82.33,
-    "q90_kg": 92.68
+    "q10_kg": 71.46,
+    "q50_kg": 81.71,
+    "q90_kg": 92.09
   },
   {
     "hub_id": "hub_hsr",
-    "delivery_date": "2026-11-21",
+    "delivery_date": "2026-12-11",
     "hour_ist": "05:00",
-    "q10_kg": 178.54,
-    "q50_kg": 205.82,
-    "q90_kg": 231.69
+    "q10_kg": 178.64,
+    "q50_kg": 204.28,
+    "q90_kg": 230.22
   },
   {
     "hub_id": "hub_hsr",
-    "delivery_date": "2026-11-21",
+    "delivery_date": "2026-12-11",
     "hour_ist": "06:00",
-    "q10_kg": 321.38,
-    "q50_kg": 370.48,
-    "q90_kg": 417.04
+    "q10_kg": 321.56,
+    "q50_kg": 367.7,
+    "q90_kg": 414.4
   },
   {
     "hub_id": "hub_hsr",
-    "delivery_date": "2026-11-21",
+    "delivery_date": "2026-12-11",
     "hour_ist": "07:00",
-    "q10_kg": 485.64,
-    "q50_kg": 559.83,
-    "q90_kg": 630.2
+    "q10_kg": 485.91,
+    "q50_kg": 555.63,
+    "q90_kg": 626.21
   },
   {
     "hub_id": "hub_hsr",
-    "delivery_date": "2026-11-21",
+    "delivery_date": "2026-12-11",
     "hour_ist": "08:00",
-    "q10_kg": 614.19,
-    "q50_kg": 708.02,
-    "q90_kg": 797.01
+    "q10_kg": 614.53,
+    "q50_kg": 702.71,
+    "q90_kg": 791.97
   },
   {
     "hub_id": "hub_hsr",
-    "delivery_date": "2026-11-21",
+    "delivery_date": "2026-12-11",
     "hour_ist": "09:00",
-    "q10_kg": 685.6,
-    "q50_kg": 790.35,
-    "q90_kg": 889.69
+    "q10_kg": 685.99,
+    "q50_kg": 784.43,
+    "q90_kg": 884.06
   },
   {
     "hub_id": "hub_hsr",
-    "delivery_date": "2026-11-21",
+    "delivery_date": "2026-12-11",
     "hour_ist": "10:00",
-    "q10_kg": 714.17,
-    "q50_kg": 823.28,
-    "q90_kg": 926.76
+    "q10_kg": 714.57,
+    "q50_kg": 817.11,
+    "q90_kg": 920.9
   },
   {
     "hub_id": "hub_whitefield",
-    "delivery_date": "2026-11-21",
+    "delivery_date": "2026-12-11",
     "hour_ist": "04:00",
-    "q10_kg": 55.23,
-    "q50_kg": 63.15,
-    "q90_kg": 72.27
+    "q10_kg": 55.48,
+    "q50_kg": 63.92,
+    "q90_kg": 71.86
   },
   {
     "hub_id": "hub_whitefield",
-    "delivery_date": "2026-11-21",
+    "delivery_date": "2026-12-11",
     "hour_ist": "05:00",
-    "q10_kg": 138.07,
-    "q50_kg": 157.88,
-    "q90_kg": 180.68
+    "q10_kg": 138.69,
+    "q50_kg": 159.81,
+    "q90_kg": 179.66
   },
   {
     "hub_id": "hub_whitefield",
-    "delivery_date": "2026-11-21",
+    "delivery_date": "2026-12-11",
     "hour_ist": "06:00",
-    "q10_kg": 248.53,
-    "q50_kg": 284.19,
-    "q90_kg": 325.22
+    "q10_kg": 249.65,
+    "q50_kg": 287.66,
+    "q90_kg": 323.38
   },
   {
     "hub_id": "hub_whitefield",
-    "delivery_date": "2026-11-21",
+    "delivery_date": "2026-12-11",
     "hour_ist": "07:00",
-    "q10_kg": 375.56,
-    "q50_kg": 429.44,
-    "q90_kg": 491.45
+    "q10_kg": 377.25,
+    "q50_kg": 434.68,
+    "q90_kg": 488.66
   },
   {
     "hub_id": "hub_whitefield",
-    "delivery_date": "2026-11-21",
+    "delivery_date": "2026-12-11",
     "hour_ist": "08:00",
-    "q10_kg": 474.97,
-    "q50_kg": 543.12,
-    "q90_kg": 621.54
+    "q10_kg": 477.11,
+    "q50_kg": 549.75,
+    "q90_kg": 618.01
   },
   {
     "hub_id": "hub_whitefield",
-    "delivery_date": "2026-11-21",
+    "delivery_date": "2026-12-11",
     "hour_ist": "09:00",
-    "q10_kg": 530.2,
-    "q50_kg": 606.27,
-    "q90_kg": 693.81
+    "q10_kg": 532.59,
+    "q50_kg": 613.67,
+    "q90_kg": 689.88
   },
   {
     "hub_id": "hub_whitefield",
-    "delivery_date": "2026-11-21",
+    "delivery_date": "2026-12-11",
     "hour_ist": "10:00",
-    "q10_kg": 552.29,
-    "q50_kg": 631.53,
-    "q90_kg": 722.72
+    "q10_kg": 554.78,
+    "q50_kg": 639.24,
+    "q90_kg": 718.62
   },
   {
     "hub_id": "hub_kolar",
-    "delivery_date": "2026-11-21",
+    "delivery_date": "2026-12-11",
     "hour_ist": "04:00",
-    "q10_kg": 39.23,
-    "q50_kg": 45.51,
-    "q90_kg": 51.43
+    "q10_kg": 39.96,
+    "q50_kg": 45.55,
+    "q90_kg": 51.33
   },
   {
     "hub_id": "hub_kolar",
-    "delivery_date": "2026-11-21",
+    "delivery_date": "2026-12-11",
     "hour_ist": "05:00",
-    "q10_kg": 98.07,
-    "q50_kg": 113.78,
-    "q90_kg": 128.58
+    "q10_kg": 99.91,
+    "q50_kg": 113.86,
+    "q90_kg": 128.32
   },
   {
     "hub_id": "hub_kolar",
-    "delivery_date": "2026-11-21",
+    "delivery_date": "2026-12-11",
     "hour_ist": "06:00",
-    "q10_kg": 176.53,
-    "q50_kg": 204.8,
-    "q90_kg": 231.44
+    "q10_kg": 179.83,
+    "q50_kg": 204.96,
+    "q90_kg": 230.98
   },
   {
     "hub_id": "hub_kolar",
-    "delivery_date": "2026-11-21",
+    "delivery_date": "2026-12-11",
     "hour_ist": "07:00",
-    "q10_kg": 266.75,
-    "q50_kg": 309.47,
-    "q90_kg": 349.73
+    "q10_kg": 271.75,
+    "q50_kg": 309.71,
+    "q90_kg": 349.04
   },
   {
     "hub_id": "hub_kolar",
-    "delivery_date": "2026-11-21",
+    "delivery_date": "2026-12-11",
     "hour_ist": "08:00",
-    "q10_kg": 337.36,
-    "q50_kg": 391.39,
-    "q90_kg": 442.31
+    "q10_kg": 343.68,
+    "q50_kg": 391.7,
+    "q90_kg": 441.43
   },
   {
     "hub_id": "hub_kolar",
-    "delivery_date": "2026-11-21",
+    "delivery_date": "2026-12-11",
     "hour_ist": "09:00",
-    "q10_kg": 376.59,
-    "q50_kg": 436.9,
-    "q90_kg": 493.74
+    "q10_kg": 383.64,
+    "q50_kg": 437.24,
+    "q90_kg": 492.76
   },
   {
     "hub_id": "hub_kolar",
-    "delivery_date": "2026-11-21",
+    "delivery_date": "2026-12-11",
     "hour_ist": "10:00",
-    "q10_kg": 392.28,
-    "q50_kg": 455.1,
-    "q90_kg": 514.31
+    "q10_kg": 399.63,
+    "q50_kg": 455.46,
+    "q90_kg": 513.29
   },
   {
     "hub_id": "hub_chikkaballapur",
-    "delivery_date": "2026-11-21",
+    "delivery_date": "2026-12-11",
     "hour_ist": "04:00",
-    "q10_kg": 31.24,
-    "q50_kg": 36.48,
-    "q90_kg": 41.49
+    "q10_kg": 31.36,
+    "q50_kg": 36.34,
+    "q90_kg": 40.87
   },
   {
     "hub_id": "hub_chikkaballapur",
-    "delivery_date": "2026-11-21",
+    "delivery_date": "2026-12-11",
     "hour_ist": "05:00",
-    "q10_kg": 78.09,
-    "q50_kg": 91.21,
-    "q90_kg": 103.73
+    "q10_kg": 78.41,
+    "q50_kg": 90.86,
+    "q90_kg": 102.19
   },
   {
     "hub_id": "hub_chikkaballapur",
-    "delivery_date": "2026-11-21",
+    "delivery_date": "2026-12-11",
     "hour_ist": "06:00",
-    "q10_kg": 140.56,
-    "q50_kg": 164.17,
-    "q90_kg": 186.72
+    "q10_kg": 141.14,
+    "q50_kg": 163.55,
+    "q90_kg": 183.93
   },
   {
     "hub_id": "hub_chikkaballapur",
-    "delivery_date": "2026-11-21",
+    "delivery_date": "2026-12-11",
     "hour_ist": "07:00",
-    "q10_kg": 212.4,
-    "q50_kg": 248.08,
-    "q90_kg": 282.15
+    "q10_kg": 213.28,
+    "q50_kg": 247.14,
+    "q90_kg": 277.94
   },
   {
     "hub_id": "hub_chikkaballapur",
-    "delivery_date": "2026-11-21",
+    "delivery_date": "2026-12-11",
     "hour_ist": "08:00",
-    "q10_kg": 268.63,
-    "q50_kg": 313.75,
-    "q90_kg": 356.84
+    "q10_kg": 269.74,
+    "q50_kg": 312.56,
+    "q90_kg": 351.52
   },
   {
     "hub_id": "hub_chikkaballapur",
-    "delivery_date": "2026-11-21",
+    "delivery_date": "2026-12-11",
     "hour_ist": "09:00",
-    "q10_kg": 299.87,
-    "q50_kg": 350.24,
-    "q90_kg": 398.33
+    "q10_kg": 301.1,
+    "q50_kg": 348.9,
+    "q90_kg": 392.39
   },
   {
     "hub_id": "hub_chikkaballapur",
-    "delivery_date": "2026-11-21",
+    "delivery_date": "2026-12-11",
     "hour_ist": "10:00",
-    "q10_kg": 312.36,
-    "q50_kg": 364.83,
-    "q90_kg": 414.93
+    "q10_kg": 313.65,
+    "q50_kg": 363.44,
+    "q90_kg": 408.74
   }
 ]

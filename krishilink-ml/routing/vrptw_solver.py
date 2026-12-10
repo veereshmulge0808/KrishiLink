@@ -227,7 +227,9 @@ def solve_vrptw(
                     "lat": stop_obj["lat"],
                     "lon": stop_obj["lon"],
                     "demand_kg": demands[node],
+                    "service_minutes": service_times[node],
                     "eta": _min_to_hhmm(arr_min),
+                    "departure_eta": _min_to_hhmm(arr_min + service_times[node]),
                     "window": f"{stop_obj.get('window_start', departure_time)}–{stop_obj.get('window_end', '10:00')}",
                 })
 

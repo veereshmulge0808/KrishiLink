@@ -118,7 +118,7 @@ export const Forecasts: React.FC = () => {
 
       {!isLiveML ? (
         <div className="p-6 rounded-3xl bg-amber-50 border border-amber-200 text-amber-800 text-xs font-semibold">
-          Demand suggestions are hidden while the local ML API (<code>http://localhost:8001</code>) is unavailable (per BACKEND.md failure handling). Start Uvicorn in <code>krishilink-ml</code> and refresh.
+          Demand suggestions are hidden while the Core API / ML worker (<code>http://localhost:8000</code> / <code>8001</code>) is unavailable. Start the stack and refresh.
         </div>
       ) : (
         <>

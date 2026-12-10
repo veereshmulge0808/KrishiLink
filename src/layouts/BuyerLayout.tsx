@@ -90,13 +90,6 @@ export const BuyerLayout: React.FC = () => {
         </div>
       </header>
 
-      {/* Demo Role Switcher bar */}
-      <div className="bg-slate-100 dark:bg-slate-800/80 px-3 py-1.5 flex justify-center border-b border-slate-200 dark:border-slate-700">
-        <div className="max-w-7xl w-full flex justify-center">
-          <RoleSwitcher />
-        </div>
-      </div>
-
       {/* Main Container - Responsive for both PC and Mobile */}
       <main className="flex-1 w-full max-w-7xl mx-auto pb-24 md:pb-12 overflow-y-auto">
         <Outlet />

@@ -1,7 +1,7 @@
-import React, { useState } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
-import { useAuthStore, DEMO_USERS } from '../../stores/authStore';
-import { mockDb } from '../../lib/api/mock/db';
+import React, { useEffect, useState } from 'react';
+import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
+import { useAuthStore, DEMO_USERS, type AuthSession } from '../../stores/authStore';
+import { useQueryClient } from '@tanstack/react-query';
 import { PhoneInput } from '../../components/forms/PhoneInput';
 import { Button } from '../../components/ui/button';
 import { RoleSwitcher } from '../../routes/RoleSwitcher';
@@ -29,7 +29,12 @@ import {
 import { useTranslation } from 'react-i18next';
 import { LanguageSwitch } from '../../components/common/LanguageSwitch';
 import { Logo } from '../../components/common/Logo';
-import { Role, User as UserType } from '../../types';
+import { Role } from '../../types';
+import { API_DEMO_MODE, requestApi } from '../../lib/api/client';
+
+function dashboardPath(role: Role): string {
+  return role === 'hub_staff' ? '/admin/hubs' : `/${role}`;
+}
 
 export const Login: React.FC = () => {
   const navigate = useNavigate();
@@ -37,7 +42,20 @@ export const Login: React.FC = () => {
   const initialMode = searchParams.get('mode') === 'register' ? 'register' : 'login';
   const initialRole = (searchParams.get('role') as Role) || 'buyer';
 
-  const { loginWithPhone, setUser, setRole } = useAuthStore();
+  const { loginWithPhone, acceptSession, fetchCurrentUser } = useAuthStore();
+  const location = useLocation();
+  const queries = useQueryClient();
+
+  useEffect(() => {
+    const from = location.state?.from;
+    if (API_DEMO_MODE || !from || typeof from.pathname !== 'string' ||
+        !/^\/(buyer|farmer|driver|admin)(\/|$)/.test(from.pathname)) return;
+    let active = true;
+    void fetchCurrentUser().then(() => {
+      if (active && useAuthStore.getState().isAuthenticated) navigate(from, { replace: true });
+    });
+    return () => { active = false; };
+  }, [fetchCurrentUser, location.state, navigate]);
   const { i18n } = useTranslation();
   const isKn = i18n.language === 'kn';
 
@@ -60,51 +78,58 @@ export const Login: React.FC = () => {
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [loginSuccessMessage, setLoginSuccessMessage] = useState<string | null>(null);
+  const [loginError, setLoginError] = useState<string | null>(null);
+  const [registerError, setRegisterError] = useState<string | null>(null);
+
+  // Sync role when URL search params change (e.g. clicked from Landing Page)
+  React.useEffect(() => {
+    const r = searchParams.get('role') as Role;
+    if (r && DEMO_PHONE_MAP[r]) {
+      setLoginRole(r);
+      setSelectedRole(r);
+      setPhone(DEMO_PHONE_MAP[r]);
+      setPassword('123456');
+      setLoginError(null);
+    }
+  }, [searchParams]);
 
   const handleSelectLoginRole = (role: Role) => {
     setLoginRole(role);
     setPhone(DEMO_PHONE_MAP[role] || '9876543201');
     setPassword('123456');
+    setLoginError(null);
   };
 
-  // Direct Phone & Password Sign In
-  const handlePasswordLoginSubmit = (e: React.FormEvent) => {
+  // Direct Phone & Password Sign In connected to Live Database
+  const handlePasswordLoginSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (phone.length < 10) return;
+    if (!password) {
+      setLoginError(isKn ? 'ದಯವಿಟ್ಟು ಪಾಸ್‌ವರ್ಡ್ ನಮೂದಿಸಿ' : 'Please enter your password.');
+      return;
+    }
     setLoading(true);
+    setLoginError(null);
 
-    const cleanPhone = phone.replace(/\D/g, '');
-    const matchedUser =
-      mockDb.users.find((u) => u.phone.includes(cleanPhone)) || DEMO_USERS[loginRole];
-
-    setUser(matchedUser);
-    setRole(loginRole);
-    localStorage.setItem('krishilink_token', `mock_jwt_token_${loginRole}_${Date.now()}`);
-
-    setLoginSuccessMessage(
-      isKn
-        ? `${matchedUser.name} ಅವರಾಗಿ ಲಾಗಿನ್ ಆಗುತ್ತಿದ್ದೀರಿ...`
-        : `Signed in as ${matchedUser.name} (${loginRole.toUpperCase()})`
-    );
-
-    setTimeout(() => {
+    try {
+      const session = await requestApi<AuthSession>('/auth/login', 'POST', { phone, password });
+      queries.clear();
+      const user = acceptSession(session);
+      setLoginSuccessMessage(`Signed in as ${user.name} (${user.role.toUpperCase()})`);
+      navigate(dashboardPath(user.role), { replace: true });
+    } catch (error) {
+      setLoginError(error instanceof Error ? error.message : 'Sign in failed.');
+    } finally {
       setLoading(false);
-      const destination =
-        {
-          buyer: '/buyer',
-          farmer: '/farmer',
-          driver: '/driver',
-          admin: '/admin',
-          hub_staff: '/admin',
-        }[loginRole] || '/buyer';
-      navigate(destination);
-    }, 600);
+    }
   };
 
   // Register Form States
   // Common
   const [regName, setRegName] = useState('');
   const [regPhone, setRegPhone] = useState('');
+  const [regPassword, setRegPassword] = useState('');
+  const [showRegPassword, setShowRegPassword] = useState(false);
   const [regEmail, setRegEmail] = useState('');
   // Buyer specifics
   const [buyerType, setBusinessType] = useState('Restaurant & Catering');
@@ -132,56 +157,61 @@ export const Login: React.FC = () => {
     e.preventDefault();
     if (phone.length < 10) return;
     setLoading(true);
-    const reqId = await loginWithPhone(phone);
-    setLoading(false);
-    navigate(`/auth/verify?req=${reqId}&phone=${phone}`);
+    setLoginError(null);
+    try {
+      const reqId = await loginWithPhone(phone);
+      navigate(`/auth/verify?${new URLSearchParams({ req: reqId, phone })}`);
+    } catch (error) {
+      setLoginError(error instanceof Error ? error.message : 'Could not request an OTP.');
+    } finally {
+      setLoading(false);
+    }
   };
 
-  const handleRegisterSubmit = (e: React.FormEvent) => {
+  const handleRegisterSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!regName.trim() || !regPhone.trim()) return;
+    if (!regPassword || regPassword.length < 6) {
+      setRegisterError(isKn ? 'ಪಾಸ್‌ವರ್ಡ್ ಕನಿಷ್ಠ 6 ಅಕ್ಷರಗಳನ್ನು ಹೊಂದಿರಬೇಕು' : 'Password must be at least 6 characters long.');
+      return;
+    }
+    setLoading(true);
+    setRegisterError(null);
 
-    const newUserId = `u_${selectedRole}_${Date.now()}`;
-    const newUser: UserType = {
-      id: newUserId,
-      name: regName.trim(),
-      phone: regPhone.trim().startsWith('+91') ? regPhone.trim() : `+91${regPhone.trim()}`,
-      role: selectedRole,
-      language: selectedRole === 'farmer' ? 'kn' : 'en',
-    };
+    const cleanPhone = regPhone.replace(/\D/g, '');
+    const formattedPhone = regPhone.trim().startsWith('+91') ? regPhone.trim() : `+91${cleanPhone}`;
 
-    mockDb.users.push(newUser);
-
-    // Provisions for respective database entries
-    if (selectedRole === 'farmer') {
-      mockDb.farmers.push({
-        id: `farmer_${Date.now()}`,
-        user_id: newUserId,
+    try {
+      const registerPayload = {
+        role: selectedRole,
+        name: regName.trim(),
+        phone: formattedPhone,
+        password: regPassword,
+        email: regEmail.trim() || undefined,
         village: village.trim(),
         taluk: taluk.trim(),
-        district: 'Kolar',
-        address: `${village}, ${taluk}`,
-        nearest_hub_id: 'hub_v_kolar',
-        default_min_kg: minThresholdKg,
-        reliability_score: 5.0,
-        land_acres: landAcres,
-      });
+        land_acres: Number(landAcres) || 2.0,
+        min_threshold_kg: Number(minThresholdKg) || 20.0,
+        business_name: regName.trim(),
+        business_type: buyerType,
+        address: deliveryAddress,
+        licence_no: dlNumber,
+        vehicle_reg: vehicleNumber,
+        vehicle_type: vehicleModel,
+        employee_id: employeeId,
+        station: adminStation,
+      };
+
+      const session = await requestApi<AuthSession>('/auth/register', 'POST', registerPayload);
+      queries.clear();
+      const user = acceptSession(session);
+      setRegisterSuccess(true);
+      navigate(dashboardPath(user.role), { replace: true });
+    } catch (error) {
+      setRegisterError(error instanceof Error ? error.message : 'Could not create the account.');
+    } finally {
+      setLoading(false);
     }
-
-    setUser(newUser);
-    setRole(selectedRole);
-    setRegisterSuccess(true);
-
-    setTimeout(() => {
-      const destination = {
-        buyer: '/buyer',
-        farmer: '/farmer',
-        driver: '/driver',
-        admin: '/admin',
-        hub_staff: '/admin/hubs',
-      }[selectedRole] || '/buyer';
-      navigate(destination);
-    }, 1200);
   };
 
   return (
@@ -400,6 +430,14 @@ export const Login: React.FC = () => {
                       </p>
                     </div>
 
+                    {/* Login Error Notification */}
+                    {loginError && (
+                      <div className="p-3 rounded-2xl bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-800 text-red-700 dark:text-red-300 text-xs font-bold flex items-center gap-2">
+                        <Shield className="h-4 w-4 shrink-0 text-red-500" />
+                        <span>{loginError}</span>
+                      </div>
+                    )}
+
                     {/* Direct Sign In Button */}
                     <Button
                       type="submit"
@@ -502,6 +540,35 @@ export const Login: React.FC = () => {
                           onChange={(e) => setRegPhone(e.target.value)}
                           className="w-full rounded-xl border border-slate-200 dark:border-slate-700 p-2.5 font-semibold dark:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-500"
                         />
+                      </div>
+                    </div>
+
+                    {/* Common Password Field for All 4 Roles */}
+                    <div>
+                      <div className="flex items-center justify-between mb-1">
+                        <label className="font-bold text-slate-600 dark:text-slate-300 flex items-center gap-1.5">
+                          <Lock className="h-3.5 w-3.5 text-emerald-600" />
+                          <span>Create Account Password *</span>
+                        </label>
+                        <span className="text-[10px] text-slate-400 font-medium">Min 6 characters</span>
+                      </div>
+                      <div className="relative">
+                        <input
+                          type={showRegPassword ? 'text' : 'password'}
+                          required
+                          minLength={6}
+                          placeholder="Set your account password (e.g. 123456 or custom)"
+                          value={regPassword}
+                          onChange={(e) => setRegPassword(e.target.value)}
+                          className="w-full rounded-xl border border-slate-200 dark:border-slate-700 p-2.5 pr-10 font-bold dark:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => setShowRegPassword(!showRegPassword)}
+                          className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
+                        >
+                          {showRegPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                        </button>
                       </div>
                     </div>
 
@@ -713,9 +780,17 @@ export const Login: React.FC = () => {
                       </div>
                     )}
 
+                    {/* Registration Error Notification */}
+                    {registerError && (
+                      <div className="p-3 rounded-2xl bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-800 text-red-700 dark:text-red-300 text-xs font-bold flex items-center gap-2">
+                        <Shield className="h-4 w-4 shrink-0 text-red-500" />
+                        <span>{registerError}</span>
+                      </div>
+                    )}
+
                     <Button
                       type="submit"
-                      disabled={!regName.trim() || !regPhone.trim()}
+                      disabled={!regName.trim() || !regPhone.trim() || regPassword.length < 6}
                       size="xl"
                       className="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-black text-base shadow-lg flex items-center justify-center gap-2 mt-2"
                     >
@@ -725,17 +800,6 @@ export const Login: React.FC = () => {
                   </form>
                 </div>
               )}
-            </div>
-
-            {/* Instant Demo Switcher at Bottom */}
-            <div className="mt-8 pt-4 border-t border-slate-200 dark:border-slate-800 text-center">
-              <p className="text-xs font-bold text-slate-400 uppercase tracking-wider mb-2 flex items-center justify-center gap-1.5">
-                <Sparkles className="h-3.5 w-3.5 text-amber-500" />
-                <span>Instant Prototype Demo Switcher</span>
-              </p>
-              <div className="flex justify-center">
-                <RoleSwitcher />
-              </div>
             </div>
           </div>
         </div>

@@ -7,8 +7,9 @@ import {
   getSettings,
 } from '../../lib/api';
 import { MLPriceForecast } from '../../types';
+import { API_BASE_URL } from '../../lib/api/client';
 
-const ML_API_BASE = (import.meta as any).env?.VITE_ML_API_URL || 'http://localhost:8001';
+const ML_API_BASE = API_BASE_URL.replace(/\/api\/v1$/, '');
 
 export type LiveMLPriceForecast = MLPriceForecast & {
   pricing_mode?: 'ml_default' | 'derived_premium' | 'baseline_fallback';
@@ -156,7 +157,9 @@ export interface OptimizedStop {
   lat: number;
   lon: number;
   demand_kg: number;
+  service_minutes?: number;
   eta: string;
+  departure_eta?: string;
   window: string;
 }
 
@@ -204,7 +207,7 @@ export async function runRouteOptimization(payload: {
   rainfall_mm?: number;
   use_p90_buffer?: boolean;
 }): Promise<OptimizeRouteResponse> {
-  const res = await fetch('http://localhost:8001/api/v1/routing/optimize', {
+  const res = await fetch(`${ML_API_BASE}/api/v1/routing/optimize`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(payload),
