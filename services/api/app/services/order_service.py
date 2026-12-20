@@ -97,7 +97,7 @@ def create_buyer_order(
                 status_code=400,
                 code="MIN_ORDER_QTY_NOT_MET",
                 message=f"Minimum order for {crop.name_en} is {crop.min_order_kg} kg (requested: {item_data.qty_kg} kg)",
-                details={"crop": crop.name_en, "min_order_kg": crop.min_order_kg}
+                details={"crop": crop.name_en, "min_order_kg": float(crop.min_order_kg)}
             )
 
         # For same-day orders, verify actual physical stock in the serving hub
@@ -122,8 +122,15 @@ def create_buyer_order(
         else:
             published = db.query(PublishedPrice).filter_by(crop_id=crop.id, date=checkout_quote_date).first()
             if not published or published.reference <= 0:
+                published = (
+                    db.query(PublishedPrice)
+                    .filter(PublishedPrice.crop_id == crop.id, PublishedPrice.reference > 0)
+                    .order_by(PublishedPrice.date.desc())
+                    .first()
+                )
+            if not published or published.reference <= 0:
                 raise ConflictException(f"No published price is available for {crop.name_en}")
-            price_locked = int(round(published.reference * 100))
+            price_locked = int(round(float(published.reference) * 100))
         item_subtotal = int(round(price_locked * item_data.qty_kg))
         subtotal_paise += item_subtotal
         total_qty += item_data.qty_kg

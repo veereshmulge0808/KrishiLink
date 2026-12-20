@@ -6,13 +6,16 @@ import { KgInput } from '../../components/forms/KgInput';
 import { Button } from '../../components/ui/button';
 import { ArrowLeft, Check, ChevronDown, ChevronUp, ShieldCheck } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import { useAuthStore } from '../../stores/authStore';
 
 export const FarmerThreshold: React.FC = () => {
   const navigate = useNavigate();
   const { t, i18n } = useTranslation();
   const isKn = i18n.language === 'kn';
+  const user = useAuthStore((s) => s.user);
+  const farmerId = user?.id || 'u_farmer_1';
 
-  const { data: thresholdData, isLoading } = useFarmerThreshold('u_farmer_1');
+  const { data: thresholdData } = useFarmerThreshold(farmerId);
   const { data: crops = [] } = useCrops();
   const updateThresholdMutation = useUpdateFarmerThreshold();
 
@@ -30,7 +33,7 @@ export const FarmerThreshold: React.FC = () => {
 
   const handleSave = async () => {
     await updateThresholdMutation.mutateAsync({
-      farmerId: 'u_farmer_1',
+      farmerId,
       data: {
         default_min_kg: minKg,
         per_crop: perCrop,

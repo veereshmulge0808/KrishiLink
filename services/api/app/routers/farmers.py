@@ -20,6 +20,7 @@ from app.schemas.farmer import (
 from app.core.dependencies import require_roles
 from app.core.exceptions import NotFoundException, ForbiddenException, CutoffPassedException
 from app.services.listing_service import create_or_update_listing, check_cutoff_passed, get_applicable_threshold, listing_cutoff
+from app.services.events import publish_marketplace_event
 
 router = APIRouter(prefix="/farmers/me", tags=["Farmer"])
 
@@ -173,11 +174,26 @@ def submit_listing(
     crop = db.query(Crop).filter(Crop.id == data.crop_id).first()
     msg_kn = "ಪಿಕಪ್‌ಗೆ ಅರ್ಹವಾಗಿದೆ" if listing.status == ListingStatus.ELIGIBLE else "ಕನಿಷ್ಠ ತೂಕಕ್ಕಿಂತ ಕಡಿಮೆಯಿದೆ"
 
+    publish_marketplace_event(
+        "listing.created",
+        {
+            "listing_id": str(listing.id),
+            "crop_id": str(listing.crop_id),
+            "crop_name": crop.name_en if crop else None,
+            "est_kg": float(listing.est_kg),
+            "listing_date": str(listing.listing_date),
+            "status": listing.status.value,
+        },
+    )
+
     return FarmerListingResponse(
         id=listing.id,
         farmer_id=listing.farmer_id,
         crop_id=listing.crop_id,
         crop_name=crop.name_en if crop else None,
+        crop_name_kn=crop.name_kn if crop else None,
+        category=crop.category if crop else None,
+        is_organic=bool(crop.is_organic) if crop else False,
         listing_date=listing.listing_date,
         est_kg=float(listing.est_kg),
         ready_from=listing.ready_from,
@@ -199,16 +215,25 @@ def get_farmer_listings(
     q = db.query(FarmerListing).filter(FarmerListing.farmer_id == current_user.id)
     if date:
         q = q.filter(FarmerListing.listing_date == date)
-    listings = q.order_by(FarmerListing.listing_date.desc()).all()
+    listings = q.order_by(FarmerListing.listing_date.desc(), FarmerListing.created_at.desc()).all()
+
+    crop_ids = list({l.crop_id for l in listings})
+    crop_map = {
+        c.id: c
+        for c in (db.query(Crop).filter(Crop.id.in_(crop_ids)).all() if crop_ids else [])
+    }
 
     items = []
     for l in listings:
-        crop = db.query(Crop).filter(Crop.id == l.crop_id).first()
+        crop = crop_map.get(l.crop_id)
         items.append({
             "id": l.id,
             "farmer_id": l.farmer_id,
             "crop_id": l.crop_id,
             "crop_name": crop.name_en if crop else None,
+            "crop_name_kn": crop.name_kn if crop else None,
+            "category": crop.category if crop else None,
+            "is_organic": bool(crop.is_organic) if crop else False,
             "listing_date": l.listing_date,
             "est_kg": float(l.est_kg),
             "ready_from": l.ready_from,
@@ -253,18 +278,37 @@ def edit_listing(
     db.refresh(listing)
 
     crop = db.query(Crop).filter(Crop.id == listing.crop_id).first()
+    msg_kn = "ಪಿಕಪ್‌ಗೆ ಅರ್ಹವಾಗಿದೆ" if listing.status == ListingStatus.ELIGIBLE else "ಕನಿಷ್ಠ ತೂಕಕ್ಕಿಂತ ಕಡಿಮೆಯಿದೆ"
+
+    publish_marketplace_event(
+        "listing.updated",
+        {
+            "listing_id": str(listing.id),
+            "crop_id": str(listing.crop_id),
+            "crop_name": crop.name_en if crop else None,
+            "est_kg": float(listing.est_kg),
+            "listing_date": str(listing.listing_date),
+            "status": listing.status.value,
+        },
+    )
+
     return FarmerListingResponse(
         id=listing.id,
         farmer_id=listing.farmer_id,
         crop_id=listing.crop_id,
         crop_name=crop.name_en if crop else None,
+        crop_name_kn=crop.name_kn if crop else None,
+        category=crop.category if crop else None,
+        is_organic=bool(crop.is_organic) if crop else False,
         listing_date=listing.listing_date,
         est_kg=float(listing.est_kg),
         ready_from=listing.ready_from,
         ready_by=listing.ready_by,
         status=listing.status,
         min_kg_applied=float(listing.min_kg_applied) if listing.min_kg_applied else None,
-        created_at=listing.created_at
+        created_at=listing.created_at,
+        message_kn=msg_kn,
+        cutoff_at=listing_cutoff(listing.listing_date),
     )
 
 
@@ -289,6 +333,14 @@ def cancel_listing(
 
     listing.status = ListingStatus.CANCELLED
     db.commit()
+    publish_marketplace_event(
+        "listing.cancelled",
+        {
+            "listing_id": str(listing.id),
+            "crop_id": str(listing.crop_id),
+            "listing_date": str(listing.listing_date),
+        },
+    )
     return {"message": "Listing cancelled successfully"}
 
 

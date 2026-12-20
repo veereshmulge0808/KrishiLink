@@ -19,12 +19,17 @@ export const Checkout: React.FC = () => {
   const cartList = Object.values(items);
   const totalPaise = getTotalPaise();
   const [createdOrder, setCreatedOrder] = useState<Order | null>(null);
+  const [checkoutError, setCheckoutError] = useState<string | null>(null);
 
   const handlePlaceOrder = async () => {
     if (cartList.length === 0) return;
+    setCheckoutError(null);
 
+    const tomorrowIst = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Kolkata' }).format(
+      new Date(Date.now() + 86_400_000),
+    );
     const payload = {
-      delivery_date: '2026-11-20',
+      delivery_date: tomorrowIst,
       slot: deliverySlot,
       payment_mode: paymentMode,
       items: cartList.map((item) => ({
@@ -34,9 +39,17 @@ export const Checkout: React.FC = () => {
       address: deliveryAddress,
     };
 
-    const res = await createOrderMutation.mutateAsync(payload);
-    setCreatedOrder(res);
-    clearCart();
+    try {
+      const res = await createOrderMutation.mutateAsync(payload);
+      setCreatedOrder(res);
+      clearCart();
+    } catch (err) {
+      setCheckoutError(
+        err instanceof Error && err.message
+          ? err.message
+          : 'Could not place your order. Please try again.',
+      );
+    }
   };
 
   // If order placed -> Confirmation Screen
@@ -252,6 +265,14 @@ export const Checkout: React.FC = () => {
           </p>
         </div>
       </div>
+
+      {/* Checkout error banner */}
+      {checkoutError && (
+        <div className="p-3 rounded-2xl bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-800 text-xs font-semibold text-red-700 dark:text-red-300 flex items-center gap-2">
+          <AlertCircle className="h-4 w-4 shrink-0" />
+          <span>{checkoutError}</span>
+        </div>
+      )}
 
       {/* Place Order CTA */}
       <Button

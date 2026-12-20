@@ -7,17 +7,31 @@ export default defineConfig({
   plugins: [react()],
   resolve: {
     alias: {
-      '@': path.resolve(__dirname, './src'),
+      '@': path.resolve(import.meta.dirname, './src'),
     },
   },
   build: {
-    rollupOptions: {
+    rolldownOptions: {
       output: {
-        manualChunks: {
-          vendor: ['react', 'react-dom', 'react-router-dom', '@tanstack/react-query', 'zustand'],
-          leaflet: ['leaflet', 'react-leaflet'],
-          charts: ['recharts'],
-          i18n: ['i18next', 'react-i18next'],
+        codeSplitting: {
+          groups: [
+            {
+              name: 'vendor',
+              test: /node_modules[\\/](?:react|react-dom|react-router-dom|@tanstack[\\/]react-query|zustand)(?:[\\/]|$)/,
+            },
+            {
+              name: 'leaflet',
+              test: /node_modules[\\/](?:leaflet|react-leaflet)(?:[\\/]|$)/,
+            },
+            {
+              name: 'charts',
+              test: /node_modules[\\/](?:recharts)(?:[\\/]|$)/,
+            },
+            {
+              name: 'i18n',
+              test: /node_modules[\\/](?:i18next|react-i18next)(?:[\\/]|$)/,
+            },
+          ],
         },
       },
     },
