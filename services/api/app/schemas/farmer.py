@@ -80,6 +80,9 @@ class FarmerListingResponse(BaseModel):
     farmer_id: uuid.UUID
     crop_id: uuid.UUID
     crop_name: Optional[str] = None
+    crop_name_kn: Optional[str] = None
+    category: Optional[str] = None
+    is_organic: bool = False
     listing_date: date
     est_kg: float
     ready_from: Optional[datetime] = None

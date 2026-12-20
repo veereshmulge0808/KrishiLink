@@ -7,6 +7,7 @@ import {
   Crop,
   Order,
   FarmerListing,
+  MarketplaceListing,
   Trip,
   TripStop,
   Vehicle,
@@ -29,23 +30,50 @@ type CatalogCrop = Omit<Crop, 'name_kn' | 'category' | 'shelf_life_days' | 'imag
   category: string | null;
   shelf_life_hours: number | null;
   price: Crop['price'] | null;
+  latest_price?: Crop['price'] | null;
+  hub_available_kg?: number;
+  farmer_available_kg?: number;
+  farmer_listing_count?: number;
+  farmer_villages?: string[];
+  next_ready_by?: string | null;
+  latest_listing_at?: string | null;
 };
 
-const cropCategories: readonly string[] = ['leafy', 'roots', 'fruit_veg', 'gourds', 'herbs'];
+const cropCategories: readonly Crop['category'][] = ['leafy', 'roots', 'fruit_veg', 'gourds', 'herbs'];
 
-function toCrop(row: CatalogCrop): Crop | undefined {
-  const { name_kn, category, shelf_life_hours, price, ...crop } = row;
-  const normalizedCategory = category === 'root' ? 'roots' : category;
-  if (price === null || shelf_life_hours === null || !normalizedCategory || !cropCategories.includes(normalizedCategory)) {
-    return undefined;
-  }
+function normalizeCategory(category: string | null | undefined): Crop['category'] {
+  const normalized = category === 'root' ? 'roots' : (category || 'fruit_veg').toLowerCase();
+  return cropCategories.includes(normalized as Crop['category'])
+    ? (normalized as Crop['category'])
+    : 'fruit_veg';
+}
+
+function toCrop(row: CatalogCrop): Crop {
+  const { name_kn, category, shelf_life_hours, price, latest_price, ...crop } = row;
+  const effectivePrice = price ?? latest_price ?? null;
+  const hasLivePrice = price !== null;
+  const priceIsIndicative = !hasLivePrice && latest_price != null;
+
   return {
     ...crop,
     name_kn: name_kn || row.name_en,
-    category: normalizedCategory as Crop['category'],
-    shelf_life_days: shelf_life_hours / 24,
+    category: normalizeCategory(category),
+    shelf_life_days: Math.max(1, Math.round(((shelf_life_hours ?? 72) / 24) * 10) / 10),
     image_emoji: resolveCropEmoji(crop.id, row.name_en),
-    price,
+    price: effectivePrice ?? {
+      low: 0,
+      high: 0,
+      currency: 'INR_PAISE_PER_KG',
+      date: new Date().toISOString().slice(0, 10),
+    },
+    has_live_price: hasLivePrice,
+    price_is_indicative: priceIsIndicative,
+    hub_available_kg: crop.hub_available_kg ?? 0,
+    farmer_available_kg: crop.farmer_available_kg ?? 0,
+    farmer_listing_count: crop.farmer_listing_count ?? 0,
+    farmer_villages: crop.farmer_villages ?? [],
+    next_ready_by: crop.next_ready_by ?? null,
+    latest_listing_at: crop.latest_listing_at ?? null,
   };
 }
 
@@ -72,21 +100,51 @@ const farmTime = new Intl.DateTimeFormat('en-IN', {
   timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit', hour12: true,
 });
 
-function toListing(row: ListingResponse, crop?: Crop): FarmerListing {
-  if (row.min_kg_applied === null) {
-    throw new ApiError('LISTING_DETAILS_UNAVAILABLE', 'The listing is missing its applied pickup threshold');
-  }
-  const timestamp = row.ready_by && (/(?:Z|[+-]\d\d:\d\d)$/.test(row.ready_by) ? row.ready_by : `${row.ready_by}Z`);
-  return { ...row, ready_by: timestamp ? farmTime.format(new Date(timestamp)) : '', min_kg_applied: row.min_kg_applied, crop };
+function formatFarmClock(raw: string | null | undefined): string {
+  if (!raw) return '';
+  const timestamp = /(?:Z|[+-]\d\d:\d\d)$/.test(raw) ? raw : `${raw}Z`;
+  const date = new Date(timestamp);
+  if (Number.isNaN(date.getTime())) return '';
+  return farmTime.format(date);
 }
 
-function listingSchedule(readyBy: string, listingDate?: string) {
-  const date = listingDate ?? new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Kolkata' })
-    .format(new Date(Date.now() + 86_400_000));
-  const clock = /^(0?[1-9]|1[0-2]):([0-5]\d)\s*(AM|PM)$/i.exec(readyBy.trim());
-  if (!clock) throw new ApiError('INVALID_READY_TIME', 'Enter a ready time such as 06:00 AM');
-  const hour = Number(clock[1]) % 12 + (clock[3].toUpperCase() === 'PM' ? 12 : 0);
-  const readyTime = new Date(`${date}T${String(hour).padStart(2, '0')}:${clock[2]}:00+05:30`);
+function toListing(row: ListingResponse, crop?: Crop): FarmerListing {
+  return {
+    ...row,
+    ready_by: formatFarmClock(row.ready_by),
+    ready_by_iso: row.ready_by,
+    min_kg_applied: row.min_kg_applied ?? 20,
+    crop,
+  };
+}
+
+function getIstDateString(offsetDays = 0): string {
+  return new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Kolkata' })
+    .format(new Date(Date.now() + offsetDays * 86_400_000));
+}
+
+function listingSchedule(readyBy?: string, listingDate?: string) {
+  const date = listingDate || getIstDateString(1);
+  if (!readyBy || !readyBy.trim()) {
+    return { listing_date: date, ready_by: undefined as string | undefined };
+  }
+  const trimmed = readyBy.trim();
+  let hour24: number;
+  let minute: string;
+
+  const clock12 = /^(0?[1-9]|1[0-2]):([0-5]\d)\s*(AM|PM)$/i.exec(trimmed);
+  const clock24 = /^([01]?\d|2[0-3]):([0-5]\d)$/.exec(trimmed);
+  if (clock12) {
+    hour24 = (Number(clock12[1]) % 12) + (clock12[3].toUpperCase() === 'PM' ? 12 : 0);
+    minute = clock12[2];
+  } else if (clock24) {
+    hour24 = Number(clock24[1]);
+    minute = clock24[2];
+  } else {
+    throw new ApiError('INVALID_READY_TIME', 'Enter a ready time such as 06:00 AM or 06:30');
+  }
+
+  const readyTime = new Date(`${date}T${String(hour24).padStart(2, '0')}:${minute}:00+05:30`);
   if (Number.isNaN(readyTime.getTime())) throw new ApiError('INVALID_LISTING_DATE', 'Enter a valid listing date');
   return { listing_date: date, ready_by: readyTime.toISOString() };
 }
@@ -129,14 +187,17 @@ export async function getCrops(params?: {
   query?: string;
   category?: string;
   organic?: boolean;
+  has_farmer_supply?: boolean;
 }): Promise<Crop[]> {
   if (!API_DEMO_MODE) {
     const query = new URLSearchParams();
     if (params?.query) query.set('query', params.query);
     if (params?.category && params.category !== 'all') query.set('category', params.category);
     if (params?.organic !== undefined) query.set('organic', String(params.organic));
-    const { items } = await requestApi<{ items: CatalogCrop[] }>(`/crops?${query}`);
-    return items.map(toCrop).filter((crop): crop is Crop => crop !== undefined);
+    if (params?.has_farmer_supply !== undefined) query.set('has_farmer_supply', String(params.has_farmer_supply));
+    const qs = query.toString();
+    const { items } = await requestApi<{ items: CatalogCrop[] }>(`/crops${qs ? `?${qs}` : ''}`);
+    return items.map(toCrop);
   }
   await delay(180);
   let list = [...mockDb.crops];
@@ -154,20 +215,143 @@ export async function getCrops(params?: {
   if (params?.organic !== undefined) {
     list = list.filter((c) => !!c.is_organic === params.organic);
   }
-  return list;
+  return list.map((c) => {
+    const active = mockDb.listings.filter((l) => l.crop_id === c.id && (l.status === 'ELIGIBLE' || l.status === 'SCHEDULED'));
+    return {
+      ...c,
+      has_live_price: true,
+      price_is_indicative: false,
+      farmer_available_kg: active.reduce((s, l) => s + l.est_kg, 0),
+      farmer_listing_count: active.length,
+    };
+  });
+}
+
+export async function createCrop(data: {
+  name_en: string;
+  name_kn?: string;
+  category?: Crop['category'];
+  is_organic?: boolean;
+  unit?: string;
+  shelf_life_hours?: number;
+  min_order_kg?: number;
+  default_min_kg?: number;
+  price_low?: number;
+  price_high?: number;
+}): Promise<Crop> {
+  if (!API_DEMO_MODE) {
+    const row = await requestApi<CatalogCrop>('/crops', 'POST', data);
+    return toCrop(row);
+  }
+  await delay(250);
+  const newCrop: Crop = {
+    id: 'c_' + data.name_en.toLowerCase().replace(/[^a-z0-9]+/g, '_'),
+    name_en: data.name_en.trim(),
+    name_kn: data.name_kn?.trim() || data.name_en.trim(),
+    category: data.category || 'fruit_veg',
+    is_organic: !!data.is_organic,
+    unit: data.unit || 'kg',
+    min_order_kg: data.min_order_kg || 5,
+    shelf_life_days: Math.max(1, Math.round((data.shelf_life_hours ?? 72) / 24)),
+    price: {
+      low: Math.round((data.price_low ?? 25) * 100),
+      high: Math.round((data.price_high ?? 35) * 100),
+      currency: 'INR_PAISE_PER_KG',
+      date: getIstDateString(0),
+    },
+    has_live_price: true,
+    availability: 'OUT',
+    farmer_available_kg: 0,
+    farmer_listing_count: 0,
+    image_emoji: resolveCropEmoji(undefined, data.name_en),
+  };
+  mockDb.crops.push(newCrop);
+  return newCrop;
 }
 
 export async function getCropById(id: string): Promise<Crop> {
   if (!API_DEMO_MODE) {
     const row = await requestApi<CatalogCrop>(`/catalog/crops/${encodeURIComponent(id)}`);
-    const crop = toCrop(row);
-    if (!crop) throw new ApiError('CROP_DETAILS_UNAVAILABLE', 'Published crop details are incomplete');
-    return crop;
+    return toCrop(row);
   }
   await delay(120);
   const crop = mockDb.crops.find((c) => c.id === id);
   if (!crop) throw new ApiError('NOT_FOUND', 'Crop not found');
   return crop;
+}
+
+type MarketplaceListingRecord = Omit<MarketplaceListing, 'ready_by' | 'image_emoji' | 'name_kn'> & {
+  ready_by: string | null;
+  crop_name_kn: string | null;
+  category: string | null;
+};
+
+function toMarketplaceListing(row: MarketplaceListingRecord): MarketplaceListing {
+  return {
+    ...row,
+    crop_name_kn: row.crop_name_kn || row.crop_name_en,
+    category: normalizeCategory(row.category),
+    ready_by: formatFarmClock(row.ready_by),
+    ready_by_iso: row.ready_by,
+    image_emoji: resolveCropEmoji(row.crop_id, row.crop_name_en),
+  };
+}
+
+export async function getMarketplaceListings(params?: {
+  crop_id?: string;
+  category?: string;
+  query?: string;
+  organic?: boolean;
+}): Promise<MarketplaceListing[]> {
+  if (!API_DEMO_MODE) {
+    const query = new URLSearchParams();
+    if (params?.crop_id) query.set('crop_id', params.crop_id);
+    if (params?.category && params.category !== 'all') query.set('category', params.category);
+    if (params?.query) query.set('query', params.query);
+    if (params?.organic !== undefined) query.set('organic', String(params.organic));
+    const qs = query.toString();
+    const { items } = await requestApi<{ items: MarketplaceListingRecord[] }>(`/marketplace/listings${qs ? `?${qs}` : ''}`);
+    return items.map(toMarketplaceListing);
+  }
+  await delay(150);
+  return mockDb.listings
+    .filter((l) => l.status === 'ELIGIBLE' || l.status === 'SCHEDULED')
+    .filter((l) => (!params?.crop_id || l.crop_id === params.crop_id))
+    .map((l) => {
+      const crop = mockDb.crops.find((c) => c.id === l.crop_id);
+      const farmer = mockDb.farmers.find((f) => f.user_id === l.farmer_id);
+      return {
+        id: l.id,
+        crop_id: l.crop_id,
+        crop_name_en: crop?.name_en || l.crop_name || 'Crop',
+        crop_name_kn: crop?.name_kn || l.crop_name || 'Crop',
+        category: crop?.category || 'fruit_veg',
+        is_organic: !!crop?.is_organic,
+        unit: crop?.unit || 'kg',
+        est_kg: l.est_kg,
+        listing_date: l.listing_date,
+        ready_by: l.ready_by,
+        status: l.status,
+        farmer_name: 'Verified Farmer',
+        village: farmer?.village || 'Kolar',
+        taluk: farmer?.taluk,
+        district: farmer?.district || 'Karnataka',
+        price: crop?.price ?? null,
+        price_is_indicative: false,
+        created_at: l.created_at,
+        image_emoji: crop?.image_emoji || resolveCropEmoji(l.crop_id, crop?.name_en),
+      };
+    });
+}
+
+export async function getCropMarketplaceListings(cropId: string): Promise<MarketplaceListing[]> {
+  if (!API_DEMO_MODE) {
+    const { items } = await requestApi<{ items: MarketplaceListingRecord[] }>(
+      `/catalog/crops/${encodeURIComponent(cropId)}/listings`,
+    );
+    return items.map(toMarketplaceListing);
+  }
+  return getMarketplaceListings({ crop_id: cropId });
 }
 
 export async function getTodayPrices(): Promise<{ crop_id: string; price: any }[]> {
@@ -447,10 +631,14 @@ export async function createFarmerListing(data: {
 }): Promise<FarmerListing> {
   if (!API_DEMO_MODE) {
     const schedule = listingSchedule(data.ready_by, data.listing_date);
-    const crop = await getCropById(data.crop_id);
-    const row = await requestApi<ListingResponse>('/farmers/me/listings', 'POST', {
-      crop_id: data.crop_id, est_kg: data.est_kg, ...schedule,
-    });
+    const body: Record<string, unknown> = {
+      crop_id: data.crop_id,
+      est_kg: data.est_kg,
+      listing_date: schedule.listing_date,
+    };
+    if (schedule.ready_by) body.ready_by = schedule.ready_by;
+    const row = await requestApi<ListingResponse>('/farmers/me/listings', 'POST', body);
+    const crop = await getCropById(data.crop_id).catch(() => undefined);
     return toListing(row, crop);
   }
   await delay(300);
@@ -501,6 +689,27 @@ export async function createFarmerListing(data: {
   }
 
   return newListing;
+}
+
+export async function updateFarmerListing(
+  id: string,
+  data: { est_kg: number; ready_by?: string; listing_date?: string },
+): Promise<FarmerListing> {
+  if (!API_DEMO_MODE) {
+    const schedule = data.ready_by ? listingSchedule(data.ready_by, data.listing_date) : undefined;
+    const body: Record<string, unknown> = { est_kg: data.est_kg };
+    if (schedule?.ready_by) body.ready_by = schedule.ready_by;
+    const row = await requestApi<ListingResponse>(`/farmers/me/listings/${encodeURIComponent(id)}`, 'PUT', body);
+    const crop = await getCropById(row.crop_id).catch(() => undefined);
+    return toListing(row, crop);
+  }
+  await delay(200);
+  const existing = mockDb.listings.find((l) => l.id === id);
+  if (!existing) throw new ApiError('NOT_FOUND', 'Listing not found');
+  existing.est_kg = data.est_kg;
+  if (data.ready_by) existing.ready_by = data.ready_by;
+  existing.status = data.est_kg >= existing.min_kg_applied ? 'ELIGIBLE' : 'INELIGIBLE';
+  return { ...existing };
 }
 
 export async function deleteFarmerListing(id: string): Promise<{ success: boolean }> {

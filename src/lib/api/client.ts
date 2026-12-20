@@ -1,12 +1,20 @@
 /**
- * API client configuration and network wrapper
- * Allows swapping between mock implementation and live FastAPI backend
- * via VITE_API_BASE_URL.
+ * API client configuration and production network wrapper.
+ * Supports:
+ *   - Absolute or relative VITE_API_BASE_URL (e.g. https://api.krishilink.in/api/v1 or /api/v1)
+ *   - Automatic single-flight JWT access-token refresh on 401
+ *   - AbortController request timeouts
+ *   - Structured ApiError envelopes matching backend 05_API_SPEC.md
  */
 
+const TOKEN_KEY = 'krishilink_token';
+const REFRESH_KEY = 'krishilink_refresh_token';
+const DEFAULT_TIMEOUT_MS = 15_000;
+
 const resolveApiBaseUrl = () => {
-  if (import.meta.env.VITE_API_BASE_URL && import.meta.env.VITE_API_BASE_URL.startsWith('http')) {
-    return import.meta.env.VITE_API_BASE_URL;
+  const configured = import.meta.env.VITE_API_BASE_URL?.trim();
+  if (configured && (configured.startsWith('http://') || configured.startsWith('https://') || configured.startsWith('/'))) {
+    return configured.replace(/\/+$/, '');
   }
   if (typeof window !== 'undefined') {
     return `${window.location.protocol}//${window.location.hostname}:8000/api/v1`;
@@ -15,8 +23,9 @@ const resolveApiBaseUrl = () => {
 };
 
 const resolveWsBaseUrl = () => {
-  if (import.meta.env.VITE_WS_URL && import.meta.env.VITE_WS_URL.startsWith('ws')) {
-    return import.meta.env.VITE_WS_URL;
+  const configured = import.meta.env.VITE_WS_URL?.trim();
+  if (configured && (configured.startsWith('ws://') || configured.startsWith('wss://'))) {
+    return configured.replace(/\/+$/, '');
   }
   if (typeof window !== 'undefined') {
     const wsProto = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
@@ -27,6 +36,7 @@ const resolveWsBaseUrl = () => {
 
 export const API_BASE_URL = resolveApiBaseUrl();
 export const WS_BASE_URL = resolveWsBaseUrl();
+export const EVENTS_STREAM_URL = `${API_BASE_URL}/events/stream`;
 export const API_DEMO_MODE = import.meta.env.VITE_API_DEMO_MODE === 'true';
 
 export interface ApiResponse<T> {
@@ -36,46 +46,121 @@ export interface ApiResponse<T> {
 
 export class ApiError extends Error {
   public code: string;
+  public status?: number;
   public details?: any;
 
-  constructor(code: string, message: string, details?: any) {
+  constructor(code: string, message: string, details?: any, status?: number) {
     super(message);
     this.name = 'ApiError';
     this.code = code;
     this.details = details;
+    this.status = status;
   }
+}
+
+let refreshInFlight: Promise<boolean> | null = null;
+
+async function tryRefreshToken(): Promise<boolean> {
+  if (typeof window === 'undefined') return false;
+  const refreshToken = localStorage.getItem(REFRESH_KEY);
+  if (!refreshToken || refreshToken.startsWith('mock_')) return false;
+
+  if (refreshInFlight) return refreshInFlight;
+
+  refreshInFlight = (async () => {
+    try {
+      const response = await fetch(`${API_BASE_URL}/auth/refresh`, {
+        method: 'POST',
+        headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
+        body: JSON.stringify({ refresh_token: refreshToken }),
+      });
+      if (!response.ok) return false;
+      const tokens = (await response.json()) as { access_token?: string; refresh_token?: string };
+      if (!tokens.access_token) return false;
+      localStorage.setItem(TOKEN_KEY, tokens.access_token);
+      if (tokens.refresh_token) {
+        localStorage.setItem(REFRESH_KEY, tokens.refresh_token);
+      }
+      return true;
+    } catch {
+      return false;
+    } finally {
+      refreshInFlight = null;
+    }
+  })();
+
+  return refreshInFlight;
+}
+
+function buildHeaders(body: unknown): Headers {
+  const token = typeof window !== 'undefined' ? localStorage.getItem(TOKEN_KEY) : null;
+  const headers = new Headers({ Accept: 'application/json' });
+  if (token && !token.startsWith('mock_jwt')) {
+    headers.set('Authorization', `Bearer ${token}`);
+  }
+  if (body !== undefined) {
+    headers.set('Content-Type', 'application/json');
+  }
+  return headers;
 }
 
 export async function requestApi<T>(
   path: string,
   method: 'GET' | 'POST' | 'PUT' | 'DELETE' = 'GET',
   body?: unknown,
+  options?: { timeoutMs?: number; skipAuthRefresh?: boolean },
 ): Promise<T> {
-  const token = localStorage.getItem('krishilink_token');
-  const headers = new Headers({ Accept: 'application/json' });
-  if (token && !token.startsWith('mock_jwt')) headers.set('Authorization', `Bearer ${token}`);
-  if (body !== undefined) headers.set('Content-Type', 'application/json');
-  let response: Response;
-  try {
-    response = await fetch(`${API_BASE_URL}${path}`, {
-      method,
-      headers,
-      body: body === undefined ? undefined : JSON.stringify(body),
-    });
-  } catch {
-    throw new ApiError('NETWORK_ERROR', 'Unable to reach the KrishiLink API');
+  const timeoutMs = options?.timeoutMs ?? DEFAULT_TIMEOUT_MS;
+  const canRefresh = !options?.skipAuthRefresh && !path.startsWith('/auth/');
+
+  const execute = async (): Promise<Response> => {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), timeoutMs);
+    try {
+      return await fetch(`${API_BASE_URL}${path}`, {
+        method,
+        headers: buildHeaders(body),
+        body: body === undefined ? undefined : JSON.stringify(body),
+        signal: controller.signal,
+      });
+    } catch (err) {
+      if (err instanceof DOMException && err.name === 'AbortError') {
+        throw new ApiError('TIMEOUT', 'The request timed out. Please check your connection and try again.');
+      }
+      throw new ApiError('NETWORK_ERROR', 'Unable to reach the KrishiLink API. Please verify the backend is running.');
+    } finally {
+      clearTimeout(timer);
+    }
+  };
+
+  let response = await execute();
+
+  if (response.status === 401 && canRefresh) {
+    const refreshed = await tryRefreshToken();
+    if (refreshed) {
+      response = await execute();
+    }
   }
+
   if (!response.ok) {
     const error = await response.json().catch(() => null);
     const detail = error?.error ?? error?.detail?.error ?? error?.detail;
+    const message =
+      detail?.message ??
+      (typeof detail === 'string' ? detail : response.statusText || 'Request failed');
     throw new ApiError(
       detail?.code ?? `HTTP_${response.status}`,
-      detail?.message ?? (typeof detail === 'string' ? detail : response.statusText),
+      message,
       detail?.details,
+      response.status,
     );
+  }
+
+  if (response.status === 204) {
+    return undefined as T;
   }
   return response.json();
 }
 
-// Simulates network latency
+// Simulates network latency for demo mode
 export const delay = (ms = 250) => new Promise((resolve) => setTimeout(resolve, ms));

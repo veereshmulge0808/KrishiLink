@@ -1,8 +1,10 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Search, MapPin, ArrowRight, Sparkles, Clock } from 'lucide-react';
-import { useCrops } from '../../features/catalog/hooks';
+import { Search, MapPin, ArrowRight, Clock, Sprout, RefreshCw } from 'lucide-react';
+import { useCrops, useMarketplaceListings } from '../../features/catalog/hooks';
+import { useMarketplaceEvents } from '../../lib/realtime/marketplaceEvents';
 import { CropGrid } from '../../components/crop/CropGrid';
+import { CropIcon } from '../../components/crop/CropIcon';
 import { OrganicToggle } from '../../components/crop/OrganicToggle';
 import { useCartStore } from '../../stores/cartStore';
 import { CardSkeleton } from '../../components/common/Skeletons';
@@ -12,18 +14,35 @@ import { useTranslation } from 'react-i18next';
 
 export const BuyerHome: React.FC = () => {
   const navigate = useNavigate();
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const isKn = i18n.language === 'kn';
   const [search, setSearch] = useState('');
   const [selectedCategory, setSelectedCategory] = useState<string>('all');
   const [isOrganicOnly, setIsOrganicOnly] = useState<boolean>(false);
+  const [farmerSupplyOnly, setFarmerSupplyOnly] = useState<boolean>(false);
 
-  const { items, getItemCount, getTotalPaise } = useCartStore();
+  useMarketplaceEvents();
+
+  const { getItemCount, getTotalPaise } = useCartStore();
   const itemCount = getItemCount();
   const totalPaise = getTotalPaise();
 
-  const { data: crops = [], isLoading, isError, refetch } = useCrops({
-    query: search,
+  const {
+    data: crops = [],
+    isLoading,
+    isError,
+    isFetching,
+    refetch,
+  } = useCrops({
+    query: search.trim() || undefined,
     category: selectedCategory,
+    organic: isOrganicOnly ? true : undefined,
+    has_farmer_supply: farmerSupplyOnly ? true : undefined,
+  });
+
+  const { data: liveListings = [], refetch: refetchListings } = useMarketplaceListings({
+    category: selectedCategory,
+    query: search.trim() || undefined,
     organic: isOrganicOnly ? true : undefined,
   });
 
@@ -32,8 +51,14 @@ export const BuyerHome: React.FC = () => {
     { id: 'fruit_veg', label: t('buyer.categories.fruit_veg'), emoji: '🍅' },
     { id: 'roots', label: t('buyer.categories.roots'), emoji: '🥔' },
     { id: 'leafy', label: t('buyer.categories.leafy'), emoji: '🥬' },
+    { id: 'gourds', label: isKn ? 'ಬಳ್ಳಿ ತರಕಾರಿ' : 'Gourds', emoji: '🥒' },
     { id: 'herbs', label: t('buyer.categories.herbs'), emoji: '🌿' },
   ];
+
+  const handleRefreshAll = () => {
+    refetch();
+    refetchListings();
+  };
 
   return (
     <div className="flex flex-col gap-3 p-3 sm:p-4">
@@ -41,11 +66,21 @@ export const BuyerHome: React.FC = () => {
       <div className="flex items-center justify-between text-xs font-bold text-slate-700 dark:text-slate-300 px-1">
         <div className="flex items-center gap-1.5">
           <MapPin className="h-4 w-4 text-primary shrink-0" />
-          <span>{t('buyer.deliveryTo')}: <strong className="text-slate-900 dark:text-white">HSR Layout (City Hub)</strong></span>
+          <span>
+            {t('buyer.deliveryTo')}: <strong className="text-slate-900 dark:text-white">HSR Layout (City Hub)</strong>
+          </span>
         </div>
-        <span className="text-[11px] font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full dark:bg-emerald-950 dark:text-emerald-300">
-          Next-Day 9 AM
-        </span>
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={handleRefreshAll}
+            className="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full dark:bg-emerald-950 dark:text-emerald-300 hover:bg-emerald-100"
+            title="Refresh live farmer posts"
+          >
+            <RefreshCw className={`h-3 w-3 ${isFetching ? 'animate-spin' : ''}`} />
+            <span>Live</span>
+          </button>
+        </div>
       </div>
 
       {/* Cutoff Banner */}
@@ -53,6 +88,70 @@ export const BuyerHome: React.FC = () => {
         <Clock className="h-4 w-4 text-amber-600 shrink-0" />
         <span>{t('buyer.cutoffBanner')}</span>
       </div>
+
+      {/* Freshly Posted by Farmers Live Feed */}
+      {liveListings.length > 0 && (
+        <div className="rounded-2xl bg-emerald-50/80 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800 p-3 space-y-2">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-1.5 text-xs font-black text-emerald-900 dark:text-emerald-200">
+              <Sprout className="h-4 w-4 text-emerald-600" />
+              <span>
+                {isKn
+                  ? `ರೈತರಿಂದ ನೇರ ಪೋಸ್ಟ್‌ಗಳು (${liveListings.length})`
+                  : `Fresh from Farmers (${liveListings.length})`}
+              </span>
+            </div>
+            <button
+              type="button"
+              onClick={() => setFarmerSupplyOnly((prev) => !prev)}
+              className={`text-[10px] font-extrabold px-2 py-0.5 rounded-full border transition-all ${
+                farmerSupplyOnly
+                  ? 'bg-emerald-600 text-white border-emerald-600'
+                  : 'bg-white text-emerald-700 border-emerald-300 dark:bg-slate-900 dark:text-emerald-300 dark:border-emerald-700'
+              }`}
+            >
+              {farmerSupplyOnly
+                ? isKn
+                  ? 'ಎಲ್ಲಾ ತೋರಿಸಿ'
+                  : 'Showing Farmer Posts'
+                : isKn
+                  ? 'ಇವುಗಳನ್ನೇ ಫಿಲ್ಟರ್ ಮಾಡಿ'
+                  : 'Filter Only'}
+            </button>
+          </div>
+
+          <div className="flex gap-2 overflow-x-auto pb-1">
+            {liveListings.slice(0, 8).map((post) => (
+              <button
+                key={post.id}
+                type="button"
+                onClick={() => navigate(`/buyer/crop/${post.crop_id}`)}
+                className="shrink-0 w-44 text-left p-2.5 rounded-xl bg-white dark:bg-slate-900 border border-emerald-200/80 dark:border-emerald-800 shadow-sm hover:border-emerald-500 transition-all"
+              >
+                <div className="flex items-center gap-2">
+                  <CropIcon emoji={post.image_emoji} cropId={post.crop_id} name={post.crop_name_en} size="sm" />
+                  <div className="min-w-0">
+                    <p className="text-xs font-black text-slate-900 dark:text-white truncate">
+                      {isKn ? post.crop_name_kn : post.crop_name_en}
+                    </p>
+                    <p className="text-[11px] font-extrabold text-emerald-600">
+                      {Math.round(post.est_kg)} {post.unit} ready
+                    </p>
+                  </div>
+                </div>
+                <p className="text-[10px] text-slate-500 truncate mt-1.5 font-semibold">
+                  {post.farmer_name}
+                  {post.village ? ` · ${post.village}` : ''}
+                </p>
+                <p className="text-[10px] text-slate-400 font-medium">
+                  {post.listing_date}
+                  {post.ready_by ? ` · ${post.ready_by}` : ''}
+                </p>
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
 
       {/* Sticky Search bar */}
       <div className="relative sticky top-14 z-20">
@@ -69,6 +168,19 @@ export const BuyerHome: React.FC = () => {
       {/* Filter Chips & Organic Toggle */}
       <div className="flex items-center justify-between gap-2 overflow-x-auto pb-1 pt-1">
         <div className="flex items-center gap-1.5 shrink-0">
+          <button
+            type="button"
+            onClick={() => setFarmerSupplyOnly((prev) => !prev)}
+            className={`flex items-center gap-1 px-3 py-1.5 rounded-full text-xs font-bold transition-all shrink-0 border ${
+              farmerSupplyOnly
+                ? 'bg-emerald-600 text-white border-emerald-600 shadow-sm'
+                : 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800'
+            }`}
+          >
+            <Sprout className="h-3.5 w-3.5" />
+            <span>{isKn ? 'ಲೈವ್ ಬೆಳೆ' : 'Farmer Posts'}</span>
+          </button>
+
           {categories.map((cat) => (
             <button
               key={cat.id}
@@ -104,15 +216,28 @@ export const BuyerHome: React.FC = () => {
       ) : isError ? (
         <ErrorState onRetry={() => refetch()} />
       ) : crops.length === 0 ? (
-        <div className="text-center py-12 text-slate-500">
-          <p className="text-3xl mb-2">🔍</p>
-          <p className="font-bold text-sm">No vegetables matched your search</p>
+        <div className="text-center py-12 text-slate-500 space-y-2">
+          <p className="text-3xl">🔍</p>
+          <p className="font-bold text-sm">
+            {farmerSupplyOnly
+              ? 'No active farmer posts match your current filter'
+              : 'No vegetables matched your search'}
+          </p>
+          {farmerSupplyOnly && (
+            <button
+              type="button"
+              onClick={() => setFarmerSupplyOnly(false)}
+              className="text-xs font-bold text-emerald-600 hover:underline"
+            >
+              Show all catalog crops
+            </button>
+          )}
         </div>
       ) : (
         <CropGrid crops={crops} />
       )}
 
-      {/* Sticky Bottom Cart Bar (Blinkit / Zepto style) */}
+      {/* Sticky Bottom Cart Bar */}
       {itemCount > 0 && (
         <div className="fixed bottom-20 left-4 right-4 max-w-md mx-auto z-40 animate-in slide-in-from-bottom duration-200">
           <div

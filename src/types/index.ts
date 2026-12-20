@@ -147,7 +147,15 @@ export interface Crop {
     currency: string;
     date: string;
   };
+  has_live_price?: boolean;
+  price_is_indicative?: boolean;
   availability?: StockStatus;
+  hub_available_kg?: number;
+  farmer_available_kg?: number;
+  farmer_listing_count?: number;
+  farmer_villages?: string[];
+  next_ready_by?: string | null;
+  latest_listing_at?: string | null;
   image_emoji: string;
 }
 
@@ -155,8 +163,13 @@ export interface FarmerListing {
   id: string;
   farmer_id: string;
   crop_id: string;
+  crop_name?: string;
+  crop_name_kn?: string;
+  category?: string;
+  is_organic?: boolean;
   est_kg: number;
-  ready_by: string; // ISO timestamp or time string
+  ready_by: string; // Formatted clock time or empty string
+  ready_by_iso?: string | null;
   listing_date: string;
   status: ListingStatus;
   min_kg_applied: number;
@@ -165,6 +178,35 @@ export interface FarmerListing {
   cutoff_at: string;
   created_at: string;
   crop?: Crop;
+}
+
+export interface MarketplaceListing {
+  id: string;
+  crop_id: string;
+  crop_name_en: string;
+  crop_name_kn: string;
+  category: string;
+  is_organic: boolean;
+  unit: string;
+  est_kg: number;
+  listing_date: string;
+  ready_by: string;
+  ready_by_iso?: string | null;
+  status: ListingStatus;
+  farmer_name: string;
+  village?: string | null;
+  taluk?: string | null;
+  district?: string | null;
+  price?: {
+    low: number;
+    high: number;
+    reference?: number;
+    currency: string;
+    date: string;
+  } | null;
+  price_is_indicative?: boolean;
+  created_at: string;
+  image_emoji: string;
 }
 
 export interface OrderItem {
