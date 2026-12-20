@@ -1,5 +1,6 @@
 from contextlib import asynccontextmanager
 from fastapi import FastAPI, Request, status
+from sqlalchemy import text
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from fastapi.exceptions import RequestValidationError
@@ -10,7 +11,7 @@ from app.routers.auth import legacy_auth_router
 from app.routers import (
     auth_router, catalog_router, farmers_router,
     buyers_router, orders_router, hubs_router, admin_router,
-    driver_router, bridge_router, transfers_router
+    driver_router, bridge_router, transfers_router, events_router
 )
 from app.routers.ml_proxy import router as ml_proxy_router
 
@@ -79,6 +80,7 @@ app.include_router(hubs_router, prefix=settings.API_V1_PREFIX)
 app.include_router(admin_router, prefix=settings.API_V1_PREFIX)
 app.include_router(driver_router, prefix=settings.API_V1_PREFIX)
 app.include_router(transfers_router, prefix=settings.API_V1_PREFIX)
+app.include_router(events_router, prefix=settings.API_V1_PREFIX)
 app.include_router(ml_proxy_router, prefix=settings.API_V1_PREFIX)
 # Frontend compatibility bridge (bare /api/ paths — no v1 prefix)
 app.include_router(bridge_router)
@@ -88,9 +90,19 @@ app.include_router(legacy_auth_router)
 @app.get("/api/v1/health", tags=["Health"])
 @app.get("/health", tags=["Health"])
 def health_check():
-    return {
-        "status": "healthy",
+    db_ok = True
+    try:
+        with engine.connect() as conn:
+            conn.execute(text("SELECT 1"))
+    except Exception:
+        db_ok = False
+    payload = {
+        "status": "healthy" if db_ok else "degraded",
+        "database": "connected" if db_ok else "unreachable",
         "app": settings.APP_NAME,
         "version": settings.APP_VERSION,
-        "environment": settings.ENVIRONMENT
+        "environment": settings.ENVIRONMENT,
     }
+    if not db_ok:
+        return JSONResponse(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, content=payload)
+    return payload

@@ -89,7 +89,7 @@ KrishiLink/
 
 ### Prerequisites
 - **Python 3.11+** (tested on Python 3.14)
-- **Node.js 20+ & npm**
+- **Node.js 22.12+ & npm**
 - *(Optional)* **Docker** (`docker compose -f infra/docker-compose.yml up -d`) for PostgreSQL + PostGIS and Redis — otherwise the backend runs cleanly on local SQLite (`services/api/krishilink.db` / `database/krishilink.db`).
 
 ### Option A: Windows (PowerShell)

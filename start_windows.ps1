@@ -30,7 +30,7 @@ $mlCmd = "Set-Location '$RootDir\krishilink-ml'; & '$PythonExe' -m uvicorn integ
 Start-Process powershell -ArgumentList "-NoExit", "-ExecutionPolicy", "Bypass", "-Command", $mlCmd -WindowStyle Normal
 
 # 2. Start Core FastAPI Backend Gateway (port 8000, modular app.main:app)
-$apiCmd = "Set-Location '$RootDir\services\api'; `$env:ML_SERVICE_URL='http://127.0.0.1:8001'; & '$PythonExe' -m uvicorn app.main:app --host 127.0.0.1 --port 8000"
+$apiCmd = "Set-Location '$RootDir\services\api'; `$env:ML_SERVICE_URL='http://127.0.0.1:8001'; & '$PythonExe' -m uvicorn app.main:app --host 127.0.0.1 --port 8000 --reload"
 Start-Process powershell -ArgumentList "-NoExit", "-ExecutionPolicy", "Bypass", "-Command", $apiCmd -WindowStyle Normal
 
 # 3. Start Vite Frontend (port 5173)
