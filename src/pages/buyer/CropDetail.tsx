@@ -3,10 +3,12 @@ import { useParams, useNavigate } from 'react-router-dom';
 import { useCropDetail, useCropMarketplaceListings } from '../../features/catalog/hooks';
 import { useMarketplaceEvents } from '../../lib/realtime/marketplaceEvents';
 import { useCartStore } from '../../stores/cartStore';
-import { CropIcon } from '../../components/crop/CropIcon';
+import { cropArt } from '../../components/crop/CropIcon';
+import { CrateStack } from '../../components/scale/CrateStack';
+import { formatDate } from '../../lib/format';
 import { UnitPrice } from '../../components/crop/UnitPrice';
 import { QuantityStepper } from '../../components/crop/QuantityStepper';
-import { ArrowLeft, Sparkles, Clock, Leaf, Sprout, MapPin } from 'lucide-react';
+import { ArrowLeft } from 'lucide-react';
 import { Button } from '../../components/ui/button';
 import { ErrorState } from '../../components/common/ErrorState';
 import { useTranslation } from 'react-i18next';
@@ -43,177 +45,89 @@ export const CropDetail: React.FC = () => {
   const hasPrice = crop.price && crop.price.high > 0;
   const totalFarmerKg = crop.farmer_available_kg ?? 0;
 
+  const days = (count: number) => (isKn ? `${count} ದಿನ` : count === 1 ? '1 day' : `${count} days`);
+
   return (
-    <div className="flex flex-col gap-5 p-4 sm:p-6 w-full max-w-3xl mx-auto">
-      {/* Top back button */}
-      <div>
-        <button
-          onClick={() => navigate(-1)}
-          className="flex items-center gap-1.5 text-xs font-bold text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white"
-        >
-          <ArrowLeft className="h-4 w-4" />
-          <span>{t('common.back')}</span>
-        </button>
-      </div>
+    <div className="mx-auto flex w-full max-w-5xl flex-col gap-4">
+      <button type="button" onClick={() => (window.history.state?.idx > 0 ? navigate(-1) : navigate('/buyer'))} className="flex min-h-[44px] items-center gap-1.5 self-start font-medium text-slate-600 hover:text-ink dark:text-slate-300">
+        <ArrowLeft className="h-5 w-5" />
+        {t('common.back')}
+      </button>
 
-      {/* Hero display */}
-      <div className="flex flex-col items-center justify-center p-6 bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-sm text-center">
-        <CropIcon emoji={crop.image_emoji} cropId={crop.id} name={crop.name_en} size="xl" className="mb-3" />
-        <h2 className="text-2xl font-black text-slate-900 dark:text-white">
-          {isKn ? crop.name_kn : crop.name_en}
-        </h2>
-        <p className="text-sm text-slate-500 font-semibold">
-          {isKn ? crop.name_en : crop.name_kn}
-        </p>
-
-        {crop.is_organic && (
-          <span className="inline-flex items-center gap-1 mt-2 text-xs font-bold text-emerald-700 bg-emerald-50 px-3 py-1 rounded-full border border-emerald-200">
-            <Leaf className="h-3.5 w-3.5 text-emerald-600" />
-            <span>{t('buyer.organic')}</span>
-          </span>
-        )}
-
-        {/* Price range display */}
-        <div className="mt-5 p-4 bg-slate-50 dark:bg-slate-800 rounded-2xl w-full">
-          <p className="text-xs font-bold text-slate-500 uppercase tracking-wider mb-1">
-            {crop.price_is_indicative ? 'Last known price' : 'Price'}
-          </p>
-          {hasPrice ? (
-            <>
-              <UnitPrice crop={crop} className="text-2xl" />
-              <p className="text-xs text-emerald-700 dark:text-emerald-400 font-semibold mt-1">
-                {crop.price_is_indicative
-                  ? 'The new price is not published yet'
-                  : 'Fixed when you place the order'}
+      <div className="grid gap-6 lg:grid-cols-2 lg:items-start lg:gap-10">
+        <section>
+          <div style={{ viewTransitionName: 'crop' } as React.CSSProperties} className="flex items-end justify-center overflow-hidden rounded-2xl bg-sign-400 px-6 pt-8">
+            <CrateStack kg={60} crop={cropArt(crop.name_en, crop.id)} className="aspect-[5/3] w-full max-w-sm" />
+          </div>
+          <div className="mt-5 flex items-start justify-between gap-4">
+            <div>
+              <h2>{isKn ? crop.name_kn : crop.name_en}</h2>
+              <p className="text-slate-600 dark:text-slate-300">{isKn ? crop.name_en : crop.name_kn}{crop.is_organic && (isKn ? ', ಸಾವಯವ' : ', organic')}</p>
+            </div>
+            {hasPrice && (
+              <p className="text-right">
+                <UnitPrice crop={crop} className="text-3xl" />
+                <span className="block text-sm text-slate-600 dark:text-slate-300">
+                  {crop.price_is_indicative ? (isKn ? 'ಹಿಂದಿನ ಬೆಲೆ' : 'Last known price') : isKn ? 'ಆರ್ಡರ್ ಮಾಡಿದಾಗ ಬೆಲೆ ನಿಗದಿ' : 'Fixed when you order'}
+                </span>
               </p>
-            </>
+            )}
+          </div>
+
+          {hasPrice ? (
+            <div className="mt-5 max-w-xs">
+              <QuantityStepper
+                value={quantityInCart}
+                min={crop.min_order_kg}
+                step={5}
+                unit={crop.unit}
+                onChange={(qty) => (qty > 0 && quantityInCart === 0 ? addItem(crop, qty) : updateQty(crop.id, qty))}
+              />
+            </div>
           ) : (
-            <p className="text-sm font-bold text-amber-600 py-1">
-              Price pending publication
+            <p className="mt-5 font-medium text-sign-700 dark:text-sign-400">
+              {isKn ? 'ಇಂದಿನ ಬೆಲೆ ಇನ್ನೂ ಬಂದಿಲ್ಲ. ಬಂದ ನಂತರ ಆರ್ಡರ್ ಮಾಡಬಹುದು.' : 'Today’s price is not out yet. You can order once it is.'}
             </p>
           )}
-        </div>
-      </div>
-
-      {/* Live Farmer Harvests Available */}
-      <div className="p-4 rounded-2xl bg-emerald-50/70 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800 space-y-3">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-1.5 font-black text-sm text-emerald-900 dark:text-emerald-200">
-            <Sprout className="h-4 w-4 text-emerald-600" />
-            <span>
-              {isKn ? 'ರೈತರ ನೇರ ಕಟಾವು ಪೋಸ್ಟ್‌ಗಳು' : 'Direct Farmer Harvests'}
-            </span>
-          </div>
-          <span className="text-xs font-black text-emerald-700 dark:text-emerald-300 bg-white dark:bg-slate-900 px-2.5 py-0.5 rounded-full border border-emerald-200 dark:border-emerald-700">
-            {Math.round(totalFarmerKg)} kg available
-          </span>
-        </div>
-
-        {listingsLoading ? (
-          <p className="text-xs text-slate-500">Checking live farmer availability...</p>
-        ) : farmerListings.length === 0 ? (
-          <p className="text-xs text-slate-600 dark:text-slate-300">
-            No direct farm posts for upcoming collection yet. Hub stock may still fulfill your order.
+          {quantityInCart > 0 && (
+            <Button onClick={() => navigate('/buyer/cart', { viewTransition: true })} variant="amber" size="lg" className="mt-3 w-full max-w-xs">{t('buyer.viewCart')} ({quantityInCart} kg)</Button>
+          )}
+          <p className="mt-4 text-slate-600 dark:text-slate-300">
+            {isKn
+              ? `ಕನಿಷ್ಠ ${crop.min_order_kg} kg. ತಂಪಾದ ಜಾಗದಲ್ಲಿ ${days(crop.shelf_life_days)} ಉಳಿಯುತ್ತದೆ.`
+              : `Sold from ${crop.min_order_kg} kg. Keeps ${days(crop.shelf_life_days)}.`}
           </p>
-        ) : (
-          <div className="space-y-2">
-            {farmerListings.map((listing) => (
-              <div
-                key={listing.id}
-                className="p-3 rounded-xl bg-white dark:bg-slate-900 border border-emerald-200/70 dark:border-emerald-800 flex items-center justify-between gap-3 text-xs"
-              >
-                <div className="min-w-0">
-                  <p className="font-black text-slate-900 dark:text-white truncate">
-                    {listing.farmer_name}
-                  </p>
-                  <p className="text-slate-500 flex items-center gap-1 mt-0.5">
-                    <MapPin className="h-3 w-3 shrink-0" />
-                    <span className="truncate">
-                      {[listing.village, listing.taluk, listing.district].filter(Boolean).join(', ') || 'Village not recorded'}
-                    </span>
-                  </p>
-                  <p className="text-slate-400 flex items-center gap-1 mt-0.5">
-                    <Clock className="h-3 w-3 shrink-0" />
-                    <span>
-                      {listing.listing_date}
-                      {listing.ready_by ? ` · Ready by ${listing.ready_by}` : ''}
-                    </span>
-                  </p>
-                </div>
+        </section>
 
-                <div className="text-right shrink-0">
-                  <span className="text-base font-black text-emerald-700 dark:text-emerald-400 block">
-                    {Math.round(listing.est_kg)} {listing.unit}
-                  </span>
-                  <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300">
-                    {listing.status === 'SCHEDULED' ? 'Scheduled' : 'Ready'}
-                  </span>
-                </div>
-              </div>
-            ))}
-          </div>
-        )}
+        <section>
+          <h3 className="flex items-baseline justify-between gap-3 border-b-2 border-ink pb-2 text-lg font-semibold dark:border-slate-300">
+            {isKn ? 'ಯಾರ ಹೊಲದಿಂದ' : 'Who is harvesting it'}
+            <span className="tabular-nums">{Math.round(totalFarmerKg)} kg</span>
+          </h3>
+          {listingsLoading ? (
+            <p className="py-4 text-slate-600 dark:text-slate-300">{t('common.loading')}</p>
+          ) : farmerListings.length === 0 ? (
+            <p className="py-4 text-slate-600 dark:text-slate-300">
+              {isKn ? 'ಮುಂದಿನ ದಿನಕ್ಕೆ ಯಾವ ರೈತರೂ ಇನ್ನೂ ಪಟ್ಟಿ ಮಾಡಿಲ್ಲ. ಹಬ್‌ನಲ್ಲಿರುವುದರಿಂದ ಕಳುಹಿಸಬಹುದು.' : 'No farmer has listed it for the next collection yet. We may still fill your order from the hub.'}
+            </p>
+          ) : (
+            <ul>
+              {farmerListings.map((listing) => (
+                <li key={listing.id} className="flex items-center justify-between gap-4 border-b border-slate-200 py-3 dark:border-slate-800">
+                  <div className="min-w-0">
+                    <p className="font-semibold">{listing.farmer_name}</p>
+                    <p className="text-sm text-slate-600 dark:text-slate-300">
+                      {[listing.village, listing.taluk].filter(Boolean).join(', ') || (isKn ? 'ಊರು ಬರೆದಿಲ್ಲ' : 'Village not recorded')}
+                      {', '}{formatDate(listing.listing_date)}{listing.ready_by && ` ${listing.ready_by}`}
+                    </p>
+                  </div>
+                  <span className="shrink-0 text-lg font-bold tabular-nums">{Math.round(listing.est_kg)} {listing.unit}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
       </div>
-
-      {/* Why price is a range explainer */}
-      <div className="p-4 rounded-2xl bg-blue-50/70 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-900 text-xs text-blue-900 dark:text-blue-200 space-y-1.5">
-        <div className="flex items-center gap-1.5 font-bold">
-          <Sparkles className="h-4 w-4 text-blue-600" />
-          <span>Why is the price a range?</span>
-        </div>
-        <p className="leading-relaxed">
-          Mandi prices change every day with the weather and the harvest. Our team publishes a range each day. Your exact price per kg is inside that range and is fixed when you place the order.
-        </p>
-      </div>
-
-      {/* Specifications */}
-      <div className="grid grid-cols-2 gap-3 text-xs">
-        <div className="p-3 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800">
-          <span className="text-slate-400 block font-semibold">Minimum Order Quantity</span>
-          <span className="text-base font-black text-slate-900 dark:text-white mt-1 block">
-            {crop.min_order_kg} kg
-          </span>
-        </div>
-        <div className="p-3 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800">
-          <span className="text-slate-400 block font-semibold">Shelf Life</span>
-          <span className="text-base font-black text-slate-900 dark:text-white mt-1 block">
-            {crop.shelf_life_days} days
-          </span>
-        </div>
-      </div>
-
-      {/* Stepper bar */}
-      {hasPrice && (
-        <div className="mt-4 p-4 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 flex items-center justify-between gap-4">
-          <div>
-            <span className="text-xs text-slate-500 font-bold block">Order Quantity</span>
-            <span className="text-xs text-slate-400">Step: 5 kg increments</span>
-          </div>
-          <div className="w-44">
-            <QuantityStepper
-              value={quantityInCart}
-              min={crop.min_order_kg}
-              step={5}
-              unit={crop.unit}
-              onChange={(qty) => {
-                if (qty === 0) updateQty(crop.id, 0);
-                else if (quantityInCart === 0) addItem(crop, qty);
-                else updateQty(crop.id, qty);
-              }}
-            />
-          </div>
-        </div>
-      )}
-
-      {quantityInCart > 0 && (
-        <Button
-          onClick={() => navigate('/buyer/cart')}
-          size="xl"
-          className="w-full font-bold shadow-lg mt-2"
-        >
-          {t('buyer.viewCart')} ({quantityInCart} kg)
-        </Button>
-      )}
     </div>
   );
 };

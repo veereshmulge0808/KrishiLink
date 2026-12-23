@@ -1,10 +1,11 @@
 import React, { useState } from 'react';
 import { flushSync } from 'react-dom';
 import { Navigate, useNavigate } from 'react-router-dom';
-import { ArrowLeft, CheckCircle2 } from 'lucide-react';
+import { ArrowLeft } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Notice } from '../../components/common/Notice';
 import { PaymentDue } from '../../components/common/PaymentDue';
+import { Slip } from '../../components/scale/Slip';
 import { Button } from '../../components/ui/button';
 import { useCreateOrder } from '../../features/orders/hooks';
 import { useCart } from '../../features/orders/useCart';
@@ -24,47 +25,38 @@ export const Checkout: React.FC = () => {
 
   if (order) {
     return (
-      <div className="p-4 sm:p-6 max-w-2xl mx-auto space-y-5">
-        <div className="text-center">
-          <CheckCircle2 className="h-16 w-16 text-emerald-600 mx-auto" />
-          <h2 className="text-2xl font-black mt-3">Order sent</h2>
-          <p className="text-sm text-slate-500 mt-1">
+      <div className="w-full max-w-2xl mx-auto space-y-5">
+        <Slip title={isKn ? 'ಆರ್ಡರ್ ಕಳುಹಿಸಲಾಗಿದೆ' : 'Order sent'}>
+          <p className="mb-3">
             {formatDate(order.delivery_date)}, {slotLabel(order.slot)}.{' '}
-            {order.status === 'PLACED' && 'We check the harvest and confirm the final weights this evening.'}
+            {order.status === 'PLACED' && (isKn ? 'ಇಂದು ಸಂಜೆ ಕೊನೆಯ ತೂಕ ಖಚಿತಪಡಿಸುತ್ತೇವೆ.' : 'We check the harvest and confirm the final weights this evening.')}
           </p>
-        </div>
-
-        <PaymentDue order={order} />
-
-        <div className="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-sm">
-          <ul className="divide-y divide-slate-100 dark:divide-slate-800">
+          <ul>
             {order.items.map((item) => {
               const line = lineTotals(item, order.status);
               return (
-                <li key={item.crop_id} className="py-2.5 flex justify-between gap-3">
+                <li key={item.crop_id} className="flex justify-between gap-3 border-t border-dashed border-slate-500 py-1.5">
                   <span>
-                    <span className="font-bold block">{item.crop?.name_en ?? item.crop_name}</span>
-                    <span className="text-slate-500">
-                      {line.kg} kg × {formatPaiseToRupees(line.price)}
-                      {item.note === 'PARTIAL' && ` · you asked for ${item.qty_kg} kg`}
-                    </span>
+                    <span className="block font-bold">{(isKn ? item.crop?.name_kn : item.crop?.name_en) ?? item.crop_name}</span>
+                    {line.kg} kg × {formatPaiseToRupees(line.price)}
+                    {item.note === 'PARTIAL' && ` (you asked for ${item.qty_kg} kg)`}
                   </span>
-                  <span className="font-bold">{formatPaiseToRupees(line.total)}</span>
+                  <span className="font-bold tabular-nums">{formatPaiseToRupees(line.total)}</span>
                 </li>
               );
             })}
           </ul>
-          <div className="pt-3 border-t border-slate-200 dark:border-slate-700 space-y-1">
-            {order.delivery_fee !== undefined && (
-              <p className="flex justify-between"><span>Delivery</span><span className="font-bold">{formatPaiseToRupees(order.delivery_fee)}</span></p>
-            )}
-            <p className="flex justify-between text-base font-black"><span>Total</span><span>{formatPaiseToRupees(order.total)}</span></p>
-          </div>
-        </div>
+          {order.delivery_fee !== undefined && (
+            <p className="flex justify-between border-t border-dashed border-slate-500 py-1.5"><span>{isKn ? 'ಡೆಲಿವರಿ' : 'Delivery'}</span><span className="font-bold tabular-nums">{formatPaiseToRupees(order.delivery_fee)}</span></p>
+          )}
+          <p className="flex justify-between border-t-2 border-ink pt-2 text-xl font-bold"><span>Total</span><span className="tabular-nums">{formatPaiseToRupees(order.total)}</span></p>
+        </Slip>
+
+        <PaymentDue order={order} />
 
         <div className="grid gap-2 sm:grid-cols-2">
-          <Button variant="outline" size="lg" onClick={() => navigate('/buyer')}>Order more</Button>
-          <Button size="lg" onClick={() => navigate(`/buyer/orders/${order.id}`)}>View this order</Button>
+          <Button variant="outline" size="lg" onClick={() => navigate('/buyer')}>{isKn ? 'ಇನ್ನೊಂದು ಆರ್ಡರ್' : 'Order more'}</Button>
+          <Button size="lg" onClick={() => navigate(`/buyer/orders/${order.id}`)}>{isKn ? 'ಈ ಆರ್ಡರ್ ನೋಡಿ' : 'View this order'}</Button>
         </div>
       </div>
     );
@@ -91,16 +83,16 @@ export const Checkout: React.FC = () => {
     );
 
   return (
-    <div className="p-4 sm:p-6 max-w-2xl mx-auto flex flex-col gap-4">
+    <div className="w-full max-w-2xl mx-auto flex flex-col gap-4">
       <button type="button" onClick={() => navigate('/buyer/cart')} className="self-start min-h-[44px] flex items-center gap-1.5 text-sm font-bold text-slate-600 dark:text-slate-300">
         <ArrowLeft className="h-4 w-4" />
-        Back to basket
+        {isKn ? 'ಬುಟ್ಟಿಗೆ ಹಿಂತಿರುಗಿ' : 'Back to basket'}
       </button>
-      <h2 className="text-xl sm:text-2xl font-black">Check your order</h2>
+      <h2 className="text-xl sm:text-2xl font-black">{isKn ? 'ಆರ್ಡರ್ ಪರಿಶೀಲಿಸಿ' : 'Check your order'}</h2>
 
       <dl className="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-sm space-y-3">
-        <div><dt className="text-slate-500">Deliver to</dt><dd className="font-bold">{address}</dd></div>
-        <div><dt className="text-slate-500">Time</dt><dd className="font-bold">Next delivery day, {slotLabel(deliverySlot)}</dd></div>
+        <div><dt className="text-slate-500">{isKn ? 'ತಲುಪಿಸುವ ಸ್ಥಳ' : 'Deliver to'}</dt><dd className="font-bold">{address}</dd></div>
+        <div><dt className="text-slate-500">{isKn ? 'ಸಮಯ' : 'Time'}</dt><dd className="font-bold">{isKn ? 'ಮುಂದಿನ ಡೆಲಿವರಿ ದಿನ' : 'Next delivery day'}, {slotLabel(deliverySlot)}</dd></div>
       </dl>
 
       <dl className="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-sm space-y-2">
@@ -113,20 +105,22 @@ export const Checkout: React.FC = () => {
             <dd className="font-bold">{formatPaiseToRupees(line.total)}</dd>
           </div>
         ))}
-        <div className="flex justify-between pt-2 border-t border-slate-200 dark:border-slate-700"><dt>Produce ({kg} kg)</dt><dd className="font-bold">{formatPaiseToRupees(produce)}</dd></div>
-        <div className="flex justify-between"><dt>Delivery</dt><dd className="font-bold">{formatPaiseToRupees(delivery)}</dd></div>
+        <div className="flex justify-between pt-2 border-t border-slate-200 dark:border-slate-700"><dt>{isKn ? 'ತರಕಾರಿ' : 'Produce'} ({kg} kg)</dt><dd className="font-bold">{formatPaiseToRupees(produce)}</dd></div>
+        <div className="flex justify-between"><dt>{isKn ? 'ಡೆಲಿವರಿ' : 'Delivery'}</dt><dd className="font-bold">{formatPaiseToRupees(delivery)}</dd></div>
         <div className="flex justify-between pt-2 border-t border-slate-200 dark:border-slate-700 text-base font-black">
-          <dt>Total</dt><dd>{formatPaiseToRupees(total)}</dd>
+          <dt>{isKn ? 'ಒಟ್ಟು' : 'Total'}</dt><dd>{formatPaiseToRupees(total)}</dd>
         </div>
       </dl>
 
       <Notice tone="info">
-        The price per kg is fixed when you place the order. You pay by UPI after that. If part of the harvest is short, you pay only for the weight we confirm.
+        {isKn
+          ? 'ಆರ್ಡರ್ ಮಾಡಿದಾಗ ಕೆಜಿ ಬೆಲೆ ನಿಗದಿಯಾಗುತ್ತದೆ. ನಂತರ ಯುಪಿಐ ಮೂಲಕ ಪಾವತಿಸಿ. ಬೆಳೆ ಕಡಿಮೆ ಬಂದರೆ, ನಾವು ಖಚಿತಪಡಿಸಿದ ತೂಕಕ್ಕೆ ಮಾತ್ರ ಪಾವತಿಸುತ್ತೀರಿ.'
+          : 'The price per kg is fixed when you place the order. You pay by UPI after that. If part of the harvest is short, you pay only for the weight we confirm.'}
       </Notice>
       {createOrder.error && <Notice tone="error">{createOrder.error.message}</Notice>}
 
       <Button onClick={placeOrder} disabled={createOrder.isPending || isLoading} size="xl" className="w-full font-black">
-        {createOrder.isPending ? 'Placing your order…' : t('buyer.placeOrder')}
+        {createOrder.isPending ? (isKn ? 'ಕಳುಹಿಸಲಾಗುತ್ತಿದೆ…' : 'Placing your order…') : t('buyer.placeOrder')}
       </Button>
     </div>
   );

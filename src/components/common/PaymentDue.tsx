@@ -10,7 +10,7 @@ export const PaymentDue: React.FC<{ order: Order }> = ({ order }) => {
   return (
     <div className={`p-4 rounded-2xl border text-sm flex items-start gap-3 ${
       paid
-        ? 'bg-emerald-50 border-emerald-200 text-emerald-900 dark:bg-emerald-950/40 dark:border-emerald-800 dark:text-emerald-200'
+        ? 'bg-green-50 border-green-200 text-green-900 dark:bg-green-950/40 dark:border-green-800 dark:text-green-200'
         : 'bg-amber-50 border-amber-200 text-amber-900 dark:bg-amber-950/40 dark:border-amber-800 dark:text-amber-200'
     }`}>
       <IndianRupee className="h-5 w-5 shrink-0" />

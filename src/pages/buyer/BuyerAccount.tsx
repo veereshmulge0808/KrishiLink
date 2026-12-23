@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { PaintPicker } from '../../components/common/PaintPicker';
 import { Edit3, LocateFixed, LogOut } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { ErrorState } from '../../components/common/ErrorState';
@@ -27,9 +28,9 @@ export const BuyerAccount: React.FC = () => {
   const [message, setMessage] = useState('');
   const [locationError, setLocationError] = useState('');
 
-  if (isLoading) return <div className="p-4 sm:p-6"><CardSkeleton count={2} /></div>;
+  if (isLoading) return <div><CardSkeleton count={2} /></div>;
   if (error || !profile || !user) {
-    return <div className="p-4 sm:p-6"><ErrorState title="Could not load your account" message={error?.message ?? ''} onRetry={() => refetch()} /></div>;
+    return <div><ErrorState title="Could not load your account" message={error?.message ?? ''} onRetry={() => refetch()} /></div>;
   }
 
   const openEditor = () => {
@@ -82,13 +83,13 @@ export const BuyerAccount: React.FC = () => {
   ];
 
   return (
-    <div className="p-4 sm:p-6 max-w-5xl mx-auto flex flex-col gap-4">
+    <div className="w-full max-w-5xl mx-auto flex flex-col gap-4">
       <h2 className="text-xl sm:text-2xl font-black">{t('buyer.accountTitle')}</h2>
       {message && <Notice tone="success" onClose={() => setMessage('')}>{message}</Notice>}
       {!profile.approved && <Notice tone="warning">Our team still has to verify your business.</Notice>}
 
       <section className={`${card} flex flex-wrap items-center gap-5`}>
-        <ProfilePhoto userId={user.id} name={profile.business_name} emoji="🏪" />
+        <ProfilePhoto userId={user.id} name={profile.business_name} />
         <div className="min-w-0 flex-1">
           <h3 className="text-xl font-black truncate">{profile.business_name}</h3>
           <p className="text-sm text-slate-500">{user.name} · {user.phone}</p>
@@ -125,6 +126,11 @@ export const BuyerAccount: React.FC = () => {
           </Button>
         </section>
       </div>
+
+      <section className="rounded-3xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
+        <h3 className="mb-3 font-black">Paint of the lorry</h3>
+        <PaintPicker />
+      </section>
 
       <Button variant="outline" onClick={logout} className="md:self-start h-12 text-red-600 border-red-200 hover:bg-red-50 hover:text-red-700 dark:border-red-900 font-bold">
         <LogOut className="h-4 w-4 mr-2" />

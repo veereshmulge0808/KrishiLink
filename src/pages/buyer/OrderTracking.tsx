@@ -1,27 +1,29 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { ArrowLeft, Check, Truck } from 'lucide-react';
+import { ArrowLeft, Truck } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { CallButton } from '../../components/call/CallButton';
 import { ErrorState } from '../../components/common/ErrorState';
 import { Notice } from '../../components/common/Notice';
 import { PaymentDue } from '../../components/common/PaymentDue';
 import { StatusBadge } from '../../components/common/StatusBadge';
-import { EtaBadge } from '../../components/map/EtaBadge';
 import { LiveMap } from '../../components/map/LiveMap';
+import { Odometer } from '../../components/common/Odometer';
+import { TripScene } from '../../components/road/TripScene';
+import { clockText, hourInKarnataka } from '../../components/road/sky';
 import { Button } from '../../components/ui/button';
 import { useCancelOrder, useDeliveryCode, useOrders } from '../../features/orders/hooks';
-import { useOrderTracking } from '../../features/tracking/hooks';
+import { useOrderTracking, useTripRoad } from '../../features/tracking/hooks';
 import { formatDate, formatPaiseToRupees } from '../../lib/format';
 import { lineTotals, orderStatusText, slotLabel } from '../../lib/orderText';
 import { useChannel } from '../../lib/realtime/useChannel';
 import { OrderStatus, Trip } from '../../types';
 
-const STEPS: { label: string; reached: OrderStatus[] }[] = [
-  { label: 'Order sent', reached: ['PLACED', 'CONFIRMED', 'ASSIGNED', 'OUT_FOR_DELIVERY', 'DELIVERED'] },
-  { label: 'Confirmed', reached: ['CONFIRMED', 'ASSIGNED', 'OUT_FOR_DELIVERY', 'DELIVERED'] },
-  { label: 'On the way', reached: ['OUT_FOR_DELIVERY', 'DELIVERED'] },
-  { label: 'Delivered', reached: ['DELIVERED'] },
+const STEPS: { label: string; kn: string; reached: OrderStatus[] }[] = [
+  { label: 'Order sent', kn: 'ಆರ್ಡರ್ ಕಳುಹಿಸಲಾಗಿದೆ', reached: ['PLACED', 'CONFIRMED', 'ASSIGNED', 'OUT_FOR_DELIVERY', 'DELIVERED'] },
+  { label: 'Confirmed', kn: 'ಖಚಿತವಾಗಿದೆ', reached: ['CONFIRMED', 'ASSIGNED', 'OUT_FOR_DELIVERY', 'DELIVERED'] },
+  { label: 'On the way', kn: 'ದಾರಿಯಲ್ಲಿದೆ', reached: ['OUT_FOR_DELIVERY', 'DELIVERED'] },
+  { label: 'Delivered', kn: 'ತಲುಪಿದೆ', reached: ['DELIVERED'] },
 ];
 
 export const OrderTracking: React.FC = () => {
@@ -41,11 +43,21 @@ export const OrderTracking: React.FC = () => {
     if (msg.event === 'location' && msg.data?.location) setDemo({ location: msg.data.location, eta: msg.data.eta_minutes });
   });
 
+  const vehicleNow = tracking?.status === 'OUT_FOR_DELIVERY' ? demo?.location ?? tracking.vehicle : null;
+  const { road, isRoad, kmLeft } = useTripRoad(tracking?.trip_id, vehicleNow, tracking?.status === 'OUT_FOR_DELIVERY');
+
+  // The status is asked for again and again, the order lines are not: fetch them once more when it moves on
+  const listed = orders.data?.find((item) => item.id === id)?.status;
+  const { refetch: refetchOrders } = orders;
+  useEffect(() => {
+    if (tracking && listed && tracking.status !== listed) void refetchOrders();
+  }, [tracking, listed, refetchOrders]);
+
   if (isLoading || orders.isLoading) return <div className="p-8 text-center text-slate-500">{t('common.loading')}</div>;
   const order = orders.data?.find((item) => item.id === id);
   if (!order || !tracking) {
     return (
-      <div className="p-4 sm:p-6">
+      <div>
         <ErrorState title="Could not open this order" message={(error ?? orders.error)?.message ?? ''} onRetry={() => { void refetch(); void orders.refetch(); }} />
       </div>
     );
@@ -54,47 +66,69 @@ export const OrderTracking: React.FC = () => {
   const status = tracking.status;
   const text = orderStatusText(status, isKn);
   const onTheWay = status === 'OUT_FOR_DELIVERY';
-  const vehicle = onTheWay ? demo?.location ?? tracking.vehicle : null;
+  const vehicle = vehicleNow;
   const destination = tracking.destination ?? order.location;
   const eta = onTheWay ? demo?.eta ?? tracking.eta_minutes : null;
   const canCancel = status === 'PLACED' || status === 'CONFIRMED';
   const showCode = status !== 'DELIVERED' && status !== 'CANCELLED';
   const deliveryCode = code.data ?? tracking.delivery_otp ?? order.delivery_otp;
+  const reachedSteps = STEPS.filter(({ reached }) => reached.includes(status)).length;
+  const headline = status === 'DELIVERED'
+    ? isKn ? 'ತಲುಪಿದೆ' : 'It is in your kitchen'
+    : onTheWay
+      ? eta != null
+        ? isKn ? `ಸುಮಾರು ${clockText(hourInKarnataka() + eta / 60, 5)}ಕ್ಕೆ ಬರುತ್ತದೆ` : `Reaches you about ${clockText(hourInKarnataka() + eta / 60, 5)}`
+        : isKn ? 'ದಾರಿಯಲ್ಲಿದೆ' : 'On the way to you'
+      : `${formatDate(order.delivery_date)}, ${slotLabel(order.slot)}`;
   const card = 'p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800';
 
   return (
-    <div className="p-4 sm:p-6 max-w-6xl mx-auto flex flex-col gap-4">
+    <div className="w-full max-w-6xl mx-auto flex flex-col gap-4">
       <button type="button" onClick={() => navigate('/buyer/orders')} className="self-start min-h-[44px] flex items-center gap-1.5 text-sm font-bold text-slate-600 dark:text-slate-300">
         <ArrowLeft className="h-4 w-4" />
         {t('buyer.ordersTitle')}
       </button>
 
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h2 className="text-xl sm:text-2xl font-black">{formatDate(order.delivery_date)}, {slotLabel(order.slot)}</h2>
-          <p className="text-sm text-slate-500">Order #{order.id.slice(0, 8)}</p>
+      <section className="overflow-hidden rounded-2xl bg-primary text-white">
+        {status !== 'CANCELLED' && (
+          <TripScene
+            moving={onTheWay}
+            km={kmLeft}
+            city={status === 'DELIVERED' || (kmLeft != null && kmLeft < 12) ? 1 : 0}
+            hour={status === 'DELIVERED' ? 8.5 : undefined}
+            className="h-44 sm:h-56"
+          />
+        )}
+        <div className="border-t-8 border-trim p-5">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <h2>{headline}</h2>
+              <p className="mt-1 text-blue-100">
+                {onTheWay && kmLeft != null
+                  ? <><Odometer className="text-xl font-bold text-white">{kmLeft.toFixed(kmLeft < 10 ? 1 : 0)}</Odometer> {isKn ? 'ಕಿ.ಮೀ. ದೂರದಲ್ಲಿದೆ' : 'km to go by road'}</>
+                  : `Order #${order.id.slice(0, 8)}`}
+              </p>
+            </div>
+            {!onTheWay && status !== 'DELIVERED' && <StatusBadge status={text.label} variant={text.tone} />}
+          </div>
+          {status !== 'CANCELLED' && (
+            <ol className="mt-5 grid grid-cols-4">
+              {STEPS.map(({ label, kn }, index) => {
+                const done = index < reachedSteps;
+                return (
+                  <li key={label} aria-current={index === reachedSteps - 1 ? 'step' : undefined} className={done ? 'text-white' : 'text-blue-200'}>
+                    <span className="flex items-center">
+                      <span className={`h-4 w-4 shrink-0 rounded-full border-2 ${done ? 'border-sign-400 bg-sign-400' : 'border-blue-200'}`} />
+                      <span className={`h-1 flex-1 ${index === STEPS.length - 1 ? 'invisible' : index < reachedSteps - 1 ? 'bg-sign-400' : 'bg-blue-400/50'}`} />
+                    </span>
+                    <span className={`mt-1.5 block pr-2 text-sm leading-tight ${done ? 'font-semibold' : ''}`}>{isKn ? kn : label}</span>
+                  </li>
+                );
+              })}
+            </ol>
+          )}
         </div>
-        <div className="flex items-center gap-2">
-          {eta != null && <EtaBadge minutes={eta} />}
-          <StatusBadge status={text.label} variant={text.tone} />
-        </div>
-      </div>
-
-      {status !== 'CANCELLED' && (
-        <ol className={`${card} grid grid-cols-4 gap-2`}>
-          {STEPS.map(({ label, reached }) => {
-            const done = reached.includes(status);
-            return (
-              <li key={label} className="flex flex-col items-center text-center gap-1.5">
-                <span className={`h-8 w-8 rounded-full flex items-center justify-center ${done ? 'bg-emerald-600 text-white' : 'border-2 border-slate-300 dark:border-slate-700'}`}>
-                  {done && <Check className="h-4 w-4" />}
-                </span>
-                <span className={`text-xs sm:text-sm ${done ? 'font-bold' : 'text-slate-500'}`}>{label}</span>
-              </li>
-            );
-          })}
-        </ol>
-      )}
+      </section>
 
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_380px] lg:items-start">
         <div className="space-y-4">
@@ -105,11 +139,13 @@ export const OrderTracking: React.FC = () => {
                 zoom={13}
                 vehicles={vehicle ? [{ id: 'delivery', name: tracking.driver?.name, location: vehicle, speed_kmh: vehicle.speed_kmh, eta_minutes: eta ?? undefined }] : []}
                 stops={destination ? [{ id: 'destination', type: 'DELIVERY', name: 'Your address', location: destination, status: 'EN_ROUTE' }] : []}
-                routePolyline={tracking.route_polyline ?? undefined}
+                routePolyline={road}
+                routeIsRoad={isRoad}
                 followVehicle
-                className="h-72 sm:h-96 w-full"
+                className="h-80 sm:h-[440px] w-full"
               />
               {!vehicle && <p className="p-3 text-sm text-slate-500">The vehicle's position has not arrived yet.</p>}
+              {road && !isRoad && <p className="p-3 text-sm text-slate-500">The road service did not answer, so the dotted line is only the direction.</p>}
             </div>
           )}
 
@@ -139,7 +175,7 @@ export const OrderTracking: React.FC = () => {
               )}
               <p className="flex justify-between text-base font-black"><span>Total</span><span>{formatPaiseToRupees(order.total)}</span></p>
             </div>
-            <p className="text-sm text-slate-500 mt-3">Delivered to {order.address}</p>
+            <p className="text-sm text-slate-500 mt-3">{status === 'DELIVERED' ? 'Delivered to' : 'Goes to'} {order.address}</p>
           </section>
         </div>
 
@@ -160,14 +196,14 @@ export const OrderTracking: React.FC = () => {
           )}
 
           {showCode && (
-            <section className={`${card} space-y-3 text-center`}>
-              <h3 className="font-black">Delivery code</h3>
+            <section className="space-y-3 rounded-2xl bg-sign-400 p-5 text-center text-ink">
+              <h3 className="font-bold">Delivery code</h3>
               {deliveryCode ? (
-                <p className="text-4xl font-black tracking-[0.3em] font-mono">{deliveryCode}</p>
+                <p className="text-5xl font-bold tracking-[0.2em] font-mono">{deliveryCode}</p>
               ) : (
-                <Button variant="outline" onClick={() => code.mutate(id)} disabled={code.isPending} className="w-full h-11">Show my code</Button>
+                <Button variant="outline" onClick={() => code.mutate(id)} disabled={code.isPending} className="w-full h-12 border-ink bg-white">Show my code</Button>
               )}
-              <p className="text-sm text-slate-500">Give this code to the driver only after you have checked and weighed the produce.</p>
+              <p className="text-sm">Give this code to the driver only after you have checked and weighed the produce.</p>
               {code.error && <Notice tone="error">{code.error.message}</Notice>}
             </section>
           )}
