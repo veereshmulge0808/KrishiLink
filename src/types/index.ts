@@ -133,8 +133,6 @@ export interface Hub {
 }
 
 export interface Crop {
-  /** Until every screen has moved to the new look */
-  image_emoji?: string;
   id: string;
   name_en: string;
   name_kn: string;
@@ -187,8 +185,6 @@ export interface FarmerListing {
 }
 
 export interface MarketplaceListing {
-  /** Until every screen has moved to the new look */
-  image_emoji?: string;
   id: string;
   crop_id: string;
   crop_name_en: string;

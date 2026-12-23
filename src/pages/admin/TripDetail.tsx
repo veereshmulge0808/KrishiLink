@@ -14,6 +14,7 @@ import { Button } from '../../components/ui/button';
 import { Dialog, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '../../components/ui/dialog';
 import { useSettings } from '../../features/pricing/hooks';
 import { useAdminTrip, useCancelTrip, useCloseTrip, useConfirmArrival, useReleaseRemainingStops } from '../../features/trips/hooks';
+import { useTripRoad } from '../../features/tracking/hooks';
 import { useChannel } from '../../lib/realtime/useChannel';
 import { Trip } from '../../types';
 
@@ -36,6 +37,8 @@ export const TripDetail: React.FC = () => {
   useChannel(id ? `trip:${id}` : null, (msg) => {
     if (msg.event === 'location' && msg.data?.location) setDemoLocation(msg.data.location);
   });
+
+  const { road, isRoad, kmLeft } = useTripRoad(id, demoLocation ?? trip?.current_location, !!trip && ['ASSIGNED', 'ACKNOWLEDGED', 'STARTED'].includes(trip.status));
 
   if (isLoading) return <TableSkeleton rows={4} />;
   if (!trip) return <ErrorState title="Could not open this trip" message={error?.message ?? ''} onRetry={() => refetch()} />;
@@ -84,10 +87,10 @@ export const TripDetail: React.FC = () => {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <div className="flex items-center gap-3">
-            <h2 className="text-2xl font-black tracking-tight">{TITLES[trip.type] ?? trip.type}</h2>
+            <h2 className="text-2xl font-black">{TITLES[trip.type] ?? trip.type}</h2>
             <TripStatusPill status={trip.status} />
           </div>
-          <p className="text-sm text-slate-500 mt-1">{[trip.origin_name, trip.destination_name].filter(Boolean).join(' → ')} #{trip.id.slice(0, 13)}</p>
+          <p className="text-sm text-slate-500 mt-1">{[trip.origin_name, trip.destination_name].filter(Boolean).join(' → ')} #{trip.id.slice(0, 13)}{kmLeft != null && trip.status === 'STARTED' && `, ${kmLeft.toFixed(kmLeft < 10 ? 1 : 0)} km of road left`}</p>
         </div>
         <div className="flex flex-wrap gap-2">
           <CallButton variant="outline" name={trip.driver?.name} phone={trip.driver?.phone} label="Call driver" />
@@ -119,7 +122,8 @@ export const TripDetail: React.FC = () => {
               zoom={12}
               vehicles={position ? [{ id: trip.vehicle_id, name: trip.driver?.name, location: position, speed_kmh: position.speed_kmh }] : []}
               stops={stops}
-              routePolyline={trip.route_polyline}
+              routePolyline={road}
+              routeIsRoad={isRoad}
               followVehicle
               className="h-[360px] lg:h-[560px] w-full"
             />

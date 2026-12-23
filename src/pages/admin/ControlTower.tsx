@@ -1,9 +1,9 @@
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { AlertTriangle, Clock, IndianRupee, Leaf, Scale, ShoppingCart, Truck } from 'lucide-react';
+import { AlertTriangle } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { AlertsFeed } from '../../components/admin/AlertsFeed';
-import { KpiCard } from '../../components/admin/KpiCard';
+import { Figures } from '../../components/admin/Figures';
 import { ErrorState } from '../../components/common/ErrorState';
 import { LiveMap } from '../../components/map/LiveMap';
 import { TripStatusPill } from '../../components/trip/TripStatusPill';
@@ -47,21 +47,23 @@ export const ControlTower: React.FC = () => {
   return (
     <div className="space-y-6">
       <div>
-        <h2 className="text-2xl font-black tracking-tight">{t('admin.controlTower')}</h2>
-        <p className="text-sm text-slate-500 mt-1">Today's work and anything that needs attention.</p>
+        <h2 className="text-2xl font-black">{t('admin.controlTower')}</h2>
+        <p className="text-sm text-slate-500 mt-1">Work in progress and anything that needs attention.</p>
       </div>
 
       {overview.error && !data ? (
         <ErrorState title="Could not load today's numbers" message={overview.error.message} onRetry={() => overview.refetch()} />
       ) : (
-        <div className="grid grid-cols-2 md:grid-cols-3 2xl:grid-cols-6 gap-4">
-          <KpiCard title="Orders today" value={data?.orders_today ?? loading} subtitle={data && `${data.active_orders} not yet delivered`} icon={<ShoppingCart className="h-4 w-4" />} />
-          <KpiCard title="Order value today" value={data ? formatPaiseToRupees(data.order_value_today) : loading} subtitle="Orders placed today" icon={<IndianRupee className="h-4 w-4" />} />
-          <KpiCard title="Collected today" value={data ? `${data.kg_collected_today.toLocaleString('en-IN')} kg` : loading} subtitle="Weighed at farms" icon={<Leaf className="h-4 w-4" />} />
-          <KpiCard title="On time" value={percent(data?.on_time_pct)} subtitle={data?.deliveries_measured ? `${data.deliveries_measured} deliveries measured` : 'No deliveries measured yet'} icon={<Clock className="h-4 w-4" />} />
-          <KpiCard title="Rejected at hubs" value={percent(data?.wastage_pct)} subtitle={data?.wastage_pct == null ? 'No hub weigh-ins yet' : 'Share of weight at hubs'} icon={<Scale className="h-4 w-4" />} />
-          <KpiCard title="Active trips" value={data?.active_trips ?? loading} subtitle={`${vehicles.length} sharing a position`} icon={<Truck className="h-4 w-4" />} />
-        </div>
+        <Figures
+          items={[
+            { label: 'Due today', value: data?.orders_today ?? loading, note: data && `${data.active_orders} open on all days` },
+            { label: 'Value due today', value: data ? formatPaiseToRupees(data.order_value_today) : loading, note: 'Orders for delivery today' },
+            { label: 'Collected today', value: data ? `${data.kg_collected_today.toLocaleString('en-IN')} kg` : loading, note: 'Weighed at farms' },
+            { label: 'On time', value: percent(data?.on_time_pct), note: data?.deliveries_measured ? `${data.deliveries_measured} deliveries measured` : 'No deliveries measured yet' },
+            { label: 'Rejected at hubs', value: percent(data?.wastage_pct), note: data?.wastage_pct == null ? 'No hub weigh-ins yet' : 'Share of weight at hubs' },
+            { label: 'Active trips', value: data?.active_trips ?? loading, note: `${vehicles.length} sharing a position` },
+          ]}
+        />
       )}
 
       <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_360px] items-start">

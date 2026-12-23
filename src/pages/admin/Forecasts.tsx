@@ -18,7 +18,7 @@ export const Forecasts: React.FC = () => {
 
   const heading = (
     <div>
-      <h2 className="text-2xl font-black tracking-tight">Expected demand{demand?.delivery_date && ` for ${formatDate(demand.delivery_date)}`}</h2>
+      <h2 className="text-2xl font-black">Expected demand{demand?.delivery_date && ` for ${formatDate(demand.delivery_date)}`}</h2>
       <p className="text-sm text-slate-500 mt-1">How much buyers are likely to order, so you know how much to collect.</p>
     </div>
   );
@@ -65,8 +65,8 @@ export const Forecasts: React.FC = () => {
                   formatter={(value, name) => (Array.isArray(value) ? [`${kg(Number(value[0]))} to ${kg(Number(value[1]))}`, 'Likely range'] : [kg(Number(value)), name === 'expected' ? 'Expected' : name])}
                   contentStyle={{ borderRadius: 8 }}
                 />
-                <Area type="monotone" dataKey="range" stroke="none" fill="#16a34a" fillOpacity={0.18} />
-                <Area type="monotone" dataKey="expected" stroke="#15803d" strokeWidth={2} fill="none" />
+                <Area type="monotone" dataKey="range" stroke="none" fill="rgb(var(--body-600))" fillOpacity={0.16} />
+                <Area type="monotone" dataKey="expected" stroke="rgb(var(--body-600))" strokeWidth={2.5} fill="none" />
               </AreaChart>
             </ResponsiveContainer>
           </div>

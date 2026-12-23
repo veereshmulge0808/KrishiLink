@@ -123,7 +123,7 @@ export const Farmers: React.FC = () => {
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 className="text-2xl font-black tracking-tight">Farmers</h2>
+          <h2 className="text-2xl font-black">Farmers</h2>
           <p className="text-sm text-slate-500 mt-1">Each farmer needs a map position for collection and a UPI ID for payment.</p>
         </div>
         <Button onClick={() => setEditing('new')}><Plus className="h-4 w-4 mr-1.5" />Add farmer</Button>

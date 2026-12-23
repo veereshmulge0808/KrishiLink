@@ -63,12 +63,12 @@ export const Transfers: React.FC = () => {
     setAction(next);
   };
 
-  const columns: { id: TransferStatus; label: string; color: string }[] = [
-    { id: 'REQUESTED', label: 'Requested', color: 'border-t-amber-500' },
-    { id: 'APPROVED', label: 'Approved', color: 'border-t-blue-500' },
-    { id: 'ASSIGNED', label: 'Assigned Driver', color: 'border-t-indigo-500' },
-    { id: 'IN_TRANSIT', label: 'In Transit 🚚', color: 'border-t-purple-500' },
-    { id: 'RECEIVED', label: 'Received at Hub ✓', color: 'border-t-emerald-500' },
+  const columns: { id: TransferStatus; label: string }[] = [
+    { id: 'REQUESTED', label: 'Requested' },
+    { id: 'APPROVED', label: 'Approved' },
+    { id: 'ASSIGNED', label: 'Driver assigned' },
+    { id: 'IN_TRANSIT', label: 'In transit' },
+    { id: 'RECEIVED', label: 'Received at hub' },
   ];
 
   const handleApprove = (id: string) => {
@@ -94,11 +94,11 @@ export const Transfers: React.FC = () => {
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
-          <h2 className="text-2xl font-black text-slate-900 dark:text-white tracking-tight">
-            Inter-Hub Stock Transfers
+          <h2 className="text-2xl font-black text-slate-900 dark:text-white">
+            Transfers between hubs
           </h2>
           <p className="text-xs text-slate-500 mt-1">
-            Lateral produce rebalancing across village and city hubs to avert shortages.
+            Move stock from a hub that has it to one that is running out.
           </p>
         </div>
       </div>
@@ -133,10 +133,10 @@ export const Transfers: React.FC = () => {
           return (
             <div
               key={col.id}
-              className={`rounded-2xl bg-slate-100/70 dark:bg-slate-800/50 p-3 border border-slate-200 dark:border-slate-800 border-t-4 ${col.color} flex flex-col min-h-[480px]`}
+              className={`rounded-2xl bg-slate-100/70 dark:bg-slate-800/50 p-3 border border-slate-200 dark:border-slate-800 flex flex-col md:min-h-[360px]`}
             >
               <div className="flex items-center justify-between mb-3 px-1">
-                <h4 className="text-xs font-black uppercase tracking-wider text-slate-700 dark:text-slate-300">
+                <h4 className="text-xs font-black text-slate-700 dark:text-slate-300">
                   {col.label}
                 </h4>
                 <span className="h-5 w-5 rounded-full bg-slate-200 dark:bg-slate-700 text-xs font-bold flex items-center justify-center text-slate-700 dark:text-slate-200">
@@ -146,7 +146,7 @@ export const Transfers: React.FC = () => {
 
               <div className="space-y-3 flex-1 overflow-y-auto">
                 {colItems.length === 0 ? (
-                  <div className="h-28 rounded-xl border-2 border-dashed border-slate-200 dark:border-slate-700 flex items-center justify-center text-[11px] text-slate-400 font-medium">
+                  <div className="h-28 rounded-xl border-2 border-dashed border-slate-200 dark:border-slate-700 flex items-center justify-center text-xs text-slate-400 font-medium">
                     No requests
                   </div>
                 ) : (

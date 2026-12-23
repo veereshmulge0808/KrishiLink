@@ -4,8 +4,6 @@ import { useTranslation } from 'react-i18next';
 import { LorryPicture } from '../road/Lorry';
 
 interface LogoProps {
-  /** Until every screen has moved to the new look */
-  showSubtitle?: boolean;
   className?: string;
   /** Small line under the name, such as the portal */
   subtitle?: string;

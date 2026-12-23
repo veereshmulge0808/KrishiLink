@@ -80,7 +80,7 @@ export const Payments: React.FC = () => {
   return (
     <div className="space-y-6">
       <div>
-        <h2 className="text-2xl font-black tracking-tight">Payments</h2>
+        <h2 className="text-2xl font-black">Payments</h2>
         <p className="text-sm text-slate-500 mt-1">Work out what farmers are owed, pay them, and see which buyers still owe money.</p>
       </div>
 

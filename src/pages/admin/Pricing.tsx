@@ -80,7 +80,7 @@ export const Pricing: React.FC = () => {
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 className="text-2xl font-black tracking-tight">Prices{published && ` for ${formatDate(published.date)}`}</h2>
+          <h2 className="text-2xl font-black">Prices{published && ` for ${formatDate(published.date)}`}</h2>
           <p className="text-sm text-slate-500 mt-1">The model suggests a price from past mandi prices, season and weather. You decide what is published.</p>
         </div>
         <Button onClick={publishWaiting} disabled={!published || waiting.length === 0 || publish.isPending}>

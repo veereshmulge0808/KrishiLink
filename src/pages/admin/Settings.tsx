@@ -140,7 +140,7 @@ export const Settings: React.FC = () => {
   return (
     <div className="space-y-6">
       <div>
-        <h2 className="text-2xl font-black tracking-tight">Settings</h2>
+        <h2 className="text-2xl font-black">Settings</h2>
         <p className="text-sm text-slate-500 mt-1">Business rules for all farmers, buyers and drivers.</p>
       </div>
 
@@ -165,7 +165,7 @@ export const Settings: React.FC = () => {
               {crops.map((crop) => (
                 <tr key={crop.id}>
                   <td className="px-5 py-3 font-bold">
-                    <span className="flex items-center gap-3"><CropIcon emoji={crop.image_emoji} name={crop.name_en} size="sm" />{crop.name_en}{crop.is_organic && ' (organic)'}</span>
+                    <span className="flex items-center gap-3"><CropIcon name={crop.name_en} size="sm" />{crop.name_en}{crop.is_organic && ' (organic)'}</span>
                   </td>
                   <td className="px-5 py-3">{crop.name_kn}</td>
                   <td className="px-5 py-3">{CATEGORIES[crop.category] ?? crop.category}</td>

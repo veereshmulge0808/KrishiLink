@@ -27,8 +27,6 @@ export const cropArt = (name = '', id = ''): CropArt =>
 const SIZES = { sm: 'h-9 w-9', md: 'h-11 w-11', lg: 'h-14 w-14', xl: 'h-20 w-20' };
 
 interface CropIconProps {
-  /** Until every screen has moved to the new look */
-  emoji?: string;
   cropId?: string;
   name?: string;
   size?: keyof typeof SIZES;

@@ -1,11 +1,14 @@
 import React, { useEffect, useState } from 'react';
-import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
+import { NavLink, Outlet, ScrollRestoration, useLocation, useNavigate } from 'react-router-dom';
 import {
   ArrowLeftRight, Bell, IndianRupee, LayoutDashboard, LineChart, LogOut, Menu, Moon, Navigation, Send,
   Settings, ShoppingCart, Store, Sun, TrendingUp, Truck, Users, Warehouse, X,
 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { LanguageSwitch } from '../components/common/LanguageSwitch';
+import { Logo } from '../components/common/Logo';
+import { PaintPicker } from '../components/common/PaintPicker';
+import { LorryPicture } from '../components/road/Lorry';
 import { Notice } from '../components/common/Notice';
 import { TextField } from '../components/forms/Field';
 import { Button } from '../components/ui/button';
@@ -13,7 +16,6 @@ import { Dialog, DialogDescription, DialogFooter, DialogHeader, DialogTitle } fr
 import { useAlerts } from '../features/pricing/hooks';
 import { updateMyName } from '../lib/api';
 import { API_DEMO_MODE } from '../lib/api/client';
-import { APP_NAME } from '../lib/constants';
 import { useAuthStore } from '../stores/authStore';
 import { useUiStore } from '../stores/uiStore';
 import { useLogout } from './PortalLayout';
@@ -69,20 +71,22 @@ export const AdminLayout: React.FC = () => {
 
   const links = (showText: boolean) => sections.map((section) => (
     <div key={section.title}>
-      {showText && <p className="px-3 text-xs font-bold text-slate-500 mb-1.5">{section.title}</p>}
+      {showText && <p className="px-3 text-sm font-medium opacity-80 mb-1.5">{section.title}</p>}
       <div className="space-y-1">
         {section.items.map(({ label, path, Icon }) => (
           <NavLink
             key={path}
             to={path}
+            viewTransition
+            style={({ isActive }) => (isActive ? { viewTransitionName: showText === sidebarOpen ? 'admin-tab' : undefined } : {}) as React.CSSProperties}
             end={path === '/admin'}
             title={showText ? undefined : label}
             aria-label={label}
-            className={({ isActive }) => `flex items-center gap-3 px-3 min-h-[42px] rounded-xl text-sm font-semibold ${
-              isActive ? 'bg-primary text-white' : 'text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800'
+            className={({ isActive }) => `flex items-center gap-3 px-3 min-h-[44px] rounded-lg font-medium ${
+              isActive ? 'bg-sign-400 font-semibold text-ink' : 'hover:bg-white/10'
             }`}
           >
-            <Icon className="h-4 w-4 shrink-0" />
+            <Icon className="h-5 w-5 shrink-0" />
             {showText && <span className="truncate">{label}</span>}
           </NavLink>
         ))}
@@ -104,32 +108,32 @@ export const AdminLayout: React.FC = () => {
 
   const today = new Intl.DateTimeFormat('en-IN', { timeZone: 'Asia/Kolkata', weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' }).format(new Date());
   const initials = (user?.name ?? 'A').split(' ').filter(Boolean).slice(0, 2).map((word) => word[0].toUpperCase()).join('');
-  const iconButton = 'relative h-10 w-10 rounded-xl border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center justify-center';
+  const iconButton = 'relative h-11 w-11 rounded-lg border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center justify-center';
 
   return (
-    <div className="min-h-screen bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100 flex">
-      <aside className={`hidden lg:flex flex-col border-r border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900 z-30 sticky top-0 h-screen shrink-0 ${sidebarOpen ? 'w-60' : 'w-[72px]'}`}>
-        <div className="p-3.5 border-b border-slate-200 dark:border-slate-800 flex items-center gap-2.5 h-[65px]">
-          <img src="/logo.png" alt={APP_NAME} className="h-9 w-auto object-contain shrink-0" />
-          {sidebarOpen && <span className="font-black">{APP_NAME}</span>}
+    <div className="min-h-screen bg-page text-slate-900 dark:bg-slate-950 dark:text-slate-100 flex">
+      <ScrollRestoration />
+      <aside style={{ viewTransitionName: 'admin-menu' } as React.CSSProperties} className={`hidden lg:flex flex-col bg-primary-700 text-white z-30 sticky top-0 h-screen shrink-0 ${sidebarOpen ? 'w-60' : 'w-[72px]'}`}>
+        <div className="p-3.5 flex items-center gap-2.5 h-[65px]">
+          {sidebarOpen ? <Logo size="sm" textColor="text-white" /> : <LorryPicture className="w-12" />}
         </div>
         <nav className="flex-1 overflow-y-auto p-3 space-y-5">{links(sidebarOpen)}</nav>
-        <button type="button" onClick={toggleSidebar} aria-label={sidebarOpen ? 'Make menu smaller' : 'Make menu wider'} className="m-3 h-10 rounded-xl text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center justify-center">
+        <button type="button" onClick={toggleSidebar} aria-label={sidebarOpen ? 'Make menu smaller' : 'Make menu wider'} className="m-3 h-11 rounded-lg hover:bg-white/10 flex items-center justify-center">
           <Menu className="h-4 w-4" />
         </button>
       </aside>
 
       <div className="flex-1 flex flex-col min-w-0">
-        <header className="sticky top-0 z-30 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-b border-slate-200 dark:border-slate-800 px-4 sm:px-6 h-[65px] flex items-center justify-between gap-3">
+        <header className="sticky top-0 z-30 bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 px-4 sm:px-6 h-[65px] flex items-center justify-between gap-3">
           <div className="flex items-center gap-3 min-w-0">
             <button type="button" onClick={() => setMenuOpen(!menuOpen)} aria-label="Menu" aria-expanded={menuOpen} className={`${iconButton} lg:hidden`}>
               {menuOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
             </button>
             <span className="hidden sm:block text-sm font-bold truncate">{today}</span>
-            {API_DEMO_MODE && <span className="text-xs font-bold px-2 py-1 rounded-lg bg-amber-100 text-amber-900">Demo data</span>}
+            {API_DEMO_MODE && <span className="text-xs font-bold px-2 py-1 rounded bg-sign-400 text-ink">Demo data</span>}
           </div>
           <div className="flex items-center gap-2">
-            <LanguageSwitch />
+            <LanguageSwitch className="!border-slate-300 !bg-transparent !text-ink hover:!bg-slate-100 dark:!border-slate-700 dark:!text-white dark:hover:!bg-slate-800" />
             {!isHubStaff && (
               <button type="button" onClick={() => navigate('/admin')} aria-label={`${alerts.length} alerts`} className={iconButton}>
                 <Bell className="h-4 w-4" />
@@ -145,19 +149,19 @@ export const AdminLayout: React.FC = () => {
               type="button"
               onClick={() => { setName(user?.name ?? ''); setError(''); setProfileOpen(true); }}
               aria-label="Your account"
-              className="flex items-center gap-2 h-10 pl-1.5 pr-1.5 xl:pr-3 rounded-xl border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800"
+              className="flex items-center gap-2 h-11 pl-1.5 pr-1.5 xl:pr-3 rounded-lg border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800"
             >
-              <span className="h-7 w-7 rounded-lg bg-emerald-600 text-white font-bold text-xs flex items-center justify-center">{initials}</span>
+              <span className="h-8 w-8 rounded bg-sign-400 text-ink font-bold text-xs flex items-center justify-center">{initials}</span>
               <span className="hidden xl:block text-sm font-bold max-w-[160px] truncate">{user?.name}</span>
             </button>
           </div>
         </header>
 
         {menuOpen && (
-          <nav className="lg:hidden bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 p-4 grid gap-5 sm:grid-cols-3">{links(true)}</nav>
+          <nav className="lg:hidden bg-primary-700 text-white p-4 grid gap-5 sm:grid-cols-3">{links(true)}</nav>
         )}
 
-        <main className="flex-1 p-4 sm:p-6 min-w-0"><Outlet /></main>
+        <main style={{ viewTransitionName: 'page' } as React.CSSProperties} className="flex-1 p-4 sm:p-6 min-w-0"><Outlet /></main>
       </div>
 
       <Dialog open={profileOpen} onOpenChange={setProfileOpen}>
@@ -167,6 +171,8 @@ export const AdminLayout: React.FC = () => {
             <DialogDescription>{user?.phone} · {isHubStaff ? 'Hub staff' : 'Operations team'}</DialogDescription>
           </DialogHeader>
           <TextField label="Name" required maxLength={120} value={name} onChange={setName} />
+          <p className="mb-2 mt-5 text-sm font-semibold">Colours on this device</p>
+          <PaintPicker />
           {error && <Notice tone="error" className="mt-3">{error}</Notice>}
           <DialogFooter className="mt-5">
             <Button type="button" variant="outline" onClick={logout} className="text-red-600 border-red-200 hover:bg-red-50 hover:text-red-700 sm:mr-auto">

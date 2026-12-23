@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { CropIcon } from '../crop/CropIcon';
 import { clickable } from '../../lib/clickable';
 import { Hub, Crop, StockStatus } from '../../types';
 import { StockStatusButtons } from './StockStatusButtons';
@@ -101,7 +102,7 @@ export const HubStockMatrix: React.FC<HubStockMatrixProps> = ({
       <div className="flex flex-wrap items-center justify-between gap-3 bg-white dark:bg-slate-900 p-3 rounded-2xl border border-slate-200 dark:border-slate-800">
         <div className="flex items-center gap-2">
           <Filter className="h-4 w-4 text-slate-500" />
-          <span className="text-xs font-bold text-slate-600 dark:text-slate-300 uppercase tracking-wider">
+          <span className="text-xs font-bold text-slate-600 dark:text-slate-300">
             Filters:
           </span>
           <div className="flex gap-1">
@@ -147,7 +148,7 @@ export const HubStockMatrix: React.FC<HubStockMatrixProps> = ({
               {filteredCrops.map((crop) => (
                 <th key={crop.id} className="p-3 min-w-[150px] text-center">
                   <div className="flex flex-col items-center">
-                    <span className="text-xl">{crop.image_emoji}</span>
+                    <CropIcon cropId={crop.id} name={crop.name_en} size="sm" />
                     <span className="font-semibold text-slate-900 dark:text-white line-clamp-1">
                       {isKn ? crop.name_kn : crop.name_en}
                     </span>
@@ -165,7 +166,7 @@ export const HubStockMatrix: React.FC<HubStockMatrixProps> = ({
                     <span
                       className={`h-2.5 w-2.5 rounded-full ${
                         hub.type === 'main'
-                          ? 'bg-purple-600'
+                          ? 'bg-amber-400'
                           : hub.type === 'village'
                           ? 'bg-emerald-600'
                           : 'bg-blue-600'
@@ -173,7 +174,7 @@ export const HubStockMatrix: React.FC<HubStockMatrixProps> = ({
                     />
                     <div>
                       <p className="text-sm font-bold leading-tight">{hub.name}</p>
-                      <p className="text-[11px] text-slate-400 capitalize font-normal">
+                      <p className="text-xs text-slate-400 capitalize font-normal">
                         {hub.type} hub · {hub.capacity_kg.toLocaleString()} kg
                       </p>
                     </div>
@@ -211,7 +212,7 @@ export const HubStockMatrix: React.FC<HubStockMatrixProps> = ({
                           {isLowOrOut && (
                             <button
                               onClick={() => handleCellClick(hub, crop, cell.status)}
-                              className="text-[10px] font-bold text-blue-600 hover:text-blue-800 hover:underline inline-flex items-center gap-0.5 dark:text-blue-400"
+                              className="text-xs font-bold text-blue-600 hover:text-blue-800 hover:underline inline-flex items-center gap-0.5 dark:text-blue-400"
                             >
                               Request <ArrowRight className="h-2.5 w-2.5" />
                             </button>
@@ -238,7 +239,7 @@ export const HubStockMatrix: React.FC<HubStockMatrixProps> = ({
             <div>
               <SheetHeader>
                 <SheetTitle className="flex items-center gap-2">
-                  <span>{selectedCell.crop.image_emoji}</span>
+                  <CropIcon cropId={selectedCell.crop.id} name={selectedCell.crop.name_en} size="sm" />
                   <span>{t('stock.requestStockTitle')}</span>
                 </SheetTitle>
                 <SheetDescription>
@@ -257,7 +258,7 @@ export const HubStockMatrix: React.FC<HubStockMatrixProps> = ({
               ) : (
                 <div className="space-y-5 mt-4">
                   <div>
-                    <label className="text-xs font-bold text-slate-500 uppercase tracking-wider block mb-2">
+                    <label className="text-xs font-bold text-slate-500 block mb-2">
                       Crop & Destination Hub
                     </label>
                     <div className="p-3 bg-slate-50 dark:bg-slate-800 rounded-xl flex items-center justify-between">
@@ -271,7 +272,7 @@ export const HubStockMatrix: React.FC<HubStockMatrixProps> = ({
                   </div>
 
                   <div>
-                    <label className="text-xs font-bold text-slate-500 uppercase tracking-wider block mb-2">
+                    <label className="text-xs font-bold text-slate-500 block mb-2">
                       Select Donor Hub (Sorted by Distance)
                     </label>
                     {donorCandidates.length === 0 ? (
@@ -299,7 +300,7 @@ export const HubStockMatrix: React.FC<HubStockMatrixProps> = ({
                               </p>
                             </div>
                             <span className="text-xs px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-bold">
-                              🟢 SUFFICIENT
+                              Enough
                             </span>
                           </div>
                         ))}
@@ -308,7 +309,7 @@ export const HubStockMatrix: React.FC<HubStockMatrixProps> = ({
                   </div>
 
                   <div>
-                    <label className="text-xs font-bold text-slate-500 uppercase tracking-wider block mb-2">
+                    <label className="text-xs font-bold text-slate-500 block mb-2">
                       Quantity to Request (kg)
                     </label>
                     <div className="flex items-center gap-3">

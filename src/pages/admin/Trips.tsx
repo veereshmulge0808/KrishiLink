@@ -39,7 +39,7 @@ export const Trips: React.FC = () => {
       cell: (trip) => (
         <div>
           <p className="font-bold text-slate-900 dark:text-white">{trip.driver?.name || 'Driver'}</p>
-          <p className="text-[11px] text-slate-400 font-mono">{trip.vehicle?.reg_no}</p>
+          <p className="text-xs text-slate-400 font-mono">{trip.vehicle?.reg_no}</p>
         </div>
       ),
     },
@@ -52,7 +52,7 @@ export const Trips: React.FC = () => {
             {trip.total_planned_kg} kg
           </span>
           {!!trip.total_actual_kg && (
-            <span className="block text-[10px] text-emerald-600 font-bold">
+            <span className="block text-xs text-emerald-600 font-bold">
               Actual: {trip.total_actual_kg} kg
             </span>
           )}
@@ -64,7 +64,7 @@ export const Trips: React.FC = () => {
       header: 'Stops',
       cell: (trip) => (
         <span className="font-semibold text-slate-700 dark:text-slate-300">
-          {trip.stops.length} stops
+          {trip.stops.length} {trip.stops.length === 1 ? 'stop' : 'stops'}
         </span>
       ),
     },
@@ -95,7 +95,7 @@ export const Trips: React.FC = () => {
   return (
     <div className="space-y-6">
       <div>
-        <h2 className="text-2xl font-black text-slate-900 dark:text-white tracking-tight">
+        <h2 className="text-2xl font-black text-slate-900 dark:text-white">
           Trips
         </h2>
         <p className="text-xs text-slate-500 mt-1">

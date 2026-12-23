@@ -2,8 +2,6 @@ import React, { useRef, useState } from 'react';
 import { Camera, Trash2 } from 'lucide-react';
 
 interface ProfilePhotoProps {
-  /** Until every screen has moved to the new look */
-  emoji?: string;
   userId: string;
   name: string;
   isKn?: boolean;

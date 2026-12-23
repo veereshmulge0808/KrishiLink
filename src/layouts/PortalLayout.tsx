@@ -9,8 +9,6 @@ import { useAuthStore } from '../stores/authStore';
 import { useCartStore } from '../stores/cartStore';
 
 export interface PortalTab {
-  /** Until every screen has moved to the new look */
-  hint?: string;
   label: string;
   path: string;
   icon: React.ReactNode;
@@ -23,8 +21,6 @@ export interface PortalTab {
 }
 
 interface PortalLayoutProps {
-  /** Until every screen has moved to the new look */
-  accent?: string;
   subtitle: string;
   homePath: string;
   tabs: PortalTab[];

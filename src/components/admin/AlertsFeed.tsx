@@ -20,7 +20,7 @@ export const AlertsFeed: React.FC<AlertsFeedProps> = ({ alerts, className = '' }
       case 'STOCK_LOW':
         return <TrendingDown className="h-4 w-4 text-red-600" />;
       default:
-        return <AlertTriangle className="h-4 w-4 text-orange-600" />;
+        return <AlertTriangle className="h-4 w-4 text-amber-600" />;
     }
   };
 
@@ -29,7 +29,7 @@ export const AlertsFeed: React.FC<AlertsFeedProps> = ({ alerts, className = '' }
       case 'critical':
         return 'bg-red-100 text-red-800 dark:bg-red-950 dark:text-red-300';
       case 'high':
-        return 'bg-orange-100 text-orange-800 dark:bg-orange-950 dark:text-orange-300';
+        return 'bg-amber-200 text-amber-900 dark:bg-amber-900 dark:text-amber-200';
       case 'medium':
         return 'bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300';
       default:
@@ -55,14 +55,14 @@ export const AlertsFeed: React.FC<AlertsFeedProps> = ({ alerts, className = '' }
                 {getAlertIcon(alert.type)}
               </div>
               <span
-                className={`text-[10px] font-bold px-2 py-0.5 rounded-full uppercase tracking-wider ${getSeverityBadge(
+                className={`text-xs font-bold px-2 py-0.5 rounded-full ${getSeverityBadge(
                   alert.severity
                 )}`}
               >
                 {alert.severity}
               </span>
             </div>
-            <span className="text-[11px] font-mono text-slate-400">
+            <span className="text-xs font-mono text-slate-400">
               {formatTimeOnly(alert.timestamp)}
             </span>
           </div>

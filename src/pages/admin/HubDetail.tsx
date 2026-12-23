@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { CropIcon } from '../../components/crop/CropIcon';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { API_DEMO_MODE, requestApi } from '../../lib/api/client';
 import { useParams, useNavigate } from 'react-router-dom';
@@ -51,7 +52,7 @@ export const HubDetail: React.FC = () => {
           <ArrowLeft className="h-4 w-4" />
           <span>All hubs</span>
         </button>
-        <h2 className="text-2xl font-black text-slate-900 dark:text-white tracking-tight">
+        <h2 className="text-2xl font-black text-slate-900 dark:text-white">
           {hub.name}
         </h2>
         <p className="text-xs text-slate-500 mt-0.5">{hub.address}</p>
@@ -118,7 +119,7 @@ export const HubDetail: React.FC = () => {
             ))}
           </div>
           {(inbound.error || weighIn.error) && <p role="alert" className="text-xs text-red-600">{(inbound.error || weighIn.error)?.message}</p>}
-          {weighIn.isSuccess && <p role="status" className="text-xs text-emerald-600">Hub weight saved.</p>}
+          {weighIn.isSuccess && <p role="status" className="font-medium text-green-700 dark:text-green-400">Hub weight saved.</p>}
           <Button type="submit" disabled={!tripId || !cropId || weighIn.isPending}>Save hub weight</Button>
         </form>
       )}
@@ -136,7 +137,7 @@ export const HubDetail: React.FC = () => {
                   className="p-3 rounded-xl border border-slate-200 dark:border-slate-800 flex items-center justify-between"
                 >
                   <div className="flex items-center gap-2">
-                    <span className="text-2xl">{crop.image_emoji}</span>
+                    <CropIcon cropId={crop.id} name={crop.name_en} size="sm" />
                     <span className="text-xs font-bold text-slate-800 dark:text-slate-200">
                       {crop.name_en}
                     </span>

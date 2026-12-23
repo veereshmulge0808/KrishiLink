@@ -134,7 +134,7 @@ export const Drivers: React.FC = () => {
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 className="text-2xl font-black tracking-tight">Drivers and vehicles</h2>
+          <h2 className="text-2xl font-black">Drivers and vehicles</h2>
           <p className="text-sm text-slate-500 mt-1">Drivers switch their duty on in their own app. Only drivers on duty with a vehicle can get a trip.</p>
         </div>
         <div className="flex gap-2">

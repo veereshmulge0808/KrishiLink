@@ -142,7 +142,7 @@ export const Orders: React.FC = () => {
     <div className="space-y-5">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h2 className="text-2xl font-black tracking-tight">Orders</h2>
+          <h2 className="text-2xl font-black">Orders</h2>
           <p className="text-sm text-slate-500 mt-1">Confirm the payment and the weights. The order then moves to Dispatch.</p>
         </div>
         <label className="flex items-center gap-2 text-sm font-semibold min-h-[40px]">

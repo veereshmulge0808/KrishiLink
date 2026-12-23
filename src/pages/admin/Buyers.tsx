@@ -93,7 +93,7 @@ export const Buyers: React.FC = () => {
   return (
     <div className="space-y-5">
       <div>
-        <h2 className="text-2xl font-black tracking-tight">Buyers</h2>
+        <h2 className="text-2xl font-black">Buyers</h2>
         <p className="text-sm text-slate-500 mt-1">Buyers register themselves. Check their details before you approve them.</p>
       </div>
       {message && <Notice tone="success" onClose={() => setMessage('')}>{message}</Notice>}
