@@ -27,7 +27,7 @@ export const StatusStepper: React.FC<StatusStepperProps> = ({
     switch (trip.status) {
       case 'ASSIGNED':
       case 'ACKNOWLEDGED':
-        return { label: isKn ? 'ಟ್ರಿಪ್ ಪ್ರಾರಂಭಿಸಿ' : 'Start trip', Icon: Navigation, colour: 'bg-emerald-600 hover:bg-emerald-700', action: onStart };
+        return { label: isKn ? 'ಟ್ರಿಪ್ ಪ್ರಾರಂಭಿಸಿ' : 'Start trip', Icon: Navigation, colour: 'bg-green-600 hover:bg-green-700', action: onStart };
       case 'STARTED':
         if (stop && stop.type !== 'HUB') {
           return stop.status === 'ARRIVED' || stop.status === 'IN_PROGRESS'
@@ -35,15 +35,15 @@ export const StatusStepper: React.FC<StatusStepperProps> = ({
                 label: stop.type === 'PICKUP'
                   ? isKn ? 'ತೂಕ ದಾಖಲಿಸಿ' : 'Record the weight'
                   : isKn ? 'ಡೆಲಿವರಿ ದಾಖಲಿಸಿ' : 'Record the delivery',
-                Icon: CheckCircle2, colour: 'bg-emerald-600 hover:bg-emerald-700', action: onOpenStop,
+                Icon: CheckCircle2, colour: 'bg-green-600 hover:bg-green-700', action: onOpenStop,
               }
             : { label: isKn ? 'ಸ್ಥಳ ತಲುಪಿದ್ದೇನೆ' : 'I have arrived', Icon: Navigation, colour: 'bg-blue-600 hover:bg-blue-700', action: onArrive };
         }
         return trip.type === 'LAST_MILE'
-          ? { label: isKn ? 'ಟ್ರಿಪ್ ಮುಗಿಸಿ' : 'Finish trip', Icon: RotateCcw, colour: 'bg-slate-900 hover:bg-black', action: onReturn }
+          ? { label: isKn ? 'ಟ್ರಿಪ್ ಮುಗಿಸಿ' : 'Finish trip', Icon: RotateCcw, colour: 'bg-ink hover:bg-slate-700', action: onReturn }
           : { label: isKn ? 'ಹಬ್ ತಲುಪಿದ್ದೇನೆ' : 'I have reached the hub', Icon: Warehouse, colour: 'bg-blue-600 hover:bg-blue-700', action: onReachedHub };
       case 'AT_HUB':
-        return { label: isKn ? 'ಟ್ರಿಪ್ ಮುಗಿಸಿ' : 'Finish trip', Icon: RotateCcw, colour: 'bg-slate-900 hover:bg-black', action: onReturn };
+        return { label: isKn ? 'ಟ್ರಿಪ್ ಮುಗಿಸಿ' : 'Finish trip', Icon: RotateCcw, colour: 'bg-ink hover:bg-slate-700', action: onReturn };
       default:
         return null;
     }

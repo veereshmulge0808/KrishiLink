@@ -84,10 +84,9 @@ export const DriverLayout: React.FC = () => {
 
   return (
     <PortalLayout
-      subtitle={isKn ? 'ಚಾಲಕರ ಸೇವೆ' : 'Driver Portal'}
+      subtitle={isKn ? 'ಚಾಲಕರ ಸೇವೆ' : 'Driver'}
       homePath="/driver"
       tabs={tabs}
-      accent="blue"
       banner={banner}
     />
   );
