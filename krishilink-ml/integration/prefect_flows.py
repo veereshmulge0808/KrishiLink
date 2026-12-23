@@ -19,7 +19,7 @@ except ImportError:  # Allows importing without Prefect installed locally
 
 @task(name="daily_ml_inference")
 def daily_inference_task(target_date: date, db_url: str | None) -> dict:
-    return run_daily(delivery_date=target_date, db_url=db_url)
+    return run_daily(delivery_date=target_date, db_url=db_url, refresh=True)
 
 
 @flow(name="krishilink-daily-6pm-ml")

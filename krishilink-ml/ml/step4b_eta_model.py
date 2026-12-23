@@ -5,17 +5,19 @@ from __future__ import annotations
 import json
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any
+from typing import Any, Sequence
 
 import joblib
 import lightgbm as lgb
 import numpy as np
 import pandas as pd
-from sklearn.metrics import mean_absolute_error
 
-RAW_LEGS_PATH = Path("data/raw/trip_legs.csv")
-ARTIFACT_PATH = Path("artifacts/eta_model.joblib")
-PUBLISHED_PROFILE_PATH = Path("artifacts/published/eta_zone_profile.json")
+from ml.config import ARTIFACTS_DIR, DATA_RAW_DIR
+
+RAW_LEGS_PATH = DATA_RAW_DIR / "trip_legs.csv"
+ARTIFACT_PATH = ARTIFACTS_DIR / "eta_model.joblib"
+PUBLISHED_PROFILE_PATH = ARTIFACTS_DIR / "published" / "eta_zone_profile.json"
+P90_TARGET = 0.90
 
 ZONES = [
     "bengaluru_central",
@@ -73,93 +75,121 @@ def _predict_v1_baseline(baseline: dict[str, Any], df: pd.DataFrame) -> tuple[np
     return np.array(p50_list), np.array(p90_list)
 
 
-def train_eta_model(legs_path: Path = RAW_LEGS_PATH) -> dict[str, Any]:
+def _fit_models(train: pd.DataFrame) -> tuple[lgb.LGBMRegressor, lgb.LGBMRegressor]:
+    x, y = _build_features(train), train["traffic_multiplier"]
+    common = {
+        "n_estimators": 250, "learning_rate": 0.04, "num_leaves": 12, "min_child_samples": 60,
+        "reg_lambda": 2.0, "random_state": 42, "verbose": -1,
+    }
+    weight = train["osrm_base_minutes"]  # errors are judged in minutes, so long legs count more
+    p50 = lgb.LGBMRegressor(objective="regression_l1", **common).fit(x, y, sample_weight=weight)
+    p90 = lgb.LGBMRegressor(objective="quantile", alpha=P90_TARGET, **common).fit(x, y, sample_weight=weight)
+    return p50, p90
+
+
+def _predict_models(models: tuple[lgb.LGBMRegressor, lgb.LGBMRegressor], df: pd.DataFrame, p90_shift: float) -> tuple[np.ndarray, np.ndarray]:
+    x = _build_features(df)
+    m50 = np.clip(models[0].predict(x), 0.85, 3.0)
+    m90 = np.maximum(m50, np.clip(models[1].predict(x) + p90_shift, 0.85, 3.2))
+    return m50, m90
+
+
+def _p90_shift(models: tuple[lgb.LGBMRegressor, lgb.LGBMRegressor], df: pd.DataFrame) -> float:
+    """Shift that makes 'arrive by the P90 time' true for 90% of recent unseen legs."""
+    miss = df["traffic_multiplier"].to_numpy() - models[1].predict(_build_features(df))
+    return float(np.quantile(miss, min(1.0, P90_TARGET * (1 + 1 / len(df)))))
+
+
+def train_eta_model(legs_path: Path = RAW_LEGS_PATH, save_path: Path | None = None) -> dict[str, Any]:
+    """Train on the oldest 60% of legs, calibrate P90 on the next 20%, score on the newest 20%."""
     if not legs_path.exists():
-        raise FileNotFoundError(f"Missing {legs_path}. Run scripts.generate_eta_data first.")
+        raise FileNotFoundError(f"Missing {legs_path}. Run: python -m scripts.generate_eta_data")
 
     df = pd.read_csv(legs_path)
     df["date"] = pd.to_datetime(df["date"])
-    df = df.sort_values("date").reset_index(drop=True)
+    df = df.sort_values("date", kind="stable").reset_index(drop=True)
+    days = np.sort(df["date"].unique())
+    calibrate_from, test_from = days[int(len(days) * 0.6)], days[int(len(days) * 0.8)]
+    train = df[df["date"] < calibrate_from]
+    calibrate = df[(df["date"] >= calibrate_from) & (df["date"] < test_from)]
+    test = df[df["date"] >= test_from]
 
-    # Strict time-based 80/20 split (no future leakage)
-    cutoff_idx = int(len(df) * 0.80)
-    train_df = df.iloc[:cutoff_idx].copy()
-    val_df = df.iloc[cutoff_idx:].copy()
+    base_min, actual = test["osrm_base_minutes"].to_numpy(), test["actual_minutes"].to_numpy()
+    v1 = _fit_v1_baseline(df[df["date"] < test_from])
+    v1_p50, v1_p90 = _predict_v1_baseline(v1, test)
+    models = _fit_models(train)
+    v2_p50, v2_p90 = _predict_models(models, test, _p90_shift(models, calibrate))
+    v1_mae = float(np.abs(actual - base_min * v1_p50).mean())
+    v2_mae = float(np.abs(actual - base_min * v2_p50).mean())
 
-    # 1. v1 Baseline
-    v1_baseline = _fit_v1_baseline(train_df)
-    v1_mult_p50, _ = _predict_v1_baseline(v1_baseline, val_df)
-    v1_pred_min = val_df["osrm_base_minutes"].values * v1_mult_p50
-    v1_mae_min = float(mean_absolute_error(val_df["actual_minutes"].values, v1_pred_min))
-
-    # 2. v2 LightGBM (P50 expected + P90 conservative deadline buffer)
-    X_train = _build_features(train_df)
-    y_train = train_df["traffic_multiplier"].values
-    X_val = _build_features(val_df)
-
-    model_p50 = lgb.LGBMRegressor(
-        objective="regression_l1",
-        n_estimators=250,
-        learning_rate=0.04,
-        num_leaves=31,
-        random_state=42,
-        verbose=-1,
-    )
-    model_p50.fit(X_train, y_train)
-
-    model_p90 = lgb.LGBMRegressor(
-        objective="quantile",
-        alpha=0.90,
-        n_estimators=250,
-        learning_rate=0.04,
-        num_leaves=31,
-        random_state=42,
-        verbose=-1,
-    )
-    model_p90.fit(X_train, y_train)
-
-    v2_mult_p50 = np.clip(model_p50.predict(X_val), 0.85, 3.0)
-    v2_mult_p90 = np.maximum(v2_mult_p50, np.clip(model_p90.predict(X_val), 0.85, 3.2))
-    v2_pred_min = val_df["osrm_base_minutes"].values * v2_mult_p50
-    v2_mae_min = float(mean_absolute_error(val_df["actual_minutes"].values, v2_pred_min))
-    v2_p90_coverage = float(np.mean(val_df["actual_minutes"].values <= val_df["osrm_base_minutes"].values * v2_mult_p90))
-
-    # Promotion gate
-    if v2_mae_min < v1_mae_min:
-        active_model = "v2_lightgbm"
-        method = "ml_corrected"
-    else:
-        active_model = "v1_zone_hour_baseline"
-        method = "baseline"
-
-    version = f"eta_{active_model}_{datetime.now(timezone.utc).strftime('%Y%m%d_%H%M')}"
+    promoted = v2_mae < v1_mae
+    active_model, method = ("v2_lightgbm", "ml_corrected") if promoted else ("v1_zone_hour_baseline", "baseline")
+    # Production models learn from everything except the newest slice, which sets the P90 shift.
+    final_models = _fit_models(df[df["date"] < test_from])
+    now = datetime.now(timezone.utc)
     artifact = {
-        "model_version": version,
+        "model_version": f"eta_{active_model}_{now.strftime('%Y%m%d_%H%M')}",
         "active_model": active_model,
         "method": method,
-        "feature_columns": list(X_train.columns),
-        "v1_baseline": v1_baseline,
-        "model_p50": model_p50,
-        "model_p90": model_p90,
+        "legs_source": "simulated",
+        "v1_baseline": _fit_v1_baseline(df),
+        "models": final_models,
+        "p90_shift": _p90_shift(final_models, test),
         "metrics": {
-            "v1_val_mae_minutes": round(v1_mae_min, 3),
-            "v2_val_mae_minutes": round(v2_mae_min, 3),
-            "v2_p90_on_time_coverage": round(v2_p90_coverage, 4),
-            "train_rows": len(train_df),
-            "val_rows": len(val_df),
+            "baseline_mae_minutes": round(v1_mae, 3),
+            "model_mae_minutes": round(v2_mae, 3),
+            "baseline_p90_on_time": round(float(np.mean(actual <= base_min * v1_p90)), 4),
+            "model_p90_on_time": round(float(np.mean(actual <= base_min * v2_p90)), 4),
+            "test_rows": len(test),
+            "promoted": bool(promoted),
         },
-        "trained_at": datetime.now(timezone.utc).isoformat(),
+        "trained_at": now.isoformat(),
     }
-
-    ARTIFACT_PATH.parent.mkdir(parents=True, exist_ok=True)
-    joblib.dump(artifact, ARTIFACT_PATH)
-
-    # Publish hourly traffic multiplier profile for OR-Tools & Admin dashboards
-    _publish_zone_profile(artifact)
-
-    print(f"[INFO] ETA Model trained -> Active: {active_model} ({method})")
-    print(f"       v1 Baseline MAE: {v1_mae_min:.2f} min | v2 LightGBM MAE: {v2_mae_min:.2f} min | P90 Coverage: {v2_p90_coverage:.1%}")
+    joblib.dump(artifact, save_path or ARTIFACT_PATH, compress=3)
+    if save_path is None:
+        _publish_zone_profile(artifact)
+    print(f"[INFO] ETA model trained -> {active_model}: {artifact['metrics']}")
     return artifact
+
+
+def predict_eta_batch(legs: Sequence[dict[str, Any]], artifact: dict[str, Any] | None = None) -> list[dict[str, Any]]:
+    """ETA for many legs in one model call. Each leg needs the same fields as ``predict_eta``."""
+    if not legs:
+        return []
+    artifact = artifact or joblib.load(ARTIFACT_PATH)
+    df = pd.DataFrame(
+        [
+            {
+                "hour": int(leg["hour"]) % 24,
+                "day_of_week": int(leg.get("day_of_week", 1)) % 7,
+                "is_weekend": int(int(leg.get("day_of_week", 1)) % 7 >= 5),
+                "zone_id": leg["zone_id"] if leg.get("zone_id") in ZONES else "bengaluru_central",
+                "route_kind": leg["route_kind"] if leg.get("route_kind") in ROUTE_KINDS else "delivery",
+                "distance_km": float(leg["distance_km"]),
+                "osrm_base_minutes": float(leg["osrm_base_minutes"]),
+                "rainfall_mm": float(leg.get("rainfall_mm", 0.0)),
+            }
+            for leg in legs
+        ]
+    )
+    if artifact["active_model"] == "v2_lightgbm":
+        m50, m90 = _predict_models(artifact["models"], df, artifact["p90_shift"])
+    else:
+        m50, m90 = _predict_v1_baseline(artifact["v1_baseline"], df)
+    return [
+        {
+            "zone_id": row.zone_id,
+            "hour": int(row.hour),
+            "osrm_base_minutes": round(row.osrm_base_minutes, 2),
+            "traffic_multiplier_p50": round(float(a), 3),
+            "traffic_multiplier_p90": round(float(b), 3),
+            "eta_minutes": round(row.osrm_base_minutes * float(a), 1),
+            "eta_p90_minutes": round(row.osrm_base_minutes * float(b), 1),
+            "method": artifact["method"],
+            "model_version": artifact["model_version"],
+        }
+        for row, a, b in zip(df.itertuples(index=False), m50, m90)
+    ]
 
 
 def predict_eta(
@@ -172,43 +202,12 @@ def predict_eta(
     rainfall_mm: float = 0.0,
     artifact: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
-    if artifact is None:
-        artifact = joblib.load(ARTIFACT_PATH)
-
-    safe_zone = zone_id if zone_id in ZONES else "bengaluru_central"
-    safe_kind = route_kind if route_kind in ROUTE_KINDS else "delivery"
-    is_weekend = int(day_of_week >= 5)
-
-    row = pd.DataFrame([{
-        "hour": int(hour) % 24,
-        "day_of_week": int(day_of_week) % 7,
-        "is_weekend": is_weekend,
-        "zone_id": safe_zone,
-        "route_kind": safe_kind,
-        "distance_km": float(distance_km),
-        "osrm_base_minutes": float(osrm_base_minutes),
-        "rainfall_mm": float(rainfall_mm),
-    }])
-
-    if artifact["active_model"] == "v2_lightgbm":
-        X = _build_features(row)[artifact["feature_columns"]]
-        m50 = float(np.clip(artifact["model_p50"].predict(X)[0], 0.85, 3.0))
-        m90 = float(max(m50, np.clip(artifact["model_p90"].predict(X)[0], 0.85, 3.2)))
-    else:
-        p50_arr, p90_arr = _predict_v1_baseline(artifact["v1_baseline"], row)
-        m50, m90 = float(p50_arr[0]), float(p90_arr[0])
-
-    return {
-        "zone_id": safe_zone,
-        "hour": int(hour) % 24,
-        "osrm_base_minutes": round(float(osrm_base_minutes), 2),
-        "traffic_multiplier_p50": round(m50, 3),
-        "traffic_multiplier_p90": round(m90, 3),
-        "eta_minutes": round(float(osrm_base_minutes) * m50, 1),
-        "eta_p90_minutes": round(float(osrm_base_minutes) * m90, 1),
-        "method": artifact["method"],
-        "model_version": artifact["model_version"],
+    """ETA for a single leg."""
+    leg = {
+        "osrm_base_minutes": osrm_base_minutes, "distance_km": distance_km, "zone_id": zone_id, "hour": hour,
+        "day_of_week": day_of_week, "route_kind": route_kind, "rainfall_mm": rainfall_mm,
     }
+    return predict_eta_batch([leg], artifact)[0]
 
 
 def _publish_zone_profile(artifact: dict[str, Any]) -> None:

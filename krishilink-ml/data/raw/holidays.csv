@@ -1,11 +1,182 @@
 date,name,is_festival,demand_flag
-2025-01-14,Karnataka Festival,1,1
-2025-03-30,Karnataka Festival,1,1
-2025-08-27,Karnataka Festival,1,1
-2025-10-12,Karnataka Festival,1,1
-2025-11-01,Karnataka Festival,1,1
-2026-01-14,Karnataka Festival,1,1
-2026-03-30,Karnataka Festival,1,1
-2026-08-27,Karnataka Festival,1,1
-2026-10-12,Karnataka Festival,1,1
-2026-11-01,Karnataka Festival,1,1
+2020-01-15,Makar Sankranti,1,1
+2020-01-26,Republic Day,1,0
+2020-03-10,Holi,1,0
+2020-03-25,Ugadi,1,1
+2020-04-02,Ram Navami,1,0
+2020-04-06,Mahavir Jayanti,1,0
+2020-04-10,Good Friday,1,0
+2020-04-14,Dr. B. R. Ambedkar's Jayanti,1,0
+2020-05-01,May Day,1,0
+2020-05-07,Buddha Purnima,1,0
+2020-05-25,Id-ul-Fitr,1,1
+2020-08-01,Id-ul-Zuha (Bakrid),1,1
+2020-08-12,Janmashtami (Vaishnava),1,0
+2020-08-15,Independence Day,1,0
+2020-08-22,Ganesh Chaturthi,1,1
+2020-08-30,Muharram,1,0
+2020-10-02,Mahatma Gandhi's Jayanti,1,0
+2020-10-25,Dussehra,1,1
+2020-10-30,Milad-un-Nabi,1,0
+2020-11-01,Karnataka Rajyotsava,1,1
+2020-11-14,Diwali (Deepavali),1,1
+2020-11-30,Guru Nanak's Jayanti,1,0
+2020-12-25,Christmas,1,0
+2021-01-14,Makar Sankranti,1,1
+2021-01-26,Republic Day,1,0
+2021-03-29,Holi,1,0
+2021-04-02,Good Friday,1,0
+2021-04-13,Ugadi,1,1
+2021-04-14,Dr. B. R. Ambedkar's Jayanti,1,0
+2021-04-21,Ram Navami,1,0
+2021-04-25,Mahavir Jayanti,1,0
+2021-05-01,May Day,1,0
+2021-05-14,Id-ul-Fitr,1,1
+2021-05-26,Buddha Purnima,1,0
+2021-07-21,Id-ul-Zuha (Bakrid),1,1
+2021-08-15,Independence Day,1,0
+2021-08-19,Muharram,1,0
+2021-08-30,Janmashtami (Vaishnava),1,0
+2021-09-10,Ganesh Chaturthi,1,1
+2021-10-02,Mahatma Gandhi's Jayanti,1,0
+2021-10-15,Dussehra,1,1
+2021-10-19,Milad-un-Nabi,1,0
+2021-11-01,Karnataka Rajyotsava,1,1
+2021-11-04,Diwali (Deepavali),1,1
+2021-11-19,Guru Nanak's Jayanti,1,0
+2021-12-25,Christmas,1,0
+2022-01-14,Makar Sankranti,1,1
+2022-01-26,Republic Day,1,0
+2022-03-01,Maha Shivaratri,1,0
+2022-03-18,Holi,1,0
+2022-04-02,Ugadi,1,1
+2022-04-14,Dr. B. R. Ambedkar's Jayanti; Mahavir Jayanti,1,0
+2022-04-15,Good Friday,1,0
+2022-05-01,May Day,1,0
+2022-05-03,Id-ul-Fitr,1,1
+2022-05-16,Buddha Purnima,1,0
+2022-07-10,Id-ul-Zuha (Bakrid),1,1
+2022-08-09,Muharram,1,0
+2022-08-15,Independence Day,1,0
+2022-08-19,Janmashtami (Vaishnava),1,0
+2022-08-31,Ganesh Chaturthi,1,1
+2022-10-02,Mahatma Gandhi's Jayanti,1,0
+2022-10-05,Dussehra,1,1
+2022-10-09,Milad-un-Nabi,1,0
+2022-10-24,Diwali (Deepavali),1,1
+2022-11-01,Karnataka Rajyotsava,1,1
+2022-11-08,Guru Nanak's Jayanti,1,0
+2022-12-25,Christmas,1,0
+2023-01-14,Makar Sankranti,1,1
+2023-01-26,Republic Day,1,0
+2023-03-08,Holi,1,0
+2023-03-22,Ugadi,1,1
+2023-03-30,Ram Navami,1,0
+2023-04-04,Mahavir Jayanti,1,0
+2023-04-07,Good Friday,1,0
+2023-04-14,Dr. B. R. Ambedkar's Jayanti,1,0
+2023-04-22,Id-ul-Fitr,1,1
+2023-05-01,May Day,1,0
+2023-05-05,Buddha Purnima,1,0
+2023-06-29,Id-ul-Zuha (Bakrid),1,1
+2023-07-29,Muharram,1,0
+2023-08-15,Independence Day,1,0
+2023-09-07,Janmashtami (Vaishnava),1,0
+2023-09-19,Ganesh Chaturthi,1,1
+2023-09-28,Milad-un-Nabi,1,0
+2023-10-02,Mahatma Gandhi's Jayanti,1,0
+2023-10-24,Dussehra,1,1
+2023-11-01,Karnataka Rajyotsava,1,1
+2023-11-12,Diwali (Deepavali),1,1
+2023-11-27,Guru Nanak's Jayanti,1,0
+2023-12-25,Christmas,1,0
+2024-01-14,Makar Sankranti,1,1
+2024-01-26,Republic Day,1,0
+2024-03-25,Holi,1,0
+2024-03-29,Good Friday,1,0
+2024-04-09,Ugadi,1,1
+2024-04-11,Id-ul-Fitr,1,1
+2024-04-14,Dr. B. R. Ambedkar's Jayanti,1,0
+2024-04-17,Ram Navami,1,0
+2024-04-21,Mahavir Jayanti,1,0
+2024-05-01,May Day,1,0
+2024-05-23,Buddha Purnima,1,0
+2024-06-17,Id-ul-Zuha (Bakrid),1,1
+2024-07-17,Muharram,1,0
+2024-08-15,Independence Day,1,0
+2024-08-26,Janmashtami (Vaishnava),1,0
+2024-09-07,Ganesh Chaturthi,1,1
+2024-09-16,Milad-un-Nabi,1,0
+2024-10-02,Mahatma Gandhi's Jayanti,1,0
+2024-10-12,Dussehra,1,1
+2024-10-31,Diwali (Deepavali),1,1
+2024-11-01,Karnataka Rajyotsava,1,1
+2024-11-15,Guru Nanak's Jayanti,1,0
+2024-12-25,Christmas,1,0
+2025-01-14,Makar Sankranti,1,1
+2025-01-26,Republic Day,1,0
+2025-02-26,Maha Shivaratri,1,0
+2025-03-14,Holi,1,0
+2025-03-30,Ugadi,1,1
+2025-03-31,Id-ul-Fitr,1,1
+2025-04-10,Mahavir Jayanti,1,0
+2025-04-14,Dr. B. R. Ambedkar's Jayanti,1,0
+2025-04-18,Good Friday,1,0
+2025-05-01,May Day,1,0
+2025-05-12,Buddha Purnima,1,0
+2025-06-07,Id-ul-Zuha (Bakrid),1,1
+2025-07-06,Muharram,1,0
+2025-08-15,Independence Day,1,0
+2025-08-16,Janmashtami (Vaishnava),1,0
+2025-08-27,Ganesh Chaturthi,1,1
+2025-09-05,Milad-un-Nabi,1,0
+2025-10-02,Dussehra; Mahatma Gandhi's Jayanti,1,1
+2025-10-20,Diwali (Deepavali),1,1
+2025-11-01,Karnataka Rajyotsava,1,1
+2025-11-05,Guru Nanak's Jayanti,1,0
+2025-12-25,Christmas,1,0
+2026-01-14,Makar Sankranti,1,1
+2026-01-26,Republic Day,1,0
+2026-03-04,Holi,1,0
+2026-03-19,Ugadi,1,1
+2026-03-21,Id-ul-Fitr,1,1
+2026-03-26,Ram Navami,1,0
+2026-03-31,Mahavir Jayanti,1,0
+2026-04-03,Good Friday,1,0
+2026-04-14,Dr. B. R. Ambedkar's Jayanti,1,0
+2026-05-01,Buddha Purnima; May Day,1,0
+2026-05-27,Id-ul-Zuha (Bakrid),1,1
+2026-06-26,Muharram,1,0
+2026-08-15,Independence Day,1,0
+2026-08-26,Milad-un-Nabi,1,0
+2026-09-04,Janmashtami (Vaishnava),1,0
+2026-09-14,Ganesh Chaturthi,1,1
+2026-10-02,Mahatma Gandhi's Jayanti,1,0
+2026-10-20,Dussehra,1,1
+2026-11-01,Karnataka Rajyotsava,1,1
+2026-11-08,Diwali (Deepavali),1,1
+2026-11-24,Guru Nanak's Jayanti,1,0
+2026-12-25,Christmas,1,0
+2027-01-15,Makar Sankranti,1,1
+2027-01-26,Republic Day,1,0
+2027-03-06,Maha Shivaratri,1,0
+2027-03-10,Id-ul-Fitr,1,1
+2027-03-23,Holi,1,0
+2027-03-26,Good Friday,1,0
+2027-04-07,Ugadi,1,1
+2027-04-14,Dr. B. R. Ambedkar's Jayanti,1,0
+2027-04-15,Ram Navami,1,0
+2027-04-19,Mahavir Jayanti,1,0
+2027-05-01,May Day,1,0
+2027-05-17,Id-ul-Zuha (Bakrid),1,1
+2027-05-20,Buddha Purnima,1,0
+2027-06-16,Muharram,1,0
+2027-08-15,Independence Day; Milad-un-Nabi,1,0
+2027-08-25,Janmashtami (Vaishnava),1,0
+2027-09-04,Ganesh Chaturthi,1,1
+2027-10-02,Mahatma Gandhi's Jayanti,1,0
+2027-10-09,Dussehra,1,1
+2027-10-29,Diwali (Deepavali),1,1
+2027-11-01,Karnataka Rajyotsava,1,1
+2027-11-14,Guru Nanak's Jayanti,1,0
+2027-12-25,Christmas,1,0

@@ -1,34 +1,65 @@
-"""Lightweight local FastAPI server exposing KrishiLink ML predictions to the Vite frontend."""
+"""Internal FastAPI service with KrishiLink ML predictions. The backend is its only client."""
 
 from __future__ import annotations
 
+from contextlib import asynccontextmanager
 from datetime import date, timedelta
 import json
+import logging
+import os
+import threading
 from typing import Any, Dict, Optional
 
-from fastapi import FastAPI, Query
-from fastapi.middleware.cors import CORSMiddleware
+from fastapi import FastAPI, HTTPException, Query
+import joblib
+from pydantic import BaseModel, Field
 
 from integration.ml_client import MLClient
 from ml.run import run_daily
+from ml.step4b_eta_model import (
+    ARTIFACT_PATH as ETA_ARTIFACT_PATH,
+    PUBLISHED_PROFILE_PATH as ETA_PROFILE_PATH,
+    predict_eta,
+    predict_eta_batch,
+)
 from ml.step5_publish import PUBLISHED_DIR
-
-from pydantic import BaseModel, Field
-from ml.step4b_eta_model import predict_eta, ARTIFACT_PATH as ETA_ARTIFACT_PATH, PUBLISHED_PROFILE_PATH as ETA_PROFILE_PATH
-import joblib, json
-
 from routing.vrptw_solver import solve_vrptw
 
-app = FastAPI(title="KrishiLink Local ML API", version="0.1.0")
+logger = logging.getLogger("krishilink.ml_api")
+AUTO_PUBLISH = os.getenv("ML_AUTO_PUBLISH", "true").lower() in ("1", "true", "yes")
+AUTO_PUBLISH_CHECK_SECONDS = 900
+_publish_lock = threading.Lock()
 
-# Allow local Vite dev server (default port 5173)
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=["http://localhost:5173", "http://127.0.0.1:5173", "*"],
-    allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
-)
+
+def publish_if_missing(target: date) -> bool:
+    """Publish the forecasts for a day unless they already exist. Returns True when it published."""
+    with _publish_lock:
+        if (PUBLISHED_DIR / target.isoformat() / "run_summary.json").exists():
+            return False
+        run_daily(delivery_date=target, db_url=os.getenv("ML_DATABASE_URL"), refresh=True)
+        return True
+
+
+def _keep_published(stop: threading.Event) -> None:
+    while not stop.is_set():
+        try:
+            publish_if_missing(date.today() + timedelta(days=1))
+        except Exception:
+            logger.exception("Automatic forecast publish failed; will retry")
+        stop.wait(AUTO_PUBLISH_CHECK_SECONDS)
+
+
+@asynccontextmanager
+async def lifespan(_: FastAPI):
+    stop = threading.Event()
+    if AUTO_PUBLISH:
+        threading.Thread(target=_keep_published, args=(stop,), daemon=True, name="auto-publish").start()
+    yield
+    stop.set()
+
+
+# Only the backend calls this service, so it sends no cross-origin (browser) headers.
+app = FastAPI(title="KrishiLink ML service", version="0.2.0", lifespan=lifespan)
 
 client = MLClient()
 
@@ -69,9 +100,11 @@ def get_demand_dashboard(
 def trigger_daily_refresh(
     delivery_date: Optional[date] = Query(default=None, alias="date"),
 ) -> Dict[str, Any]:
-    """On-demand trigger to run the daily 6 PM inference pipeline locally."""
+    """Fetch the newest sources and publish again for the delivery date."""
     target = delivery_date or (date.today() + timedelta(days=1))
-    return run_daily(delivery_date=target)
+    with _publish_lock:
+        return run_daily(delivery_date=target, db_url=os.getenv("ML_DATABASE_URL"), refresh=True)
+
 
 class ETARequest(BaseModel):
     osrm_base_minutes: float = Field(..., gt=0)
@@ -84,16 +117,19 @@ class ETARequest(BaseModel):
 
 
 class ETAMatrixRequest(BaseModel):
-    legs: list[ETARequest]
+    legs: list[ETARequest] = Field(max_length=2500)
 
 
 _ETA_ARTIFACT_CACHE = None
+_ETA_ARTIFACT_MTIME = None
 
 
 def _get_eta_artifact():
-    global _ETA_ARTIFACT_CACHE
-    if _ETA_ARTIFACT_CACHE is None and ETA_ARTIFACT_PATH.exists():
+    """Load the model once, and again when the weekly job has replaced the file."""
+    global _ETA_ARTIFACT_CACHE, _ETA_ARTIFACT_MTIME
+    if ETA_ARTIFACT_PATH.exists() and ETA_ARTIFACT_PATH.stat().st_mtime != _ETA_ARTIFACT_MTIME:
         _ETA_ARTIFACT_CACHE = joblib.load(ETA_ARTIFACT_PATH)
+        _ETA_ARTIFACT_MTIME = ETA_ARTIFACT_PATH.stat().st_mtime
     return _ETA_ARTIFACT_CACHE
 
 
@@ -102,7 +138,7 @@ def api_predict_eta(req: ETARequest):
     """Single-leg ETA prediction for live Buyer/Farmer tracking."""
     artifact = _get_eta_artifact()
     if artifact is None:
-        return {"error": "ETA model not trained yet. Run: python -m ml.step4b_eta_model"}
+        raise HTTPException(503, "ETA model not trained yet. Run: python -m ml.step4b_eta_model")
     return predict_eta(
         osrm_base_minutes=req.osrm_base_minutes,
         distance_km=req.distance_km,
@@ -120,20 +156,8 @@ def api_predict_eta_matrix(req: ETAMatrixRequest):
     """Batch ETA predictions for OR-Tools VRPTW routing matrices."""
     artifact = _get_eta_artifact()
     if artifact is None:
-        return {"error": "ETA model not trained yet."}
-    results = [
-        predict_eta(
-            osrm_base_minutes=leg.osrm_base_minutes,
-            distance_km=leg.distance_km,
-            zone_id=leg.zone_id,
-            hour=leg.hour,
-            day_of_week=leg.day_of_week,
-            route_kind=leg.route_kind,
-            rainfall_mm=leg.rainfall_mm,
-            artifact=artifact,
-        )
-        for leg in req.legs
-    ]
+        raise HTTPException(503, "ETA model not trained yet")
+    results = predict_eta_batch([leg.model_dump() for leg in req.legs], artifact)
     return {"count": len(results), "legs": results}
 
 
@@ -141,7 +165,7 @@ def api_predict_eta_matrix(req: ETAMatrixRequest):
 def api_eta_profile():
     """Published Bengaluru zone x hour traffic multipliers (dry vs rain)."""
     if not ETA_PROFILE_PATH.exists():
-        return {"error": "ETA profile not found."}
+        raise HTTPException(404, "ETA profile not found")
     return json.loads(ETA_PROFILE_PATH.read_text())
 
 class LocationNode(BaseModel):
@@ -165,8 +189,8 @@ class VehicleInput(BaseModel):
 
 class OptimizeRouteRequest(BaseModel):
     hub: LocationNode
-    stops: list[RouteStopInput]
-    vehicles: list[VehicleInput]
+    stops: list[RouteStopInput] = Field(max_length=60)
+    vehicles: list[VehicleInput] = Field(max_length=20)
     route_kind: str = "delivery"
     departure_time: str = "06:30"
     zone_id: str = "bengaluru_central"

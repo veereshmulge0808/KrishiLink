@@ -1,7 +1,8 @@
-"""Step 4: Per-Hub Demand Model (Q10/Q50/Q90 on requested_kg) + reconciled hourly curve."""
+"""Step 4: Per-hub demand forecast (Q10/Q50/Q90 of requested kg) and reconciled hourly curve."""
 
 from __future__ import annotations
 
+from concurrent.futures import ThreadPoolExecutor
 from datetime import date, datetime, timezone
 import logging
 from pathlib import Path
@@ -14,19 +15,17 @@ import pandas as pd
 
 from ml.config import (
     ARTIFACTS_DIR,
+    CALIBRATION_COVERAGE,
     CROPS,
     DEFAULT_HOURLY_CUMULATIVE_PROFILE,
     DEMAND_CURVE_HOURS_IST,
     HUBS,
     MIN_DEMAND_HISTORY_DAYS,
+    MIN_ORDER_DAYS_FOR_ML,
     QUANTILES,
 )
 from ml.schemas import DemandCurvePoint, DemandForecastRecord
-from ml.step2_features import (
-    DEMAND_FEATURE_COLS,
-    build_demand_features,
-    build_demand_inference_rows,
-)
+from ml.step2_features import DEMAND_FEATURE_COLS, build_demand_features, build_demand_inference_rows
 
 logger = logging.getLogger("krishilink.demand_model")
 if not logger.handlers:
@@ -34,303 +33,210 @@ if not logger.handlers:
 
 DEMAND_ARTIFACT_PATH = ARTIFACTS_DIR / "demand_model.joblib"
 
+N_FOLDS = 6
+FOLD_DAYS = 30
+_PARAMS: Dict[str, Any] = {
+    "objective": "quantile",
+    "n_estimators": 350,
+    "learning_rate": 0.03,
+    "num_leaves": 8,
+    "min_child_samples": 60,
+    "subsample": 0.8,
+    "subsample_freq": 1,
+    "colsample_bytree": 0.7,
+    "reg_lambda": 5.0,
+    "random_state": 42,
+    "n_jobs": 2,
+    "verbosity": -1,
+}
 
-# ---------------------------------------------------------------------------
-# Metrics & Helpers
-# ---------------------------------------------------------------------------
+
 def wape(y_true: np.ndarray, y_pred: np.ndarray) -> float:
     """Weighted Absolute Percentage Error = sum(|y - y_hat|) / sum(y)."""
     denom = float(np.sum(np.abs(y_true)))
-    if denom <= 1e-6:
-        return 0.0
-    return float(np.sum(np.abs(y_true - y_pred)) / denom)
+    return 0.0 if denom <= 1e-6 else float(np.sum(np.abs(y_true - y_pred)) / denom)
 
 
-def enforce_monotonic_demand(arr: np.ndarray) -> np.ndarray:
-    """Ensure 0.0 <= q10 <= q50 <= q90 row-wise."""
-    return np.sort(np.maximum(arr, 0.0), axis=1)
+def _weekday_average(rows: pd.DataFrame) -> np.ndarray:
+    """Baseline: mean of the last four same weekdays, else the 28-day level."""
+    return rows["same_weekday_kg"].fillna(rows["base_kg"]).fillna(0.0).to_numpy(dtype=float)
 
 
-# ---------------------------------------------------------------------------
-# v1 Cold-Start Baseline: Same-Weekday Empirical Quantiles per (hub, crop)
-# ---------------------------------------------------------------------------
-def fit_demand_v1_baseline(orders: pd.DataFrame) -> Dict[str, Any]:
-    """Compute empirical (q10, q50, q90) per (hub_id, crop_id, dow) and history counts."""
-    df = orders.copy()
-    df["dow"] = pd.to_datetime(df["delivery_date"]).dt.day_of_week
+def _fit(train: pd.DataFrame) -> Dict[float, lgb.LGBMRegressor]:
+    target = train["requested_kg"] / train["base_kg"]
+    weight = np.sqrt(train["base_kg"])  # large hub-crop pairs matter more for procurement
 
-    by_dow: Dict[Tuple[str, str, int], Tuple[float, float, float]] = {}
-    by_pair: Dict[Tuple[str, str], Tuple[float, float, float]] = {}
-    history_counts: Dict[Tuple[str, str], int] = {}
+    def one(q: float) -> lgb.LGBMRegressor:
+        return lgb.LGBMRegressor(alpha=q, **_PARAMS).fit(train[DEMAND_FEATURE_COLS], target, sample_weight=weight)
 
-    for (hub_id, crop_id), g in df.groupby(["hub_id", "crop_id"]):
-        vals = g["requested_kg"].dropna().to_numpy(dtype=float)
-        key = (str(hub_id), str(crop_id))
-        history_counts[key] = int(len(vals))
-        if len(vals) > 0:
-            by_pair[key] = (
-                float(np.quantile(vals, 0.10)),
-                float(np.quantile(vals, 0.50)),
-                float(np.quantile(vals, 0.90)),
-            )
-            for dow, dg in g.groupby("dow"):
-                dvals = dg["requested_kg"].dropna().to_numpy(dtype=float)
-                if len(dvals) >= 3:
-                    by_dow[(str(hub_id), str(crop_id), int(dow))] = (
-                        float(np.quantile(dvals, 0.10)),
-                        float(np.quantile(dvals, 0.50)),
-                        float(np.quantile(dvals, 0.90)),
-                    )
-
-    return {
-        "by_dow": by_dow,
-        "by_pair": by_pair,
-        "history_counts": history_counts,
-    }
+    with ThreadPoolExecutor(len(QUANTILES)) as pool:
+        return dict(zip(QUANTILES, pool.map(one, QUANTILES)))
 
 
-def predict_demand_v1_baseline(df: pd.DataFrame, v1_stats: Dict[str, Any]) -> np.ndarray:
-    by_dow = v1_stats["by_dow"]
-    by_pair = v1_stats["by_pair"]
-    out = np.zeros((len(df), 3), dtype=float)
-
-    for i, row in enumerate(df.itertuples(index=False)):
-        hub_id = str(row.hub_id)
-        crop_id = str(row.crop_id)
-        dow = int(row.dow)
-        if (hub_id, crop_id, dow) in by_dow:
-            out[i] = by_dow[(hub_id, crop_id, dow)]
-        elif (hub_id, crop_id) in by_pair:
-            out[i] = by_pair[(hub_id, crop_id)]
-        else:
-            out[i] = (0.0, 0.0, 0.0)
-
-    return enforce_monotonic_demand(out)
+def _predict(models: Dict[float, lgb.LGBMRegressor], rows: pd.DataFrame) -> np.ndarray:
+    ratio = np.column_stack([models[q].predict(rows[DEMAND_FEATURE_COLS]) for q in QUANTILES])
+    return np.sort(np.maximum(ratio, 0.0), axis=1) * rows["base_kg"].to_numpy(dtype=float)[:, None]
 
 
-# ---------------------------------------------------------------------------
-# Training & v1 -> v2 Promotion Gate
-# ---------------------------------------------------------------------------
+def _band_scale(y: np.ndarray, bands: np.ndarray) -> Tuple[float, float]:
+    """Stretch each side of the band so it contains the promised share of outcomes."""
+    tail = (1.0 - CALIBRATION_COVERAGE) / 2.0
+    q10, q50, q90 = bands.T
+    floor = np.maximum(0.02 * q50, 0.1)
+    below = np.quantile((q50 - y) / np.maximum(q50 - q10, floor), 1.0 - tail)
+    above = np.quantile((y - q50) / np.maximum(q90 - q50, floor), 1.0 - tail)
+    return float(max(below, 0.0)), float(max(above, 0.0))
+
+
+def _stretch(bands: np.ndarray, scale: Tuple[float, float]) -> np.ndarray:
+    q10, q50, q90 = bands.T
+    floor = np.maximum(0.02 * q50, 0.1)
+    low = np.maximum(q50 - scale[0] * np.maximum(q50 - q10, floor), 0.0)
+    return np.column_stack([low, q50, q50 + scale[1] * np.maximum(q90 - q50, floor)])
+
+
+def _baseline_bands(rows: pd.DataFrame, spread: Tuple[float, float]) -> np.ndarray:
+    mid = _weekday_average(rows)
+    return np.column_stack([mid * spread[0], mid, mid * spread[1]])
+
+
+def _baseline_spread(train: pd.DataFrame) -> Tuple[float, float]:
+    mid = _weekday_average(train)
+    ratio = train["requested_kg"].to_numpy(dtype=float)[mid > 0] / mid[mid > 0]
+    tail = (1.0 - CALIBRATION_COVERAGE) / 2.0
+    return float(min(1.0, np.quantile(ratio, tail))), float(max(1.0, np.quantile(ratio, 1.0 - tail)))
+
+
 def train_demand_model(
     orders: pd.DataFrame,
     weather: pd.DataFrame,
     holidays: pd.DataFrame,
+    market_prices: pd.DataFrame,
+    orders_source: str = "simulated",
     save_path: Path | None = None,
 ) -> Dict[str, Any]:
     """
-    Train v1 weekday baseline and v2 LightGBM Q10/Q50/Q90 on `requested_kg`.
-    Promote v2 ONLY when it beats v1 on held-out WAPE.
+    Train the LightGBM demand model and promote it only if it beats the weekday average
+    in walk-forward tests (train on the past, test on the following 30 days, repeated).
     """
-    feat_df = build_demand_features(orders, weather, holidays, drop_target_na=True)
-    feat_df = feat_df.sort_values("delivery_date").reset_index(drop=True)
-
-    unique_dates = np.sort(feat_df["delivery_date"].unique())
-    v1_full = fit_demand_v1_baseline(orders)
-
-    # If insufficient history for ML, stay safely on v1 baseline
-    if len(unique_dates) < 45:
-        version = f"demand_v1_baseline_{datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%SZ')}"
-        artifact = {
-            "model_version": version,
-            "use_v2_lgbm": False,
-            "v1_stats": v1_full,
-            "lgbm_models": None,
-            "metrics": {"v1_wape": None, "v2_wape": None, "promoted_v2": False},
-            "trained_at": datetime.now(timezone.utc).isoformat(),
-        }
-        joblib.dump(artifact, save_path or DEMAND_ARTIFACT_PATH)
-        logger.info("Demand history < 45 days; staying on v1 baseline (%s)", version)
-        return artifact
-
-    split_date = unique_dates[int(len(unique_dates) * 0.80)]
-    train_df = feat_df[feat_df["delivery_date"] <= split_date].copy()
-    test_df = feat_df[feat_df["delivery_date"] > split_date].copy()
-
-    # 1. Fit & evaluate v1 baseline on train/test split
-    train_orders = orders[orders["delivery_date"] <= split_date]
-    v1_train_stats = fit_demand_v1_baseline(train_orders)
-    v1_test_preds = predict_demand_v1_baseline(test_df, v1_train_stats)
-    y_test = test_df["requested_kg"].to_numpy(dtype=float)
-    v1_wape = wape(y_test, v1_test_preds[:, 1])
-
-    # 2. Fit & evaluate v2 LightGBM quantile models on `requested_kg`
-    X_train = train_df[DEMAND_FEATURE_COLS]
-    y_train = train_df["requested_kg"].to_numpy(dtype=float)
-    X_test = test_df[DEMAND_FEATURE_COLS]
-
-    lgbm_models: Dict[float, lgb.LGBMRegressor] = {}
-    for q in QUANTILES:
-        model = lgb.LGBMRegressor(
-            objective="quantile",
-            alpha=q,
-            n_estimators=400,
-            learning_rate=0.04,
-            num_leaves=31,
-            min_child_samples=20,
-            subsample=0.8,
-            colsample_bytree=0.8,
-            random_state=42,
-            verbosity=-1,
-        )
-        model.fit(X_train, y_train, categorical_feature=["hub_cat", "crop_cat"])
-        lgbm_models[q] = model
-
-    v2_test_preds = enforce_monotonic_demand(
-        np.column_stack([lgbm_models[q].predict(X_test) for q in QUANTILES])
-    )
-    v2_wape = wape(y_test, v2_test_preds[:, 1])
-    use_v2 = bool(v2_wape < v1_wape)
-
-    # 3. Refit v2 on full history if promoted
-    final_models: Optional[Dict[float, lgb.LGBMRegressor]] = None
-    if use_v2:
-        X_full = feat_df[DEMAND_FEATURE_COLS]
-        y_full = feat_df["requested_kg"].to_numpy(dtype=float)
-        final_models = {}
-        for q in QUANTILES:
-            m = lgb.LGBMRegressor(
-                objective="quantile",
-                alpha=q,
-                n_estimators=400,
-                learning_rate=0.04,
-                num_leaves=31,
-                min_child_samples=20,
-                subsample=0.8,
-                colsample_bytree=0.8,
-                random_state=42,
-                verbosity=-1,
-            )
-            m.fit(X_full, y_full, categorical_feature=["hub_cat", "crop_cat"])
-            final_models[q] = m
-
-    version = f"demand_{'v2_lgbm' if use_v2 else 'v1_baseline'}_{datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%SZ')}"
-    artifact = {
-        "model_version": version,
-        "use_v2_lgbm": use_v2,
-        "v1_stats": v1_full,
-        "lgbm_models": final_models,
-        "metrics": {
-            "v1_wape": round(v1_wape, 4),
-            "v2_wape": round(v2_wape, 4),
-            "v1_wape_pct": round(v1_wape * 100.0, 2),
-            "v2_wape_pct": round(v2_wape * 100.0, 2),
-            "promoted_v2": use_v2,
-        },
-        "trained_at": datetime.now(timezone.utc).isoformat(),
+    feats = build_demand_features(orders, weather, holidays, market_prices)
+    feats = feats.sort_values("delivery_date").reset_index(drop=True)
+    history = orders.groupby(["hub_id", "crop_id"])["delivery_date"].nunique()
+    n_days = feats["delivery_date"].nunique()
+    now = datetime.now(timezone.utc)
+    artifact: Dict[str, Any] = {
+        "use_model": False,
+        "models": None,
+        "band_scale": (1.0, 1.0),
+        "baseline_spread": _baseline_spread(feats) if len(feats) else (0.7, 1.3),
+        "history_days": {(str(h), str(c)): int(n) for (h, c), n in history.items()},
+        "orders_source": orders_source,
+        "trained_at": now.isoformat(),
     }
 
-    out_path = save_path or DEMAND_ARTIFACT_PATH
-    joblib.dump(artifact, out_path)
-    logger.info("Demand model trained & saved (%s): %s", version, artifact["metrics"])
+    folds = min(N_FOLDS, (n_days - MIN_ORDER_DAYS_FOR_ML) // FOLD_DAYS)
+    if folds >= 2:
+        last = feats["delivery_date"].max() + pd.Timedelta(days=1)
+        rows, model_bands, base_bands = [], [], []
+        for k in range(folds, 0, -1):
+            start = last - pd.Timedelta(days=FOLD_DAYS * k)
+            train = feats[feats["delivery_date"] < start]
+            test = feats[(feats["delivery_date"] >= start) & (feats["delivery_date"] < start + pd.Timedelta(days=FOLD_DAYS))]
+            rows.append(test.assign(fold=folds - k))
+            model_bands.append(_predict(_fit(train), test))
+            base_bands.append(_baseline_bands(test, _baseline_spread(train)))
+        tested, model, base = pd.concat(rows, ignore_index=True), np.vstack(model_bands), np.vstack(base_bands)
+        y = tested["requested_kg"].to_numpy(dtype=float)
+        fold = tested["fold"].to_numpy()
+
+        # Fold 0 only calibrates; every later fold is calibrated on the folds before it.
+        calibrated = np.full_like(model, np.nan)
+        for i in range(1, folds):
+            calibrated[fold == i] = _stretch(model[fold == i], _band_scale(y[fold < i], model[fold < i]))
+        scored = fold >= 1
+        model_wape, base_wape = wape(y[scored], calibrated[scored, 1]), wape(y[scored], base[scored, 1])
+
+        def coverage(b: np.ndarray) -> float:
+            return round(float(np.mean((y[scored] >= b[scored, 0]) & (y[scored] <= b[scored, 2]))), 4)
+
+        artifact["use_model"] = bool(model_wape < base_wape)
+        artifact["band_scale"] = _band_scale(y, model)
+        artifact["metrics"] = {
+            "model_wape_pct": round(model_wape * 100, 2),
+            "baseline_wape_pct": round(base_wape * 100, 2),
+            "model_coverage": coverage(calibrated),
+            "baseline_coverage": coverage(base),
+            "test_rows": int(scored.sum()),
+            "test_from": str(tested.loc[scored, "delivery_date"].min().date()),
+            "test_to": str(tested.loc[scored, "delivery_date"].max().date()),
+            "orders_source": orders_source,
+            "promoted": artifact["use_model"],
+        }
+        if artifact["use_model"]:
+            artifact["models"] = _fit(feats)
+    else:
+        artifact["metrics"] = {"promoted": False, "orders_source": orders_source, "reason": f"only {n_days} usable order days"}
+
+    kind = "v2_lgbm" if artifact["use_model"] else "v1_baseline"
+    artifact["model_version"] = f"demand_{kind}_{now.strftime('%Y%m%dT%H%M%SZ')}"
+    joblib.dump(artifact, save_path or DEMAND_ARTIFACT_PATH, compress=3)
+    logger.info("Demand model saved (%s): %s", artifact["model_version"], artifact["metrics"])
     return artifact
 
 
-# ---------------------------------------------------------------------------
-# Daily 6 PM Inference + Reconciled Hourly Curve
-# ---------------------------------------------------------------------------
 def predict_demand_and_curves(
     orders: pd.DataFrame,
     weather: pd.DataFrame,
     holidays: pd.DataFrame,
+    market_prices: pd.DataFrame,
     delivery_date: date,
     artifact: Optional[Dict[str, Any]] = None,
 ) -> Tuple[List[DemandForecastRecord], List[DemandCurvePoint]]:
     """
-    Generate per-(hub, crop) demand forecasts and reconciled 04:00–10:00 IST
-    hub-level cumulative curves (hub 10:00 total == exact sum of its crop rows).
+    Per-(hub, crop) forecasts plus 04:00-10:00 IST cumulative hub curves whose final value
+    equals the sum of the hub's crop forecasts.
     """
     art = artifact or joblib.load(DEMAND_ARTIFACT_PATH)
-    inf_df = build_demand_inference_rows(orders, weather, holidays, delivery_date)
+    rows = build_demand_inference_rows(orders, weather, holidays, market_prices, delivery_date)
+    bands = _baseline_bands(rows, art["baseline_spread"])
+    usable = rows["base_kg"].notna().to_numpy()
+    if art["use_model"] and usable.any():
+        bands[usable] = _stretch(_predict(art["models"], rows[usable]), art["band_scale"])
+    bands = np.sort(np.maximum(bands, 0.0), axis=1)
 
-    use_v2: bool = bool(art["use_v2_lgbm"] and art["lgbm_models"] is not None)
-    v1_preds = predict_demand_v1_baseline(inf_df, art["v1_stats"])
-    if use_v2:
-        v2_preds = enforce_monotonic_demand(
-            np.column_stack([art["lgbm_models"][q].predict(inf_df[DEMAND_FEATURE_COLS]) for q in QUANTILES])
-        )
-    else:
-        v2_preds = v1_preds
-
-    history_counts: Dict[Tuple[str, str], int] = art["v1_stats"]["history_counts"]
     now_utc = datetime.now(timezone.utc)
     forecasts: List[DemandForecastRecord] = []
-
-    for i, row in enumerate(inf_df.itertuples(index=False)):
-        hub_id = str(row.hub_id)
-        crop_id = str(row.crop_id)
+    for i, (hub_id, crop_id) in enumerate(zip(rows["hub_id"], rows["crop_id"])):
+        q10, q50, q90 = (round(float(v), 2) for v in bands[i])
         crop_cfg = CROPS[crop_id]
-        hub_cfg = HUBS[hub_id]
-
-        hist_days = history_counts.get((hub_id, crop_id), 0)
-        is_cold_start = hist_days < MIN_DEMAND_HISTORY_DAYS
-
-        # Cold-start pairs fall back to v1 stats (or 0 if unseen) rather than extrapolating with LightGBM
-        if is_cold_start or not use_v2:
-            q10, q50, q90 = v1_preds[i]
-            model_type = "v1_baseline"
-        else:
-            q10, q50, q90 = v2_preds[i]
-            model_type = "v2_lgbm"
-
-        q10_r, q50_r, q90_r = round(float(q10), 2), round(float(q50), 2), round(float(q90), 2)
-        lam = crop_cfg.buffer_lambda
-        suggested = round(q50_r + lam * (q90_r - q50_r), 2)
-
+        cold = art["history_days"].get((hub_id, crop_id), 0) < MIN_DEMAND_HISTORY_DAYS
         forecasts.append(
             DemandForecastRecord(
                 hub_id=hub_id,
-                hub_name_en=hub_cfg.name_en,
+                hub_name_en=HUBS[hub_id].name_en,
                 crop_id=crop_id,
                 crop_name_en=crop_cfg.name_en,
                 delivery_date=delivery_date,
-                q10_kg=q10_r,
-                q50_kg=q50_r,
-                q90_kg=q90_r,
-                buffer_lambda=lam,
-                suggested_procurement_kg=suggested,
-                is_cold_start=is_cold_start,
-                model_type=model_type,
+                q10_kg=q10,
+                q50_kg=q50,
+                q90_kg=q90,
+                buffer_lambda=crop_cfg.buffer_lambda,
+                suggested_procurement_kg=round(q50 + crop_cfg.buffer_lambda * (q90 - q50), 2),
+                is_cold_start=cold,
+                model_type="v2_lgbm" if art["use_model"] and usable[i] and not cold else "v1_baseline",
+                orders_source=art["orders_source"],
                 model_version=art["model_version"],
                 generated_at=now_utc,
             )
         )
 
-    # Reconciled hub-level cumulative curves (04:00 to 10:00 IST)
-    # Hub totals are summed strictly from the emitted crop-level forecasts.
     curve_points: List[DemandCurvePoint] = []
     for hub_id in HUBS:
         hub_rows = [f for f in forecasts if f.hub_id == hub_id and not f.is_cold_start]
-        tot_q10 = sum(r.q10_kg for r in hub_rows)
-        tot_q50 = sum(r.q50_kg for r in hub_rows)
-        tot_q90 = sum(r.q90_kg for r in hub_rows)
-
-        for hr in DEMAND_CURVE_HOURS_IST:
-            frac = DEFAULT_HOURLY_CUMULATIVE_PROFILE[hr]
+        totals = [sum(getattr(r, q) for r in hub_rows) for q in ("q10_kg", "q50_kg", "q90_kg")]
+        for hour in DEMAND_CURVE_HOURS_IST:
+            q10, q50, q90 = (round(t * DEFAULT_HOURLY_CUMULATIVE_PROFILE[hour], 2) for t in totals)
             curve_points.append(
-                DemandCurvePoint(
-                    hub_id=hub_id,
-                    delivery_date=delivery_date,
-                    hour_ist=hr,
-                    q10_kg=round(tot_q10 * frac, 2),
-                    q50_kg=round(tot_q50 * frac, 2),
-                    q90_kg=round(tot_q90 * frac, 2),
-                )
+                DemandCurvePoint(hub_id=hub_id, delivery_date=delivery_date, hour_ist=hour, q10_kg=q10, q50_kg=q50, q90_kg=q90)
             )
-
     return forecasts, curve_points
-
-
-if __name__ == "__main__":
-    from datetime import timedelta
-    from ml.step1_ingest import run_ingest
-
-    bundle = run_ingest()
-    art = train_demand_model(bundle.orders, bundle.weather, bundle.holidays)
-    tomorrow = date.today() + timedelta(days=1)
-    forecasts, curves = predict_demand_and_curves(
-        bundle.orders, bundle.weather, bundle.holidays, tomorrow, art
-    )
-    print(f"Generated {len(forecasts)} demand forecasts and {len(curves)} curve points for {tomorrow}")
-    blr_sum = sum(f.q50_kg for f in forecasts if f.hub_id == "hub_blr_main")
-    blr_10am = [c for c in curves if c.hub_id == "hub_blr_main" and c.hour_ist == "10:00"][0]
-    print(f"Reconciliation check (Bengaluru Main Hub): sum(crops Q50)={blr_sum:.2f} kg | curve@10:00 Q50={blr_10am.q50_kg:.2f} kg")
