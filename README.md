@@ -18,7 +18,7 @@ flowchart LR
     ML -->|Road Matrix & Polylines| OSRM["OSRM Routing Engine<br/>(OpenStreetMap)"]
 ```
 
-- **Daily Operating Rhythm (`02_WORKFLOWS.md`):**
+- **Daily Operating Rhythm:**
   - **D-1 16:00 IST:** ML price bands published (P10 / P50 / P90) with admin review.
   - **D-1 18:00 IST:** Farmer listing cutoff ("What I have today").
   - **D-1 20:00 IST:** Bulk buyer order cutoff, stock reconciliation, and OR-Tools route assignment.
@@ -78,9 +78,7 @@ KrishiLink/
 ├─ database/                   # PostgreSQL + PostGIS DDL (01_schema.sql), seeds & SQLite fallback
 ├─ infra/                      # docker-compose.yml (PostGIS + Redis) & .env.example
 ├─ start_windows.ps1           # One-click Windows PowerShell launcher (all 3 services)
-├─ start_all.sh                # Linux/Ubuntu launcher script
-├─ CREDENTIALS.md              # Full user & role credentials directory
-└─ 01_BUSINESS_PLAN.md .. 10_ROADMAP_TEAM.md
+└─ start_all.sh                # Linux/Ubuntu launcher script
 ```
 
 ---
@@ -164,7 +162,7 @@ npm run dev -- --port 5173
 
 ## Demo Login Credentials
 
-All 5 roles are pre-seeded for local testing (universal password: **`123456`**). See [`CREDENTIALS.md`](CREDENTIALS.md) for the complete directory.
+All 5 roles are pre-seeded for local testing (universal password: **`123456`**).
 
 | Role | Phone | Password | Dashboard Route |
 |---|---|---|---|
@@ -210,21 +208,3 @@ Push-Location services\api; ..\..\.venv\Scripts\python.exe -m pytest -q --tb=sho
 npx tsc --noEmit
 npm run build
 ```
-
----
-
-## Documentation Index
-
-| Document | Topic |
-|---|---|
-| [`01_BUSINESS_PLAN.md`](01_BUSINESS_PLAN.md) | Unit economics, commission model, hub & vehicle strategy |
-| [`02_WORKFLOWS.md`](02_WORKFLOWS.md) | Daily timeline, actor flows, cutoffs & exception handling |
-| [`03_ARCHITECTURE.md`](03_ARCHITECTURE.md) | System components, realtime tracking & security |
-| [`04_DATABASE_SCHEMA.md`](04_DATABASE_SCHEMA.md) | PostgreSQL + PostGIS relational schema & stock ledger |
-| [`05_API_SPEC.md`](05_API_SPEC.md) | REST & WebSocket API contracts |
-| [`06_ML_PLAN.md`](06_ML_PLAN.md) | Price bands, demand forecasting, procurement & ETA models |
-| [`07_ROUTING_AND_OPTIMIZATION.md`](07_ROUTING_AND_OPTIMIZATION.md) | First/middle/last-mile VRPTW, OSRM & hub placement |
-| [`08_FRONTEND.md`](08_FRONTEND.md) | Dashboard routes, components, i18n (`en`/`kn`) & offline queue |
-| [`09_OPERATIONS_SOP.md`](09_OPERATIONS_SOP.md) | Ground SOPs for drivers, hub staff, onboarding & weigh-in |
-| [`10_ROADMAP_TEAM.md`](10_ROADMAP_TEAM.md) | Sprint plan, KPIs, testing strategy & decision log |
-| [`CREDENTIALS.md`](CREDENTIALS.md) | Pre-seeded demo user directory |
