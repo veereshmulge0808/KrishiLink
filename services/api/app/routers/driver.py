@@ -25,7 +25,7 @@ from app.schemas.trip import (
     DeliverStopIn, SkipStopIn, HubReceiveIn,
     DutyUpdate, LocationPingIn,
 )
-from app.services import trip_service
+from app.services import route_line, trip_service
 
 router = APIRouter(tags=["Dispatch & Driver"])
 
@@ -188,6 +188,16 @@ def hub_receive(
 
 
 # ───────────────────────── TRIP LIFECYCLE (shared) ───────────────────────────
+
+@router.get("/trips/{trip_id}/route")
+def trip_route(
+    trip_id: uuid.UUID,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user)
+):
+    """The road ahead of the vehicle as [lat, lng] points. Buyers and farmers get only the part to their own address."""
+    return route_line.route_ahead(db, trip_service.get_trip_or_404(db, trip_id), current_user)
+
 
 @router.post("/trips/{trip_id}/acknowledge", response_model=TripSummary)
 def acknowledge_trip(

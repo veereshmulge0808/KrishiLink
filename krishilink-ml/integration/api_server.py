@@ -26,7 +26,7 @@ from ml.step4b_eta_model import (
     predict_eta_batch,
 )
 from ml.step5_publish import PUBLISHED_DIR
-from routing.vrptw_solver import solve_vrptw
+from routing.vrptw_solver import road_line, solve_vrptw
 
 logger = logging.getLogger("krishilink.ml_api")
 AUTO_PUBLISH = os.getenv("ML_AUTO_PUBLISH", "true").lower() in ("1", "true", "yes")
@@ -238,3 +238,16 @@ def api_optimize_routes(req: OptimizeRouteRequest):
         rainfall_mm=req.rainfall_mm,
         use_p90_buffer=req.use_p90_buffer,
     )
+
+
+class RoadLineRequest(BaseModel):
+    points: list[tuple[float, float]] = Field(..., min_length=2, max_length=60, description="(lat, lon) in driving order")
+
+
+@app.post("/api/v1/routing/line")
+def api_road_line(req: RoadLineRequest):
+    """The road through the points, for the live map. 503 when the road service does not answer."""
+    road = road_line(req.points, timeout=5)
+    if road is None:
+        raise HTTPException(503, "The road service did not answer")
+    return road
