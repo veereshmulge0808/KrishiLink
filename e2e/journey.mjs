@@ -73,12 +73,13 @@ try {
   // The buyer orders 40 kg of tomato and sees the same total before and after ordering
   await buyer.goto(`${SITE}/buyer`);
   await buyer.getByRole('heading', { name: 'Tomato', exact: true }).first().click();
+  await buyer.waitForURL('**/buyer/crop/**');
   await buyer.locator('main button', { hasText: /add/i }).first().click();
   await buyer.goto(`${SITE}/buyer/cart`);
   const quantity = buyer.locator('main ul li').first();
   await quantity.getByLabel('Quantity in kg').fill('40');
   await quantity.getByLabel('Quantity in kg').press('Enter');
-  await buyer.getByText('40 kg').waitFor();
+  await buyer.locator('main dl').last().getByText('40 kg').waitFor();
   await done(buyer, 'buyer fills the basket');
   await buyer.getByRole('button', { name: 'Review order' }).click();
   const shown = amount(await buyer.locator('dl').last().locator('dd').last().innerText());

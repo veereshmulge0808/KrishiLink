@@ -54,8 +54,9 @@ Sample logins, password `123456`: buyer `9876543201`, farmer `9876543202`, drive
 | Forecasts and routes | `cd krishilink-ml && ../.venv/bin/python -m pytest -q` |
 | One order through all four areas | `npm run test:journey` |
 | Main screens on phone and computer | `npm run test:screens` |
+| Watch a test lorry drive live (sample data only) | `npm run drive` |
 
-The last two open Google Chrome and need the app running. `test:journey` also needs **fresh sample data**. Set `APP_URL` if the app is not on port 5173.
+The journey and screen tests open Google Chrome. All of the last three need the app running. `test:journey` also needs **fresh sample data**. Set `APP_URL` if the app is not on port 5173.
 
 ## How it fits together
 
