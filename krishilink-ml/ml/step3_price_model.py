@@ -368,7 +368,11 @@ def train_price_model(
         "trained_through": str(market_prices["date"].max().date()),
         "trained_at": datetime.now(timezone.utc).isoformat(),
     }
-    joblib.dump(artifact, save_path or PRICE_ARTIFACT_PATH, compress=3)
+    # Written beside the old file and swapped in, so a stopped training never leaves half a model
+    target = save_path or PRICE_ARTIFACT_PATH
+    draft = target.with_suffix(".tmp")
+    joblib.dump(artifact, draft, compress=3)
+    draft.replace(target)
     logger.info("Price model saved (%s)", version)
     return artifact
 
