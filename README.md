@@ -11,7 +11,7 @@ One web app with four areas, in English and Kannada:
 | **Driver** `/driver` | Run the trip stop by stop, weigh produce, deliver with a code, also with weak network |
 | **Admin and hub staff** `/admin` | Publish prices, confirm orders, plan routes, weigh loads, pay farmers |
 
-**Status:** the full path from a farmer's listing to the farmer's payout works and is tested. Online payment, bank payouts, text messages and hidden-number calls are **not connected**, so those steps are done by hand. Settle the licence question in `01_BUSINESS_PLAN.md` §3 before taking a paid order.
+**Status:** the full path from a farmer's listing to the farmer's payout works and is tested. Online payment, bank payouts, text messages and hidden-number calls are **not connected**, so those steps are done by hand. Check which trade licence you need before taking a paid order.
 
 ## Start it on your computer
 
@@ -82,11 +82,11 @@ e2e/              browser tests
 | Price, with prices up to 45 days old | Real market prices | ₹4.57/kg average error, 15% better than using the last price |
 | Demand and travel time | **Simulated data** | Not proven until real orders and trips exist |
 
-Seven of the ten crops have no real price after April 2026. A free data.gov.in key fixes this. Details and data credits are in `06_ML_PLAN.md`.
+Seven of the ten crops have no real price after April 2026. A free data.gov.in key fixes this.
 
 ## Go live
 
-`03_ARCHITECTURE.md` §7 lists the steps, and §6 the security gaps to close first. The first administrator is created on the server:
+The first administrator is created on the server:
 
 ```bash
 cd services/api
@@ -95,16 +95,10 @@ cd services/api
 
 ## Documents
 
-| File | Read it for |
-|---|---|
-| `01_BUSINESS_PLAN.md` | Model, costs, legal check, stages |
-| `02_WORKFLOWS.md` | How a day works in the app |
-| `03_ARCHITECTURE.md` | Technical design, security, hosting |
-| `04_DATABASE_SCHEMA.md` | What each table holds |
-| `05_API_SPEC.md` | API map |
-| `06_ML_PLAN.md` | Forecasts and their limits |
-| `07_ROUTING_AND_OPTIMIZATION.md` | Route planning and vehicle cost |
-| `08_FRONTEND.md` | Current screens and the redesign plan |
-| `09_OPERATIONS_SOP.md` | Field guide and checklists |
-| `10_ROADMAP_TEAM.md` | Work by stage, roles, open decisions |
-| `services/api/*.md` | Development, database setup, providers, screens and API calls |
+`services/api/*.md` covers development, database setup, providers, screens and API calls.
+
+## Data credits
+
+- **Prices:** AGMARKNET, Ministry of Agriculture & Farmers Welfare, Government of India, through data.gov.in, under the Government Open Data License – India. History came from public compilations: [mandi-india-daily-prices-2001-2026](https://huggingface.co/datasets/DHIVAKARNAIDUSUNKARI/mandi-india-daily-prices-2001-2026) (compiled by Manas Khandelwal, [Kaggle](https://www.kaggle.com/datasets/khandelwalmanas/daily-commodity-prices-india)) and [india-onion-tomato-potato-mandi-prices](https://www.kaggle.com/datasets/adrianmcmahon/india-onion-tomato-potato-mandi-prices).
+- **Weather:** [Open-Meteo](https://open-meteo.com). Check its terms before commercial use.
+- **Holidays:** the Python `holidays` package.

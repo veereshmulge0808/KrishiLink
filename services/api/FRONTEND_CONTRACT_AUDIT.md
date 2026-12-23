@@ -1,6 +1,6 @@
 # Which screen uses which API call
 
-Addresses are below `/api/v1`. All calls go through `src/lib/api/client.ts`, which adds the login, refreshes it when it expires and turns errors into messages. The full list of calls is in `05_API_SPEC.md`.
+Addresses are below `/api/v1`. All calls go through `src/lib/api/client.ts`, which adds the login, refreshes it when it expires and turns errors into messages. The full list of calls is at `/docs` on the running API.
 
 ## Sign in
 

@@ -10,7 +10,7 @@
 | Farmer payment: calculate, approve, record as paid | API tests and browser journey |
 | Transfers between hubs | API tests |
 | Price suggestions, demand, route planning | ML tests and browser journey |
-| Driver actions saved while offline | Built, but not covered by an automated test yet. Check it in the rehearsal (`09_OPERATIONS_SOP.md` §12) |
+| Driver actions saved while offline | Built, but not covered by an automated test yet. Check it in the rehearsal |
 
 ## Needs an outside provider
 

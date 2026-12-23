@@ -1,6 +1,6 @@
 # PostgreSQL setup
 
-Use SQLite for development. Use PostgreSQL 16 with PostGIS for staging and production. What each table holds is in `04_DATABASE_SCHEMA.md`.
+Use SQLite for development. Use PostgreSQL 16 with PostGIS for staging and production.
 
 ## Set up
 
