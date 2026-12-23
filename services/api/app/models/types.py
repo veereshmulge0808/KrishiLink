@@ -1,7 +1,6 @@
-import json
-from typing import Optional, Tuple, Union, Any
+import struct
+from typing import Optional, Any
 from sqlalchemy.types import TypeDecorator, UserDefinedType, String, Text
-from sqlalchemy.dialects.postgresql import dialect as postgresql_dialect
 
 
 class PostGISGeography(UserDefinedType):
@@ -12,6 +11,19 @@ class PostGISGeography(UserDefinedType):
 
     def get_col_spec(self, **kw):
         return f"geography({self.geometry_type}, {self.srid})"
+
+
+def _point_from_ewkb(value: str) -> Optional[dict]:
+    """PostGIS returns points as hex EWKB, not as text."""
+    try:
+        raw = bytes.fromhex(value)
+        order = "<" if raw[0] == 1 else ">"
+        kind = struct.unpack_from(order + "I", raw, 1)[0]
+        offset = 9 if kind & 0x20000000 else 5  # skip the SRID when it is there
+        lng, lat = struct.unpack_from(order + "dd", raw, offset)
+    except (ValueError, IndexError, struct.error):
+        return None
+    return {"lat": lat, "lng": lng} if kind & 0xFF == 1 else None
 
 
 class GeoPoint(TypeDecorator):
@@ -56,6 +68,8 @@ class GeoPoint(TypeDecorator):
             return None
         # If string like POINT(lng lat) or SRID=4326;POINT(lng lat)
         if isinstance(value, str):
+            if "POINT" not in value:
+                return _point_from_ewkb(value)
             clean = value.split(";")[-1].replace("POINT(", "").replace(")", "").strip()
             parts = clean.split()
             if len(parts) == 2:
@@ -64,4 +78,4 @@ class GeoPoint(TypeDecorator):
                     return {"lat": lat, "lng": lng}
                 except ValueError:
                     pass
-        return {"raw": value}
+        return None

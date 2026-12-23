@@ -1,6 +1,6 @@
 import uuid
 from typing import Optional
-from sqlalchemy import String, Boolean, Numeric, Integer, SmallInteger
+from sqlalchemy import String, Text, Boolean, Numeric, Integer, SmallInteger
 from sqlalchemy.orm import Mapped, mapped_column
 from sqlalchemy.types import Uuid
 from app.models.base import Base
@@ -20,5 +20,5 @@ class Crop(Base):
     perishability: Mapped[Optional[int]] = mapped_column(SmallInteger, nullable=True)  # 1 to 5
     min_order_kg: Mapped[float] = mapped_column(Numeric(8, 2), default=10.0, nullable=False)
     default_min_kg: Mapped[float] = mapped_column(Numeric(8, 2), default=20.0, nullable=False)
-    icon_url: Mapped[Optional[str]] = mapped_column(String(255), nullable=True)
+    icon_url: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
     active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)

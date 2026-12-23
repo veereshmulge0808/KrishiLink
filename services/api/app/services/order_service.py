@@ -2,40 +2,39 @@ import uuid
 import hashlib
 import hmac
 import secrets
-from datetime import date, datetime, time, timezone, timedelta
+from datetime import date, datetime, timezone, timedelta
 from typing import List, Optional
 from sqlalchemy.orm import Session
 from sqlalchemy.exc import IntegrityError
+from app.core.clock import IST, ist_today
 from app.config import settings
 from app.models.order import Order, OrderItem
 from app.models.user import Buyer
 from app.models.crop import Crop
 from app.models.hub import Hub
-from app.models.pricing import PublishedPrice
 from app.models.stock import StockLedger
 from app.models.payment import Payment
-from app.models.enums import OrderStatus, PaymentDirection, PaymentMode, PaymentStatus, LedgerReason, StopStatus, UserRole
+from app.models.enums import OrderStatus, PaymentDirection, PaymentMode, PaymentStatus, LedgerReason, StopStatus, TripStatus, UserRole
 from app.models.trip import Trip, TripStop
 from app.models.user import User
 from app.schemas.order import OrderCreate, DeliveryItemReport
 from app.services.stock_service import get_hub_physical_stock, lock_hub_inventory
+from app.services.audit_service import audit
+from app.services.pricing_service import quoted_prices
+from app.services.settings_service import get_setting, get_time_setting
 from app.core.exceptions import NotFoundException, OutOfStockException, CutoffPassedException, KrishiLinkException, ForbiddenException, BusinessRuleException, ConflictException
 
 
-def get_locked_price_paise(db: Session, crop_id: uuid.UUID, target_date: date) -> int:
-    """
-    Returns locked price in paise (integer) for an item.
-    Rules: min(forecast p90, hub reference price). If published price exists, use reference.
-    Fallback: baseline 2500 paise (₹25.00/kg).
-    """
-    published = db.query(PublishedPrice).filter(
-        PublishedPrice.crop_id == crop_id,
-        PublishedPrice.date == target_date
-    ).first()
+def get_locked_price_paise(db: Session, crop: Crop, today: date) -> int:
+    """The published price the buyer was quoted, in paise per kg. Never a made-up default."""
+    published = quoted_prices(db, [crop.id], today).get(crop.id)
+    if published is None:
+        raise ConflictException(f"No published price is available for {crop.name_en}")
+    return int(round(float(published.reference) * 100))
 
-    if published and published.reference > 0:
-        return int(round(published.reference * 100))
-    return 2500  # Default ₹25.00/kg in paise
+
+def _delivery_fee_paise(db: Session, total_kg: float) -> int:
+    return int(round(total_kg * float(get_setting(db, "delivery_fee_per_kg")) * 100))
 
 
 def create_buyer_order(
@@ -64,7 +63,7 @@ def create_buyer_order(
         if not hub:
             raise NotFoundException("Delivery Hub", delivery_hub_id)
 
-    today = date.today()
+    today = ist_today()
     is_same_day = data.delivery_date == today
 
     # 2. Cutoff validation for next-day orders
@@ -72,12 +71,12 @@ def create_buyer_order(
         now_utc = datetime.now(timezone.utc)
         cutoff_dt = datetime.combine(
             data.delivery_date - timedelta(days=1),
-            time(settings.ORDER_CUTOFF_HOUR_IST),
-            tzinfo=timezone(timedelta(hours=5, minutes=30)),
+            get_time_setting(db, "order_cutoff_time"),
+            tzinfo=IST,
         )
         if now_utc >= cutoff_dt:
             raise CutoffPassedException(
-                cutoff_time=f"D-1 {settings.ORDER_CUTOFF_HOUR_IST}:00 IST",
+                cutoff_time=f"D-1 {get_setting(db, 'order_cutoff_time')} IST",
                 action="placing next-day orders"
             )
 
@@ -117,20 +116,7 @@ def create_buyer_order(
                     requested_kg=item_data.qty_kg
                 )
 
-        if checkout_quote_date is None:
-            price_locked = get_locked_price_paise(db, crop.id, data.delivery_date)
-        else:
-            published = db.query(PublishedPrice).filter_by(crop_id=crop.id, date=checkout_quote_date).first()
-            if not published or published.reference <= 0:
-                published = (
-                    db.query(PublishedPrice)
-                    .filter(PublishedPrice.crop_id == crop.id, PublishedPrice.reference > 0)
-                    .order_by(PublishedPrice.date.desc())
-                    .first()
-                )
-            if not published or published.reference <= 0:
-                raise ConflictException(f"No published price is available for {crop.name_en}")
-            price_locked = int(round(float(published.reference) * 100))
+        price_locked = get_locked_price_paise(db, crop, checkout_quote_date or today)
         item_subtotal = int(round(price_locked * item_data.qty_kg))
         subtotal_paise += item_subtotal
         total_qty += item_data.qty_kg
@@ -144,8 +130,7 @@ def create_buyer_order(
         )
         order_items.append(order_item)
 
-    # Delivery fee calculation (e.g. ₹1.5/kg in paise -> 150 paise/kg)
-    delivery_fee_paise = int(round(total_qty * 150))
+    delivery_fee_paise = _delivery_fee_paise(db, total_qty)
     total_paise = subtotal_paise + delivery_fee_paise
 
     initial_status = OrderStatus.CONFIRMED if is_same_day else OrderStatus.PLACED
@@ -237,6 +222,14 @@ def confirm_order_delivery(
     if not items:
         raise BusinessRuleException("Verified delivered quantities are required")
 
+    if trip_stop is None:
+        trip_stop = (
+            db.query(TripStop).join(Trip)
+            .filter(TripStop.buyer_order_id == order.id, Trip.status == TripStatus.STARTED,
+                    TripStop.status.notin_([StopStatus.COMPLETED, StopStatus.SKIPPED]))
+            .first()
+        )
+
     expected = {item.crop_id: item for item in order.items}
     reported = {item.crop_id: item for item in items}
     if len(reported) != len(items) or set(reported) != set(expected):
@@ -260,11 +253,128 @@ def confirm_order_delivery(
             order_line.rejected_kg = line.rejected_kg
             order_line.reject_reason = line.reason
         order.status = OrderStatus.DELIVERED
-        if trip_stop is not None:
-            if trip_stop.status not in (StopStatus.ARRIVED, StopStatus.IN_PROGRESS, StopStatus.COMPLETED):
-                raise ConflictException("Delivery stop must be arrived before confirmation")
-            trip_stop.status = StopStatus.COMPLETED
-            trip_stop.completed_at = datetime.now(timezone.utc)
+    if trip_stop is not None and trip_stop.status != StopStatus.COMPLETED:
+        if actor.role == UserRole.DRIVER and trip_stop.status not in (StopStatus.ARRIVED, StopStatus.IN_PROGRESS):
+            raise ConflictException("Delivery stop must be arrived before confirmation")
+        trip_stop.status = StopStatus.COMPLETED
+        trip_stop.completed_at = datetime.now(timezone.utc)
     db.commit()
     db.refresh(order)
     return order
+
+
+def renew_delivery_code(db: Session, order: Order) -> str:
+    """Give the buyer a new code. Only its hash is stored, so an old code cannot be shown again."""
+    if order.status in (OrderStatus.DELIVERED, OrderStatus.CANCELLED):
+        raise ConflictException("This order no longer needs a delivery code")
+    code = _new_delivery_code()
+    order.delivery_code_hash = _delivery_code_hash(code)
+    db.commit()
+    return code
+
+
+def allocate_order(db: Session, order_id: uuid.UUID, actor: User, confirmed: dict[uuid.UUID, float],
+                   payment_reference: Optional[str]) -> Order:
+    """
+    Confirm how much of each crop will be delivered, and record that the buyer has paid.
+
+    The order becomes CONFIRMED, which makes it ready for dispatch. The total follows the confirmed kg.
+    """
+    order = db.query(Order).filter(Order.id == order_id).with_for_update().first()
+    if not order:
+        raise NotFoundException("Order", order_id)
+    if order.status != OrderStatus.PLACED:
+        raise ConflictException(f"Only new orders can be allocated (this one is {order.status.value})")
+    lines = {item.crop_id: item for item in order.items}
+    if set(confirmed) != set(lines):
+        raise BusinessRuleException("Give a confirmed quantity for every crop in the order")
+    for crop_id, kg in confirmed.items():
+        if not 0 <= kg <= float(lines[crop_id].qty_kg) + 1e-6:
+            raise BusinessRuleException("Confirmed quantity must be between zero and the ordered quantity")
+    if sum(confirmed.values()) <= 0:
+        raise BusinessRuleException("Nothing is confirmed. Cancel the order instead")
+
+    payment = (
+        db.query(Payment)
+        .filter_by(order_id=order.id, direction=PaymentDirection.IN)
+        .order_by(Payment.created_at.desc())
+        .first()
+    )
+    reference = (payment_reference or "").strip()
+    unpaid = payment is not None and payment.status != PaymentStatus.SUCCESS
+    if unpaid and order.payment_mode == PaymentMode.PREPAID and not reference:
+        raise BusinessRuleException("Record the buyer's payment reference before allocating a prepaid order")
+
+    before = {"status": order.status, "total": order.total}
+    for crop_id, kg in confirmed.items():
+        lines[crop_id].confirmed_kg = kg
+    order.subtotal = sum(int(round((lines[c].price_per_kg_locked or 0) * kg)) for c, kg in confirmed.items())
+    order.delivery_fee = _delivery_fee_paise(db, sum(confirmed.values()))
+    order.total = order.subtotal + order.delivery_fee
+    order.status = OrderStatus.CONFIRMED
+    if unpaid:
+        payment.amount = order.total
+        if reference:
+            payment.status, payment.gateway_ref = PaymentStatus.SUCCESS, reference[:80]
+    audit(db, actor, "order.allocate", "order", order.id, before,
+          {"status": order.status, "total": order.total, "confirmed_kg": sum(confirmed.values()),
+           "payment_reference": reference or None})
+    db.commit()
+    db.refresh(order)
+    return order
+
+
+def cancel_order(db: Session, order: Order, actor: User) -> Order:
+    """Cancel an order that is not on a vehicle yet, and undo its stock and payment effects."""
+    if order.status not in (OrderStatus.PLACED, OrderStatus.CONFIRMED):
+        raise ForbiddenException(f"Cannot cancel order in status '{order.status.value}'")
+    return_order_stock(db, order, actor)
+    for payment in db.query(Payment).filter_by(order_id=order.id, direction=PaymentDirection.IN).all():
+        if payment.status == PaymentStatus.PENDING:
+            payment.status = PaymentStatus.FAILED
+        elif payment.status == PaymentStatus.SUCCESS:
+            db.add(Payment(party_id=order.buyer_id, direction=PaymentDirection.OUT, amount=payment.amount,
+                           status=PaymentStatus.PENDING, order_id=order.id))  # refund still to be sent
+    audit(db, actor, "order.cancel", "order", order.id, {"status": order.status}, {"status": "CANCELLED"})
+    order.status = OrderStatus.CANCELLED
+    db.commit()
+    return order
+
+
+def _order_stock(db: Session, order: Order) -> dict[tuple[uuid.UUID, uuid.UUID], float]:
+    """Net kg this order has taken out of each hub, by crop."""
+    taken: dict[tuple[uuid.UUID, uuid.UUID], float] = {}
+    for row in db.query(StockLedger).filter_by(ref_type="order", ref_id=order.id).all():
+        key = (row.hub_id, row.crop_id)
+        taken[key] = taken.get(key, 0.0) - float(row.delta_kg)
+    return {key: kg for key, kg in taken.items() if kg > 1e-6}
+
+
+def record_order_shipped(db: Session, order: Order, origin_hub_id: Optional[uuid.UUID], actor: User) -> None:
+    """Take the confirmed kg out of the hub when the delivery vehicle leaves. Same-day orders already did."""
+    if _order_stock(db, order):
+        return
+    hub_id = origin_hub_id or order.delivery_hub_id
+    if hub_id is None:
+        raise BusinessRuleException("Choose the hub this delivery leaves from")
+    hub = lock_hub_inventory(db, hub_id)
+    for item in order.items:
+        kg = float(item.confirmed_kg if item.confirmed_kg is not None else item.qty_kg)
+        if kg <= 0:
+            continue
+        available = get_hub_physical_stock(db, hub_id, item.crop_id)
+        if available + 1e-6 < kg:
+            raise ConflictException(
+                f"{hub.name} has {available:g} kg of {item.crop.name_en} in stock, but this delivery needs {kg:g} kg. "
+                "Record the hub weigh-in first"
+            )
+        db.add(StockLedger(hub_id=hub_id, crop_id=item.crop_id, delta_kg=-kg, reason=LedgerReason.SALE,
+                           ref_type="order", ref_id=order.id, created_by=actor.id))
+    db.flush()
+
+
+def return_order_stock(db: Session, order: Order, actor: User) -> None:
+    for (hub_id, crop_id), kg in _order_stock(db, order).items():
+        db.add(StockLedger(hub_id=hub_id, crop_id=crop_id, delta_kg=kg, reason=LedgerReason.RETURN,
+                           ref_type="order", ref_id=order.id, created_by=actor.id))
+    db.flush()

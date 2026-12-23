@@ -1,11 +1,13 @@
+import os
 import uuid
 from datetime import date
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import create_engine
+from sqlalchemy import create_engine, event, text
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 
+from app.core.clock import ist_today
 from app.database import Base, get_db
 from app.main import app
 from app.models.user import User, Farmer, Buyer, Driver, Vehicle
@@ -16,13 +18,19 @@ from app.models.enums import UserRole, HubType, StockStatus
 from app.core.security import create_access_token
 from app.config import settings
 
-TEST_DATABASE_URL = "sqlite+pysqlite:///:memory:"
+# Set TEST_DATABASE_URL to a throwaway, already migrated Postgres to run the same tests there.
+# Its data is wiped before every test.
+TEST_DATABASE_URL = os.environ.get("TEST_DATABASE_URL", "sqlite+pysqlite:///:memory:")
+ON_SQLITE = TEST_DATABASE_URL.startswith("sqlite")
 
 engine = create_engine(
     TEST_DATABASE_URL,
-    connect_args={"check_same_thread": False},
-    poolclass=StaticPool
+    **({"connect_args": {"check_same_thread": False}, "poolclass": StaticPool} if ON_SQLITE else {}),
 )
+if ON_SQLITE:
+    @event.listens_for(engine, "connect")
+    def enforce_foreign_keys(connection, _record):
+        connection.execute("PRAGMA foreign_keys=ON")
 TestingSessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
 
 
@@ -33,8 +41,17 @@ def enable_development_otp_for_test(monkeypatch):
 
 @pytest.fixture(autouse=True)
 def setup_tables():
-    Base.metadata.drop_all(bind=engine)
-    Base.metadata.create_all(bind=engine)
+    if ON_SQLITE:
+        with engine.begin() as connection:
+            connection.execute(text("PRAGMA foreign_keys=OFF"))
+        Base.metadata.drop_all(bind=engine)
+        Base.metadata.create_all(bind=engine)
+        with engine.begin() as connection:
+            connection.execute(text("PRAGMA foreign_keys=ON"))
+    else:
+        tables = ", ".join(table.name for table in Base.metadata.sorted_tables)
+        with engine.begin() as connection:
+            connection.execute(text(f"TRUNCATE {tables} RESTART IDENTITY CASCADE"))
     yield
 
 
@@ -147,7 +164,7 @@ def seed_data(db_session):
     db_session.add_all([driver_p, hub_staff_p])
 
     # Published price for today
-    today = date.today()
+    today = ist_today()
     pub_price = PublishedPrice(
         date=today,
         crop_id=tomato.id,

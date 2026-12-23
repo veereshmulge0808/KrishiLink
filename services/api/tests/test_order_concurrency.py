@@ -1,5 +1,6 @@
 import pytest
 from datetime import date
+from app.core.clock import ist_today
 from app.models.enums import PaymentMode, OrderStatus, ListingStatus
 from app.schemas.farmer import FarmerListingCreate
 from app.schemas.order import OrderCreate, OrderItemCreate
@@ -16,7 +17,7 @@ def test_safe_atomic_inventory_and_concurrency(db_session, seed_data):
 
     tomato_id = seed_data["tomato"].id
     main_hub_id = seed_data["main_hub"].id
-    today = date.today()
+    today = ist_today()
 
     # Step 1: Farmer declares 500 kg in harvest listing
     listing = submit_listing(

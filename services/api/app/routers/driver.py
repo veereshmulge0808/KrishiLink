@@ -12,8 +12,8 @@ from sqlalchemy.orm import Session, object_session
 
 from app.database import get_db
 from app.core.dependencies import get_current_user, require_roles
-from app.core.exceptions import ConflictException, ForbiddenException
-from app.models.user import Farmer, User
+from app.core.exceptions import ConflictException, ForbiddenException, NotFoundException
+from app.models.user import Driver, Farmer, User
 from app.models.listing import FarmerListing
 from app.models.hub import HubStaff
 from app.models.enums import UserRole, TripStatus, TripType, StopStatus, TransferStatus
@@ -23,7 +23,7 @@ from app.schemas.trip import (
     AssignTripIn, DriverAvailableOut,
     ArriveStopIn, ReceiptIn, ReceiptOut,
     DeliverStopIn, SkipStopIn, HubReceiveIn,
-    LocationPingIn,
+    DutyUpdate, LocationPingIn,
 )
 from app.services import trip_service
 
@@ -31,25 +31,41 @@ router = APIRouter(tags=["Dispatch & Driver"])
 
 # ─────────────────────────── DRIVER ENDPOINTS ────────────────────────────────
 
-@router.get("/driver/me/trips", response_model=List[TripSummary])
+def _driver_profile(db: Session, user: User) -> dict:
+    driver = db.get(Driver, user.id)
+    if driver is None:
+        raise NotFoundException("Driver profile", user.id)
+    vehicle = driver.vehicle
+    return {
+        "licence_no": driver.licence_no, "on_duty": driver.on_duty,
+        "home_hub_name": driver.home_hub.name if driver.home_hub else None,
+        "vehicle": {"reg_no": vehicle.reg_no, "type": vehicle.type, "capacity_kg": float(vehicle.capacity_kg)}
+        if vehicle else None,
+    }
+
+
+@router.get("/driver/me")
+def get_driver_profile(db: Session = Depends(get_db), current_user: User = Depends(require_roles(UserRole.DRIVER))):
+    return _driver_profile(db, current_user)
+
+
+@router.put("/driver/me/duty")
+def set_duty(data: DutyUpdate, db: Session = Depends(get_db), current_user: User = Depends(require_roles(UserRole.DRIVER))):
+    """Drivers switch duty on and off. Licence, vehicle and hub are managed by the operations team."""
+    profile = _driver_profile(db, current_user)
+    db.get(Driver, current_user.id).on_duty = data.on_duty
+    db.commit()
+    return {**profile, "on_duty": data.on_duty}
+
+
+@router.get("/driver/me/trips", response_model=List[TripDetail])
 def get_my_trips(
+    active: Optional[bool] = None,
     db: Session = Depends(get_db),
     current_user: User = Depends(require_roles(UserRole.DRIVER))
 ):
-    trips = trip_service.get_driver_trips(db, current_user.id)
-    result = []
-    for t in trips:
-        s = TripSummary(
-            id=t.id, type=t.type, status=t.status,
-            driver_id=t.driver_id, vehicle_id=t.vehicle_id,
-            origin_hub_id=t.origin_hub_id, dest_hub_id=t.dest_hub_id,
-            planned_start=t.planned_start, started_at=t.started_at,
-            ended_at=t.ended_at, planned_km=t.planned_km,
-            planned_minutes=t.planned_minutes, created_at=t.created_at,
-            stop_count=len(t.stops)
-        )
-        result.append(s)
-    return result
+    """The driver's trips, newest first. active=true gives unfinished trips, active=false finished ones."""
+    return [trip_detail(trip) for trip in trip_service.get_driver_trips(db, current_user.id, active)]
 
 
 @router.get("/driver/me/trips/{trip_id}", response_model=TripDetail)
@@ -60,7 +76,7 @@ def get_my_trip(
 ):
     trip = trip_service.get_trip_or_404(db, trip_id)
     trip_service.assert_driver_owns_trip(trip, current_user.id)
-    return _trip_to_detail(trip)
+    return trip_detail(trip)
 
 
 @router.post("/driver/location", status_code=status.HTTP_204_NO_CONTENT)
@@ -109,9 +125,9 @@ def assign_trip(
         planned_start=payload.planned_start,
         planned_km=payload.planned_km,
         planned_minutes=payload.planned_minutes,
-        stops_data=payload.stops,
+        stops_data=[stop.model_dump(exclude_none=True) for stop in payload.stops],
     )
-    return _trip_to_detail(trip)
+    return trip_detail(trip)
 
 
 @router.get("/admin/trips/{trip_id}", response_model=TripDetail)
@@ -121,7 +137,17 @@ def admin_get_trip(
     _: User = Depends(require_roles(UserRole.ADMIN))
 ):
     trip = trip_service.get_trip_or_404(db, trip_id)
-    return _trip_to_detail(trip)
+    return trip_detail(trip)
+
+
+@router.post("/admin/trips/{trip_id}/cancel", response_model=TripSummary)
+def cancel_trip(
+    trip_id: uuid.UUID,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_roles(UserRole.ADMIN))
+):
+    """Cancel a trip that has not started. Its pickups and orders go back to the dispatch pool."""
+    return _trip_to_summary(trip_service.transition_trip(db, trip_id, TripStatus.CANCELLED, current_user))
 
 
 @router.post("/admin/trips/{trip_id}/hub-receive", status_code=status.HTTP_201_CREATED)
@@ -214,6 +240,10 @@ def return_trip(
         weighed = {row.crop_id for row in db.query(HubReceipt).filter_by(trip_id=trip.id)}
         if collected - weighed:
             raise ConflictException("Complete hub weigh-in before returning this trip")
+    if trip.type == TripType.LAST_MILE and any(
+        stop.status not in (StopStatus.COMPLETED, StopStatus.SKIPPED) for stop in trip.stops
+    ):
+        raise ConflictException("Deliver or skip the remaining stops before returning")
     if trip.type == TripType.TRANSFER and db.query(TransferRequest).filter(
         TransferRequest.trip_id == trip.id, TransferRequest.status != TransferStatus.RECEIVED,
     ).first():
@@ -244,7 +274,7 @@ def arrive_stop(
 ):
     stop = trip_service.arrive_stop(
         db, trip_id, stop_id,
-        lat=payload.lat, lng=payload.lng,
+        lat=payload.lat, lng=payload.lng, accuracy_m=payload.accuracy_m,
         actor=current_user,
         admin_override=payload.admin_override,
         override_reason=payload.override_reason,
@@ -341,7 +371,7 @@ def _trip_to_summary(trip) -> TripSummary:
     )
 
 
-def _trip_to_detail(trip) -> TripDetail:
+def trip_detail(trip) -> TripDetail:
     return TripDetail(
         id=trip.id, type=trip.type, status=trip.status,
         driver_id=trip.driver_id, vehicle_id=trip.vehicle_id,
@@ -356,6 +386,14 @@ def _trip_to_detail(trip) -> TripDetail:
                  "active": trip.vehicle.active} if trip.vehicle else None,
         origin={"name": trip.origin_hub.name, "address": trip.origin_hub.address} if trip.origin_hub else None,
         destination={"name": trip.dest_hub.name, "address": trip.dest_hub.address} if trip.dest_hub else None,
+        driver={"id": trip.driver_id, "name": trip.driver.user.name, "phone": trip.driver.user.phone},
+        current_location=trip_service.last_known_location(object_session(trip), trip)
+        if trip.status == TripStatus.STARTED else None,
+        hub_receipts=[
+            {"crop_id": row.crop_id, "kg_driver": float(row.kg_driver) if row.kg_driver is not None else None,
+             "kg_hub": float(row.kg_hub), "reject_kg": float(row.reject_kg or 0)}
+            for row in object_session(trip).query(HubReceipt).filter_by(trip_id=trip.id)
+        ],
     )
 
 
@@ -365,14 +403,18 @@ def _stop_to_out(stop) -> TripStopOut:
     farmer = db.get(Farmer, stop.farmer_id) if stop.farmer_id else None
     name = farmer.user.name if farmer else None
     address = farmer.village if farmer else None
+    phone = farmer.user.phone if farmer else None
+    expected_kg = float(listing.est_kg) if listing else None
     if stop.buyer_order:
         name = stop.buyer_order.buyer.business_name
-        address = stop.buyer_order.delivery_address
+        address = stop.buyer_order.delivery_address or stop.buyer_order.buyer.address
+        phone = stop.buyer_order.buyer.user.phone
+        expected_kg = sum(float(i.confirmed_kg if i.confirmed_kg is not None else i.qty_kg) for i in stop.buyer_order.items)
     return TripStopOut(
         id=stop.id, seq=stop.seq, type=stop.type, status=stop.status,
         farmer_id=stop.farmer_id, buyer_order_id=stop.buyer_order_id,
         listing_id=stop.listing_id, crop_id=listing.crop_id if listing else None,
-        name=name, address=address, expected_kg=float(listing.est_kg) if listing else None,
+        name=name, address=address, phone=phone, expected_kg=expected_kg,
         receipt_lines=[{"id": row.id, "crop_id": row.crop_id, "kg_received": float(row.kg_received),
                         "grade": row.grade} for row in stop.receipts],
         hub_id=stop.hub_id, location=stop.location,

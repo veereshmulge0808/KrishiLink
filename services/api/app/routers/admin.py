@@ -1,9 +1,10 @@
 import uuid
-from datetime import date, datetime
+from datetime import date, datetime, timedelta, timezone
 from typing import Optional, Dict, Any
 from fastapi import APIRouter, Depends, Query
 from sqlalchemy.orm import Session
 from sqlalchemy import func
+from app.core.clock import ist_today
 from app.database import get_db
 from app.models.user import User, Farmer
 from app.models.hub import Hub
@@ -11,25 +12,97 @@ from app.models.crop import Crop
 from app.models.order import Order, OrderItem
 from app.models.listing import FarmerListing
 from app.models.trip import Trip, TripStop
-from app.models.payment import Settlement
+from app.models.payment import Payment, Settlement
 from app.models.platform import Setting
-from app.models.enums import UserRole, OrderStatus, ListingStatus, TripStatus
-from app.schemas.admin import AdminOverviewResponse, AdminSettingsResponse, AdminSettingsUpdate
+from app.models.pricing import PublishedPrice
+from app.models.enums import UserRole, OrderStatus, ListingStatus, TripStatus, PaymentDirection, PaymentStatus
+from app.schemas.admin import (
+    AdminOverviewResponse, AdminSettingsResponse, AdminSettingsUpdate, MarkPaidRequest, PublishPricesRequest,
+)
+from app.schemas.order import AdminOrderResponse, AllocateOrderRequest
 from app.schemas.settlement import SettlementResponse, SettlementsResponse
 from app.core.dependencies import require_roles
-from app.services.settlement_service import approve_settlement, calculate_settlements
+from app.core.exceptions import NotFoundException
+from app.routers.driver import trip_detail
+from app.routers.orders import buyer_order_response
+from app.services.audit_service import audit
+from app.services.insight_service import list_alerts, operations_summary, receivables
+from app.services.order_service import allocate_order, cancel_order
+from app.services.pricing_service import publish_prices
+from app.services.settings_service import get_settings, validate_settings
+from app.services.settlement_service import (
+    approve_settlement, calculate_settlements, mark_settlement_paid, payout_references,
+)
+from app.services.trip_service import last_known_location
 
 router = APIRouter(prefix="/admin", tags=["Admin Control Tower"])
 
 
-def _settlement_out(s: Settlement) -> dict:
-    return SettlementResponse.from_record(s).model_dump(mode="json")
+def _settlement_out(s: Settlement, utr: Optional[str] = None) -> dict:
+    return SettlementResponse.from_record(s, utr).model_dump(mode="json")
+
+
+def _admin_order(db: Session, order: Order) -> AdminOrderResponse:
+    crops = {item.crop_id: item.crop.name_en for item in order.items}
+    response = AdminOrderResponse(
+        **buyer_order_response(db, order).model_dump(exclude={"delivery_code"}),
+        buyer_name=order.buyer.business_name,
+        buyer_phone=order.buyer.user.phone,
+        delivery_hub_name=order.delivery_hub.name if order.delivery_hub else None,
+        payment_reference=db.query(Payment.gateway_ref).filter_by(
+            order_id=order.id, direction=PaymentDirection.IN, status=PaymentStatus.SUCCESS).limit(1).scalar(),
+    )
+    for item in response.items:
+        item.crop_name = crops[item.crop_id]
+    return response
 
 
 @router.get("/settlements", response_model=SettlementsResponse)
 def list_settlements(current_user: User = Depends(require_roles(UserRole.ADMIN, UserRole.SUPER_ADMIN)), db: Session = Depends(get_db)):
     items = db.query(Settlement).order_by(Settlement.settle_date.desc()).all()
-    return {"items": [_settlement_out(item) for item in items], "total": len(items)}
+    references = payout_references(db)
+    return {"items": [_settlement_out(item, references.get(item.id)) for item in items], "total": len(items)}
+
+
+@router.post("/settlements/{settlement_id}/mark-paid", response_model=SettlementResponse)
+def mark_settlement_record_paid(settlement_id: uuid.UUID, data: MarkPaidRequest, current_user: User = Depends(require_roles(UserRole.ADMIN)), db: Session = Depends(get_db)):
+    """Record a payout already sent by bank or UPI, with its reference number."""
+    return _settlement_out(mark_settlement_paid(db, settlement_id, current_user, data.reference), data.reference)
+
+
+@router.get("/receivables")
+def api_receivables(_: User = Depends(require_roles(UserRole.ADMIN)), db: Session = Depends(get_db)):
+    return receivables(db)
+
+
+@router.get("/alerts")
+def api_alerts(_: User = Depends(require_roles(UserRole.ADMIN)), db: Session = Depends(get_db)):
+    items = list_alerts(db, ist_today())
+    return {"items": items, "total": len(items)}
+
+
+@router.get("/prices", response_model=dict)
+def api_published_prices(
+    day: Optional[date] = Query(None, alias="date"),
+    current_user: User = Depends(require_roles(UserRole.ADMIN)),
+    db: Session = Depends(get_db),
+):
+    """Prices already published for a day. Default day: tomorrow."""
+    day = day or ist_today() + timedelta(days=1)
+    rows = db.query(PublishedPrice, Crop.slug).join(Crop, Crop.id == PublishedPrice.crop_id).filter(PublishedPrice.date == day).all()
+    items = [{
+        "crop_id": price.crop_id, "slug": slug, "published_at": price.published_at, "override_reason": price.override_reason,
+        **{name: round(float(getattr(price, name)) * 100) for name in ("low", "high", "reference")},  # paise
+    } for price, slug in rows]
+    return {"date": day, "items": items, "total": len(items)}
+
+
+@router.post("/prices")
+def api_publish_prices(data: PublishPricesRequest, current_user: User = Depends(require_roles(UserRole.ADMIN)), db: Session = Depends(get_db)):
+    """Publish the price range buyers and farmers see. Default day: tomorrow."""
+    price_date = data.date or ist_today() + timedelta(days=1)
+    rows = publish_prices(db, current_user, price_date, data.items)
+    return {"date": price_date, "published": len(rows)}
 
 
 @router.post("/settlements/calculate", response_model=SettlementsResponse)
@@ -48,7 +121,7 @@ def api_admin_overview(
     current_user: User = Depends(require_roles(UserRole.ADMIN, UserRole.SUPER_ADMIN)),
     db: Session = Depends(get_db)
 ):
-    today = date.today()
+    today = ist_today()
 
     active_orders_count = db.query(Order).filter(
         Order.status.in_([OrderStatus.PLACED, OrderStatus.CONFIRMED, OrderStatus.ASSIGNED, OrderStatus.OUT_FOR_DELIVERY])
@@ -74,7 +147,8 @@ def api_admin_overview(
         total_kg_collected=float(total_kg_collected),
         active_trips=active_trips_count,
         hubs_count=hubs_count,
-        critical_alerts=[]
+        **operations_summary(db, today),
+        critical_alerts=[alert for alert in list_alerts(db, today) if alert.severity in ("critical", "high")],
     )
 
 
@@ -85,7 +159,7 @@ def api_dispatch_pool(
     db: Session = Depends(get_db),
     upcoming: bool = False,
 ):
-    target_date = date or datetime.now().date()
+    target_date = date or ist_today()
 
     # Eligible listings ready for collection
     listings = db.query(FarmerListing).filter(
@@ -106,6 +180,7 @@ def api_dispatch_pool(
             "status": l.status,
             "min_kg_applied": float(l.min_kg_applied) if l.min_kg_applied is not None else None,
             "farmer_id": l.farmer_id,
+            "farmer_name": farmer.user.name if farmer else None,
             "nearest_hub_id": farmer.nearest_hub_id if farmer else None,
             "crop_id": l.crop_id,
             "crop_name": crop.name_en if crop else None,
@@ -115,26 +190,19 @@ def api_dispatch_pool(
             "ready_by": l.ready_by
         })
 
-    # Orders needing last-mile delivery
+    # Orders for last-mile delivery. PLACED orders still need payment and allocation.
     orders = db.query(Order).filter(
-        Order.delivery_date == target_date,
+        Order.delivery_date >= target_date if upcoming else Order.delivery_date == target_date,
         Order.status.in_([OrderStatus.PLACED, OrderStatus.CONFIRMED])
-    ).all()
-
-    delivery_stops = []
-    for o in orders:
-        delivery_stops.append({
-            "order_id": o.id,
-            "buyer_id": o.buyer_id,
-            "delivery_hub_id": o.delivery_hub_id,
-            "status": o.status,
-            "item_count": len(o.items)
-        })
+    ).order_by(Order.delivery_date, Order.slot_start).all()
 
     return {
         "date": str(target_date),
         "pending_pickups": pickup_stops,
-        "pending_deliveries": delivery_stops
+        "pending_deliveries": [
+            {**_admin_order(db, order).model_dump(mode="json"), "order_id": str(order.id), "item_count": len(order.items)}
+            for order in orders
+        ],
     }
 
 
@@ -152,30 +220,42 @@ def api_admin_orders(
         q = q.filter(Order.status == status)
     orders = q.order_by(Order.created_at.desc()).all()
 
-    items = []
-    for o in orders:
-        items.append({
-            "id": o.id,
-            "buyer_id": o.buyer_id,
-            "delivery_date": str(o.delivery_date),
-            "status": o.status,
-            "total_paise": o.total,
-            "item_count": len(o.items),
-            "created_at": o.created_at
-        })
+    items = [
+        {**_admin_order(db, order).model_dump(mode="json"), "total_paise": order.total, "item_count": len(order.items)}
+        for order in orders
+    ]
     return {"items": items, "total": len(items)}
+
+
+@router.post("/orders/{order_id}/allocate", response_model=AdminOrderResponse)
+def api_allocate_order(order_id: uuid.UUID, data: AllocateOrderRequest, current_user: User = Depends(require_roles(UserRole.ADMIN)), db: Session = Depends(get_db)):
+    """Confirm payment and the quantity of each crop. The order is then ready for dispatch."""
+    confirmed = {item.crop_id: item.confirmed_kg for item in data.items}
+    return _admin_order(db, allocate_order(db, order_id, current_user, confirmed, data.payment_reference))
+
+
+@router.post("/orders/{order_id}/cancel", response_model=AdminOrderResponse)
+def api_admin_cancel_order(order_id: uuid.UUID, current_user: User = Depends(require_roles(UserRole.ADMIN)), db: Session = Depends(get_db)):
+    order = db.query(Order).filter(Order.id == order_id).with_for_update().first()
+    if order is None:
+        raise NotFoundException("Order", order_id)
+    return _admin_order(db, cancel_order(db, order, current_user))
 
 
 @router.get("/trips", response_model=dict)
 def api_admin_trips(
     status: Optional[TripStatus] = Query(None),
     current_user: User = Depends(require_roles(UserRole.ADMIN, UserRole.SUPER_ADMIN)),
-    db: Session = Depends(get_db)
+    db: Session = Depends(get_db),
+    detail: bool = False,
+    limit: int = Query(200, ge=1, le=500),
 ):
     q = db.query(Trip)
     if status:
         q = q.filter(Trip.status == status)
-    trips = q.order_by(Trip.created_at.desc()).all()
+    trips = q.order_by(Trip.created_at.desc()).limit(limit).all() if detail else q.order_by(Trip.created_at.desc()).all()
+    if detail:
+        return {"items": [trip_detail(trip).model_dump(mode="json") for trip in trips], "total": len(trips)}
 
     items = []
     for t in trips:
@@ -217,13 +297,14 @@ def api_admin_map_live(
     vehicles = []
     for t in active_trips:
         v = t.vehicle
+        position = last_known_location(db, t)
+        if position is None:
+            continue  # no GPS report yet, so there is nothing true to draw
         vehicles.append({
             "trip_id": t.id,
             "vehicle_id": t.vehicle_id,
             "reg_no": v.reg_no if v else "",
-            "lat": 12.9716,
-            "lng": 77.5946,
-            "heading": 0
+            **position,
         })
 
     return {
@@ -237,19 +318,7 @@ def api_get_settings(
     current_user: User = Depends(require_roles(UserRole.ADMIN, UserRole.SUPER_ADMIN)),
     db: Session = Depends(get_db)
 ):
-    settings_records = db.query(Setting).all()
-    data = {s.key: s.value for s in settings_records}
-    # Provide defaults if not yet populated
-    if "listing_cutoff_time" not in data:
-        data["listing_cutoff_time"] = "18:00"
-    if "order_cutoff_time" not in data:
-        data["order_cutoff_time"] = "20:00"
-    if "default_farmer_threshold_kg" not in data:
-        data["default_farmer_threshold_kg"] = 20.0
-    if "variance_tolerance_pct" not in data:
-        data["variance_tolerance_pct"] = 2.0
-
-    return AdminSettingsResponse(settings=data)
+    return AdminSettingsResponse(settings=get_settings(db))
 
 
 @router.put("/settings", response_model=AdminSettingsResponse)
@@ -258,7 +327,9 @@ def api_update_settings(
     current_user: User = Depends(require_roles(UserRole.ADMIN, UserRole.SUPER_ADMIN)),
     db: Session = Depends(get_db)
 ):
-    for k, v in data.settings.items():
+    values = validate_settings(data.settings)
+    before = {key: value for key, value in get_settings(db).items() if key in values}
+    for k, v in values.items():
         rec = db.query(Setting).filter(Setting.key == k).first()
         if not rec:
             rec = Setting(key=k, value=v, updated_by=current_user.id)
@@ -266,5 +337,7 @@ def api_update_settings(
         else:
             rec.value = v
             rec.updated_by = current_user.id
+            rec.updated_at = datetime.now(timezone.utc)
+    audit(db, current_user, "settings.update", "settings", None, before, values)
     db.commit()
     return api_get_settings(current_user=current_user, db=db)

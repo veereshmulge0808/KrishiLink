@@ -2,6 +2,7 @@ import uuid
 from typing import List, Optional
 from fastapi import APIRouter, Depends, Header, Query, status, HTTPException
 from sqlalchemy.orm import Session
+from app.core.clock import ist_now
 from app.database import get_db
 from app.models.user import User
 from app.models.order import Order, OrderItem
@@ -10,7 +11,6 @@ from app.models.trip import LocationPing, Trip, TripStop
 from app.models.base import utc_now
 from datetime import date, time, timedelta, timezone
 from math import ceil
-from app.config import settings
 from app.models.enums import UserRole, OrderStatus, TripStatus, PaymentDirection, PaymentMode, PaymentStatus
 from app.models.payment import Payment
 from app.schemas.order import (
@@ -19,7 +19,8 @@ from app.schemas.order import (
 )
 from app.core.dependencies import require_roles, get_current_user
 from app.core.exceptions import NotFoundException, ForbiddenException, CutoffPassedException
-from app.services.order_service import create_buyer_order, confirm_order_delivery
+from app.services.order_service import create_buyer_order, confirm_order_delivery, cancel_order, renew_delivery_code
+from app.services.settings_service import get_setting, get_time_setting
 
 router = APIRouter(prefix="", tags=["Orders"])
 
@@ -36,6 +37,8 @@ def buyer_order_response(db: Session, order: Order) -> BuyerOrderResponse:
         slot=window,
         address=order.delivery_address or "Address not recorded",
         payment_status=payment.status if payment else PaymentStatus.PENDING,
+        location=order.buyer.location,
+        payment_upi_id=get_setting(db, "payment_upi_id") or None,
     )
 
 
@@ -47,14 +50,14 @@ def checkout_order(
 ):
     if data.payment_mode != PaymentMode.PREPAID:
         raise ForbiddenException("Credit checkout requires verified account terms and balance")
-    now = utc_now().astimezone(timezone(timedelta(hours=5, minutes=30)))
-    day_offset = 1 if now.hour < settings.ORDER_CUTOFF_HOUR_IST else 2
+    now = ist_now()
+    day_offset = 1 if now.time() < get_time_setting(db, "order_cutoff_time") else 2
     start, end = map(time.fromisoformat, data.slot.split("-"))
     order = create_buyer_order(
         db, current_user.id,
         OrderCreate(delivery_date=now.date() + timedelta(days=day_offset), slot_start=start, slot_end=end,
                     items=data.items, payment_mode=data.payment_mode, delivery_address=data.address.strip()),
-        checkout_quote_date=date.today(),
+        checkout_quote_date=now.date(),
     )
     return buyer_order_response(db, order)
 
@@ -210,12 +213,21 @@ def api_cancel_order(
     if not order:
         raise NotFoundException("Order", id)
 
-    if order.status in [OrderStatus.OUT_FOR_DELIVERY, OrderStatus.DELIVERED, OrderStatus.CANCELLED]:
-        raise ForbiddenException(f"Cannot cancel order in status '{order.status}'")
-
-    order.status = OrderStatus.CANCELLED
-    db.commit()
+    cancel_order(db, order, current_user)
     return {"message": "Order cancelled successfully", "order_id": order.id}
+
+
+@router.post("/orders/{id}/delivery-code")
+def api_renew_delivery_code(
+    id: uuid.UUID,
+    current_user: User = Depends(require_roles(UserRole.BUYER)),
+    db: Session = Depends(get_db)
+):
+    """Show the buyer a fresh delivery code. The previous code stops working."""
+    order = db.query(Order).filter(Order.id == id, Order.buyer_id == current_user.id).first()
+    if not order:
+        raise NotFoundException("Order", id)
+    return {"delivery_code": renew_delivery_code(db, order)}
 
 
 @router.get("/orders/{id}/tracking", response_model=OrderTrackingResponse)

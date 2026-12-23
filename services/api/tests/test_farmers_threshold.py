@@ -1,5 +1,6 @@
 import pytest
 from datetime import date, timedelta
+from app.core.clock import ist_today
 from app.schemas.farmer import (
     FarmerThresholdUpdate, CropThresholdItem,
     FarmerListingCreate, FarmerListingUpdate
@@ -16,7 +17,7 @@ def test_farmer_threshold_and_listing_eligibility(db_session, seed_data):
     farmer_user = seed_data["farmer_user"]
     tomato_id = seed_data["tomato"].id
     onion_id = seed_data["onion"].id
-    target_date = date.today() + timedelta(days=2)
+    target_date = ist_today() + timedelta(days=2)
 
     # 1. Update thresholds: default 25 kg, Onion override 60 kg
     update_thresholds(

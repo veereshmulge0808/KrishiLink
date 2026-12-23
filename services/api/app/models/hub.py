@@ -1,6 +1,6 @@
 import uuid
 from typing import Optional, List
-from sqlalchemy import String, Boolean, Numeric, ForeignKey
+from sqlalchemy import String, Text, Boolean, Numeric, ForeignKey
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from sqlalchemy.types import Uuid
 from app.models.base import Base
@@ -16,7 +16,7 @@ class Hub(Base):
     type: Mapped[HubType] = mapped_column(database_enum(HubType, "hub_type"), nullable=False)
     parent_hub_id: Mapped[Optional[uuid.UUID]] = mapped_column(Uuid, ForeignKey("hubs.id", ondelete="SET NULL"), nullable=True)
     location: Mapped[Optional[dict]] = mapped_column(GeoPoint, nullable=True)
-    address: Mapped[Optional[str]] = mapped_column(String(500), nullable=True)
+    address: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
     capacity_kg: Mapped[Optional[float]] = mapped_column(Numeric(10, 2), nullable=True)
     has_cold_room: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)

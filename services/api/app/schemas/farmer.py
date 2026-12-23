@@ -3,6 +3,7 @@ from datetime import date, datetime
 from typing import Optional, List
 from pydantic import BaseModel, Field, ConfigDict, field_validator
 from app.models.enums import ListingStatus
+from app.schemas.types import UtcDatetime
 
 
 class CropThresholdItem(BaseModel):
@@ -33,15 +34,17 @@ class FarmerThresholdUpdated(BaseModel):
 
 
 class FarmerProfileUpdate(BaseModel):
-    village: Optional[str] = None
-    taluk: Optional[str] = None
-    district: Optional[str] = None
-    lat: Optional[float] = None
-    lng: Optional[float] = None
+    """Only the fields that are sent are changed."""
+    name: Optional[str] = Field(default=None, min_length=1, max_length=120, pattern=r"\S")
+    village: Optional[str] = Field(default=None, max_length=120)
+    taluk: Optional[str] = Field(default=None, max_length=120)
+    district: Optional[str] = Field(default=None, max_length=120)
+    lat: Optional[float] = Field(default=None, ge=-90, le=90)
+    lng: Optional[float] = Field(default=None, ge=-180, le=180)
     nearest_hub_id: Optional[uuid.UUID] = None
-    land_acres: Optional[float] = None
-    default_min_kg: Optional[float] = 20.0
-    upi_id: Optional[str] = None
+    land_acres: Optional[float] = Field(default=None, ge=0, le=9999)
+    default_min_kg: Optional[float] = Field(default=None, gt=0, le=10_000)
+    upi_id: Optional[str] = Field(default=None, max_length=80, pattern=r"^$|^[A-Za-z0-9._-]{2,}@[A-Za-z][A-Za-z0-9.-]+$")
 
 
 class FarmerProfileResponse(BaseModel):
@@ -52,6 +55,7 @@ class FarmerProfileResponse(BaseModel):
     lat: Optional[float] = None
     lng: Optional[float] = None
     nearest_hub_id: Optional[uuid.UUID] = None
+    nearest_hub_name: Optional[str] = None
     land_acres: Optional[float] = None
     default_min_kg: float = 20.0
     upi_id: Optional[str] = None
@@ -66,13 +70,13 @@ class FarmerListingCreate(BaseModel):
     crop_id: uuid.UUID
     est_kg: float = Field(..., gt=0, description="Estimated kg ready for harvest")
     listing_date: date = Field(..., description="Target collection date")
-    ready_from: Optional[datetime] = None
-    ready_by: Optional[datetime] = None
+    ready_from: Optional[UtcDatetime] = None
+    ready_by: Optional[UtcDatetime] = None
 
 
 class FarmerListingUpdate(BaseModel):
     est_kg: float = Field(..., gt=0)
-    ready_by: Optional[datetime] = None
+    ready_by: Optional[UtcDatetime] = None
 
 
 class FarmerListingResponse(BaseModel):

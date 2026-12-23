@@ -10,7 +10,7 @@ from app.models.crop import Crop
 from app.models.trip import Trip, TripStop
 from app.models.listing import PickupReceipt
 from app.models.payment import Settlement
-from app.models.enums import UserRole, ListingStatus, TripStatus
+from app.models.enums import UserRole, ListingStatus, StopStatus, TripStatus
 from app.schemas.settlement import SettlementResponse, SettlementsResponse
 from app.schemas.farmer import (
     FarmerProfileUpdate, FarmerProfileResponse,
@@ -20,9 +20,33 @@ from app.schemas.farmer import (
 from app.core.dependencies import require_roles
 from app.core.exceptions import NotFoundException, ForbiddenException, CutoffPassedException
 from app.services.listing_service import create_or_update_listing, check_cutoff_passed, get_applicable_threshold, listing_cutoff
+from app.services.audit_service import audit
 from app.services.events import publish_marketplace_event
+from app.services.settlement_service import payout_references
+from app.services.trip_service import last_known_location
 
 router = APIRouter(prefix="/farmers/me", tags=["Farmer"])
+
+
+def _profile_response(db: Session, farmer: Farmer) -> FarmerProfileResponse:
+    thresholds = db.query(FarmerCropThreshold).filter(FarmerCropThreshold.farmer_id == farmer.user_id).all()
+    loc = farmer.location or {}
+    return FarmerProfileResponse(
+        user_id=farmer.user_id,
+        village=farmer.village,
+        taluk=farmer.taluk,
+        district=farmer.district,
+        lat=loc.get("lat"),
+        lng=loc.get("lng"),
+        nearest_hub_id=farmer.nearest_hub_id,
+        nearest_hub_name=farmer.nearest_hub.name if farmer.nearest_hub else None,
+        land_acres=float(farmer.land_acres) if farmer.land_acres else None,
+        default_min_kg=float(farmer.default_min_kg),
+        upi_id=farmer.upi_id,
+        reliability_score=float(farmer.reliability_score),
+        approved=farmer.approved,
+        crop_thresholds=[CropThresholdItem(crop_id=t.crop_id, min_kg=float(t.min_kg)) for t in thresholds]
+    )
 
 
 @router.get("", response_model=FarmerProfileResponse)
@@ -37,23 +61,7 @@ def get_farmer_profile(
         db.commit()
         db.refresh(farmer)
 
-    thresholds = db.query(FarmerCropThreshold).filter(FarmerCropThreshold.farmer_id == current_user.id).all()
-    loc = farmer.location or {}
-    return FarmerProfileResponse(
-        user_id=farmer.user_id,
-        village=farmer.village,
-        taluk=farmer.taluk,
-        district=farmer.district,
-        lat=loc.get("lat"),
-        lng=loc.get("lng"),
-        nearest_hub_id=farmer.nearest_hub_id,
-        land_acres=float(farmer.land_acres) if farmer.land_acres else None,
-        default_min_kg=float(farmer.default_min_kg),
-        upi_id=farmer.upi_id,
-        reliability_score=float(farmer.reliability_score),
-        approved=farmer.approved,
-        crop_thresholds=[CropThresholdItem(crop_id=t.crop_id, min_kg=float(t.min_kg)) for t in thresholds]
-    )
+    return _profile_response(db, farmer)
 
 
 @router.put("", response_model=FarmerProfileResponse)
@@ -67,6 +75,8 @@ def update_farmer_profile(
         farmer = Farmer(user_id=current_user.id)
         db.add(farmer)
 
+    if data.name is not None:
+        current_user.name = data.name.strip()
     if data.village is not None:
         farmer.village = data.village
     if data.taluk is not None:
@@ -81,29 +91,15 @@ def update_farmer_profile(
         farmer.land_acres = data.land_acres
     if data.default_min_kg is not None:
         farmer.default_min_kg = data.default_min_kg
-    if data.upi_id is not None:
-        farmer.upi_id = data.upi_id
+    if data.upi_id is not None and data.upi_id != (farmer.upi_id or ""):
+        # Payouts go to this ID, so keep a record of every change
+        audit(db, current_user, "farmer.upi_change", "farmer", farmer.user_id, {"upi_id": farmer.upi_id}, {"upi_id": data.upi_id})
+        farmer.upi_id = data.upi_id or None
 
     db.commit()
     db.refresh(farmer)
 
-    thresholds = db.query(FarmerCropThreshold).filter(FarmerCropThreshold.farmer_id == current_user.id).all()
-    loc = farmer.location or {}
-    return FarmerProfileResponse(
-        user_id=farmer.user_id,
-        village=farmer.village,
-        taluk=farmer.taluk,
-        district=farmer.district,
-        lat=loc.get("lat"),
-        lng=loc.get("lng"),
-        nearest_hub_id=farmer.nearest_hub_id,
-        land_acres=float(farmer.land_acres) if farmer.land_acres else None,
-        default_min_kg=float(farmer.default_min_kg),
-        upi_id=farmer.upi_id,
-        reliability_score=float(farmer.reliability_score),
-        approved=farmer.approved,
-        crop_thresholds=[CropThresholdItem(crop_id=t.crop_id, min_kg=float(t.min_kg)) for t in thresholds]
-    )
+    return _profile_response(db, farmer)
 
 
 @router.get("/threshold", response_model=FarmerThresholdResponse)
@@ -202,7 +198,7 @@ def submit_listing(
         min_kg_applied=float(listing.min_kg_applied) if listing.min_kg_applied else None,
         created_at=listing.created_at,
         message_kn=msg_kn,
-        cutoff_at=listing_cutoff(listing.listing_date),
+        cutoff_at=listing_cutoff(listing.listing_date, db),
     )
 
 
@@ -241,7 +237,7 @@ def get_farmer_listings(
             "status": l.status,
             "min_kg_applied": float(l.min_kg_applied) if l.min_kg_applied else None,
             "created_at": l.created_at,
-            "cutoff_at": listing_cutoff(l.listing_date),
+            "cutoff_at": listing_cutoff(l.listing_date, db),
         })
 
     return {"items": items, "total": len(items)}
@@ -264,8 +260,8 @@ def edit_listing(
     if listing.status not in (ListingStatus.DRAFT, ListingStatus.ELIGIBLE, ListingStatus.INELIGIBLE):
         raise ForbiddenException(f"Cannot edit listing in status '{listing.status.value}'")
 
-    if check_cutoff_passed(listing.listing_date):
-        raise CutoffPassedException(cutoff_time="D-1 18:00 IST", action="editing listing")
+    if check_cutoff_passed(listing.listing_date, db):
+        raise CutoffPassedException(cutoff_time=f"D-1 {listing_cutoff(listing.listing_date, db):%H:%M} IST", action="editing listing")
 
     min_kg = get_applicable_threshold(db, current_user.id, listing.crop_id)
     listing.est_kg = data.est_kg
@@ -308,7 +304,7 @@ def edit_listing(
         min_kg_applied=float(listing.min_kg_applied) if listing.min_kg_applied else None,
         created_at=listing.created_at,
         message_kn=msg_kn,
-        cutoff_at=listing_cutoff(listing.listing_date),
+        cutoff_at=listing_cutoff(listing.listing_date, db),
     )
 
 
@@ -328,8 +324,8 @@ def cancel_listing(
     if listing.status not in (ListingStatus.DRAFT, ListingStatus.ELIGIBLE, ListingStatus.INELIGIBLE):
         raise ForbiddenException(f"Cannot cancel listing in status '{listing.status.value}'")
 
-    if check_cutoff_passed(listing.listing_date):
-        raise CutoffPassedException(cutoff_time="D-1 18:00 IST", action="cancelling listing")
+    if check_cutoff_passed(listing.listing_date, db):
+        raise CutoffPassedException(cutoff_time=f"D-1 {listing_cutoff(listing.listing_date, db):%H:%M} IST", action="cancelling listing")
 
     listing.status = ListingStatus.CANCELLED
     db.commit()
@@ -349,19 +345,29 @@ def get_current_pickup(
     current_user: User = Depends(require_roles(UserRole.FARMER)),
     db: Session = Depends(get_db)
 ):
-    # Find active trip stop for this farmer
-    stop = db.query(TripStop).join(Trip).filter(
-        TripStop.farmer_id == current_user.id,
-        Trip.status.in_([TripStatus.ASSIGNED, TripStatus.STARTED, TripStatus.ACKNOWLEDGED])
-    ).first()
-
+    """The farmer's next unfinished pickup, with the driver's last reported position."""
+    stop = (
+        db.query(TripStop).join(Trip)
+        .filter(
+            TripStop.farmer_id == current_user.id,
+            TripStop.status.notin_([StopStatus.COMPLETED, StopStatus.SKIPPED]),
+            Trip.status.in_([TripStatus.ASSIGNED, TripStatus.ACKNOWLEDGED, TripStatus.STARTED]),
+        )
+        .order_by(Trip.created_at.desc())
+        .first()
+    )
     if not stop:
         return {"status": "NO_ACTIVE_PICKUP", "message": "No active pickup assigned for today"}
 
     trip = stop.trip
     driver = trip.driver.user if trip.driver else None
     vehicle = trip.vehicle
-
+    listing = db.get(FarmerListing, stop.listing_id) if stop.listing_id else None
+    crop = db.get(Crop, listing.crop_id) if listing else None
+    stops_before = sum(
+        1 for other in trip.stops
+        if other.seq < stop.seq and other.status not in (StopStatus.COMPLETED, StopStatus.SKIPPED)
+    )
     return {
         "status": stop.status,
         "trip_id": trip.id,
@@ -369,9 +375,15 @@ def get_current_pickup(
         "trip_status": trip.status,
         "location": stop.location,
         "listing_id": stop.listing_id,
-        "driver": {"name": driver.name if driver else "Assigned Driver", "phone": driver.phone if driver else ""},
-        "vehicle": {"reg_no": vehicle.reg_no if vehicle else "", "type": vehicle.type if vehicle else ""},
-        "eta": stop.eta
+        "crop_name": crop.name_en if crop else None,
+        "crop_name_kn": crop.name_kn if crop else None,
+        "expected_kg": float(listing.est_kg) if listing else None,
+        "stops_before": stops_before,
+        "driver": {"name": driver.name if driver else None, "phone": driver.phone if driver else None},
+        "vehicle": {"reg_no": vehicle.reg_no if vehicle else None, "type": vehicle.type if vehicle else None},
+        "driver_location": last_known_location(db, trip),
+        "destination_hub": trip.dest_hub.name if trip.dest_hub else None,
+        "eta": stop.eta,
     }
 
 
@@ -414,8 +426,9 @@ def get_farmer_settlement_statements(
         .order_by(Settlement.settle_date.desc())
         .all()
     )
+    references = payout_references(db)
     return SettlementsResponse(
-        items=[SettlementResponse.from_record(item) for item in settlements],
+        items=[SettlementResponse.from_record(item, references.get(item.id)) for item in settlements],
         total=len(settlements),
     )
 

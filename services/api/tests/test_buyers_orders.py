@@ -1,6 +1,7 @@
 import uuid
 import pytest
 from datetime import date, timedelta
+from app.core.clock import ist_today
 from app.schemas.buyer import BuyerProfileUpdate
 from app.schemas.order import OrderCreate, OrderItemCreate
 from app.routers.buyers import update_buyer_profile, get_buyer_profile
@@ -13,7 +14,7 @@ def test_buyer_profile_and_orders(db_session, seed_data):
     buyer_user = seed_data["buyer_user"]
     tomato_id = seed_data["tomato"].id
     main_hub_id = seed_data["main_hub"].id
-    target_date = date.today() + timedelta(days=2)
+    target_date = ist_today() + timedelta(days=2)
 
     # Seed published price for target_date
     from app.models.pricing import PublishedPrice

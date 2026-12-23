@@ -21,6 +21,7 @@ from app.models.user import User, Farmer, Buyer, PasswordCredential
 from app.models.enums import UserRole
 from app.core.security import create_access_token, create_refresh_token, decode_token
 from app.core.exceptions import KrishiLinkException, UnauthenticatedException
+from app.services.settings_service import get_setting
 
 # In-memory OTP store (single-process dev/test only; use Redis in production).
 # Structure: {request_id: {phone, otp, role, expires_at, attempts, used}}
@@ -157,7 +158,7 @@ def verify_otp(db: Session, request_id: str, otp: str) -> Tuple[str, str, User, 
 
         # Create role stub
         if requested_role == UserRole.FARMER:
-            db.add(Farmer(user_id=user.id, default_min_kg=settings.DEFAULT_FARMER_THRESHOLD_KG))
+            db.add(Farmer(user_id=user.id, default_min_kg=get_setting(db, "default_farmer_threshold_kg")))
         elif requested_role == UserRole.BUYER:
             db.add(Buyer(user_id=user.id, business_name=f"Buyer {phone[-4:]}"))
         db.commit()

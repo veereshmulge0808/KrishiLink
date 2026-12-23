@@ -11,7 +11,7 @@ from app.routers.auth import legacy_auth_router
 from app.routers import (
     auth_router, catalog_router, farmers_router,
     buyers_router, orders_router, hubs_router, admin_router,
-    driver_router, bridge_router, transfers_router, events_router
+    driver_router, directory_router, transfers_router, events_router
 )
 from app.routers.ml_proxy import router as ml_proxy_router
 
@@ -82,8 +82,7 @@ app.include_router(driver_router, prefix=settings.API_V1_PREFIX)
 app.include_router(transfers_router, prefix=settings.API_V1_PREFIX)
 app.include_router(events_router, prefix=settings.API_V1_PREFIX)
 app.include_router(ml_proxy_router, prefix=settings.API_V1_PREFIX)
-# Frontend compatibility bridge (bare /api/ paths — no v1 prefix)
-app.include_router(bridge_router)
+app.include_router(directory_router, prefix=settings.API_V1_PREFIX)
 app.include_router(legacy_auth_router)
 
 

@@ -2,12 +2,13 @@ import uuid
 from datetime import date, datetime, timezone, timedelta
 from typing import Optional, List
 from sqlalchemy.orm import Session
-from app.config import settings
+from app.core.clock import IST
 from app.models.listing import FarmerListing
 from app.models.user import Farmer, FarmerCropThreshold
 from app.models.crop import Crop
 from app.models.enums import ListingStatus
 from app.core.exceptions import NotFoundException, CutoffPassedException, ConflictException
+from app.services.settings_service import get_setting, get_time_setting
 
 
 def get_applicable_threshold(db: Session, farmer_id: uuid.UUID, crop_id: uuid.UUID) -> float:
@@ -29,23 +30,17 @@ def get_applicable_threshold(db: Session, farmer_id: uuid.UUID, crop_id: uuid.UU
     if crop and crop.default_min_kg > 0:
         return float(crop.default_min_kg)
 
-    return float(settings.DEFAULT_FARMER_THRESHOLD_KG)
+    return float(get_setting(db, "default_farmer_threshold_kg"))
 
 
-def check_cutoff_passed(listing_date: date) -> bool:
-    """
-    Cutoff is D-1 at 18:00 IST (UTC 12:30).
-    If target date is today or in the past, or D-1 cutoff has passed.
-    """
-    return datetime.now(timezone.utc) > listing_cutoff(listing_date)
+def check_cutoff_passed(listing_date: date, db: Optional[Session] = None) -> bool:
+    """True once the evening before the listing date passes the cutoff time (IST)."""
+    return datetime.now(timezone.utc) > listing_cutoff(listing_date, db)
 
 
-def listing_cutoff(listing_date: date) -> datetime:
-    ist = timezone(timedelta(hours=5, minutes=30))
-    previous_day = listing_date - timedelta(days=1)
-    return datetime(
-        previous_day.year, previous_day.month, previous_day.day,
-        settings.LISTING_CUTOFF_HOUR_IST, tzinfo=ist,
+def listing_cutoff(listing_date: date, db: Optional[Session] = None) -> datetime:
+    return datetime.combine(
+        listing_date - timedelta(days=1), get_time_setting(db, "listing_cutoff_time"), tzinfo=IST
     )
 
 
@@ -63,9 +58,9 @@ def create_or_update_listing(
     if not crop:
         raise NotFoundException("Crop", crop_id)
 
-    if enforce_cutoff and check_cutoff_passed(listing_date):
+    if enforce_cutoff and check_cutoff_passed(listing_date, db):
         raise CutoffPassedException(
-            cutoff_time=f"D-1 {settings.LISTING_CUTOFF_HOUR_IST}:00 IST",
+            cutoff_time=f"D-1 {get_setting(db, 'listing_cutoff_time')} IST",
             action="new listings or edits"
         )
 
