@@ -227,7 +227,7 @@ def api_renew_delivery_code(
     order = db.query(Order).filter(Order.id == id, Order.buyer_id == current_user.id).first()
     if not order:
         raise NotFoundException("Order", id)
-    return {"delivery_code": renew_delivery_code(db, order)}
+    return {"delivery_code": renew_delivery_code(db, order, current_user)}
 
 
 @router.get("/orders/{id}/tracking", response_model=OrderTrackingResponse)

@@ -199,7 +199,10 @@ export const OrderTracking: React.FC = () => {
             <section className="space-y-3 rounded-2xl bg-sign-400 p-5 text-center text-ink">
               <h3 className="font-bold">Delivery code</h3>
               {deliveryCode ? (
-                <p className="text-5xl font-bold tracking-[0.2em] font-mono">{deliveryCode}</p>
+                <>
+                  <p className="text-5xl font-bold tracking-[0.2em] font-mono">{deliveryCode}</p>
+                  <button type="button" onClick={() => code.mutate(id)} disabled={code.isPending} className="min-h-[44px] text-sm font-bold underline underline-offset-4">Code not working? Get a new one</button>
+                </>
               ) : (
                 <Button variant="outline" onClick={() => code.mutate(id)} disabled={code.isPending} className="w-full h-12 border-ink bg-white">Show my code</Button>
               )}

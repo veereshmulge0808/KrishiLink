@@ -324,3 +324,28 @@ def test_the_team_can_record_an_arrival_without_gps(api, who, seed_data, db_sess
     assert api.post(f"{API}/trips/{trip}/stops/{stop}/arrive", headers=who["admin"], json=body).status_code >= 400
     body["override_reason"] = "No signal, confirmed by phone"
     assert api.post(f"{API}/trips/{trip}/stops/{stop}/arrive", headers=who["admin"], json=body).json()["status"] == "ARRIVED"
+
+
+def test_delivery_code_locks_after_five_wrong_tries(api, who, seed_data, db_session):
+    stock(db_session, seed_data, 100)
+    order = place_order(api, who, seed_data)
+    allocate(api, who, seed_data, order["id"], 40)
+    trip = dispatch(api, who, seed_data, order["id"]).json()
+    for step in ("acknowledge", "start"):
+        api.post(f"{API}/trips/{trip['id']}/{step}", headers=who["driver"])
+    stop = f"{API}/trips/{trip['id']}/stops/{trip['stops'][0]['id']}"
+    api.post(f"{stop}/arrive", headers=who["driver"], json={"lat": 12.95, "lng": 77.6})
+
+    def deliver(code):
+        return api.post(f"{stop}/deliver", headers=who["driver"], json={
+            "otp": code, "items": [{"crop_id": str(seed_data["tomato"].id), "received_kg": 40}]})
+
+    code = order["delivery_code"]
+    wrong = "0000" if code != "0000" else "1111"
+    tries = [deliver(wrong) for _ in range(5)]
+    assert [response.status_code for response in tries] == [422] * 4 + [409]
+    assert "1 try left" in tries[3].text
+    assert deliver(code).status_code == 409  # locked, even with the right code
+
+    code = api.post(f"{API}/orders/{order['id']}/delivery-code", headers=who["buyer"]).json()["delivery_code"]
+    assert deliver(code).json()["status"] == "COMPLETED"
