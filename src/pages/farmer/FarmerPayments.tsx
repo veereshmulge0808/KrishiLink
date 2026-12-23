@@ -1,8 +1,8 @@
 import React, { useState } from 'react';
-import { clickable } from '../../lib/clickable';
 import { useFarmerPayments } from '../../features/payments/hooks';
 import { formatPaiseToRupees, formatDate } from '../../lib/format';
-import { Sheet, SheetHeader, SheetTitle, SheetDescription } from '../../components/ui/sheet';
+import { Slip } from '../../components/scale/Slip';
+import { Sheet } from '../../components/ui/sheet';
 import { CardSkeleton } from '../../components/common/Skeletons';
 import { EmptyState } from '../../components/common/EmptyState';
 import { ErrorState } from '../../components/common/ErrorState';
@@ -34,33 +34,19 @@ export const FarmerPayments: React.FC = () => {
         {t('farmer.paymentsTitle')}
       </h2>
 
-      {/* Summary KPI Cards */}
-      <div className="grid grid-cols-2 gap-3 md:max-w-2xl">
-        <div className="p-4 rounded-3xl bg-emerald-600 text-white shadow-md">
-          <span className="text-xs font-bold uppercase tracking-wider text-emerald-100 block">
-            {t('farmer.paid')}
-          </span>
-          <span className="text-2xl font-black block mt-1">
-            {formatPaiseToRupees(totalPaid)}
-          </span>
-          <span className="text-[11px] text-emerald-100 mt-1 block">{isKn ? 'ನಿಮ್ಮ UPI / ಬ್ಯಾಂಕ್‌ಗೆ ಕಳುಹಿಸಲಾಗಿದೆ' : 'Sent to your UPI or bank'}</span>
+      <dl className="grid grid-cols-2 overflow-hidden rounded-2xl md:max-w-2xl">
+        <div className="bg-green-600 p-4 text-white sm:p-5">
+          <dt>{isKn ? 'ನಿಮಗೆ ಸೇರಿದೆ' : 'Paid to you'}</dt>
+          <dd className="mt-1 text-[1.75rem] font-bold leading-tight tabular-nums sm:text-4xl">{formatPaiseToRupees(totalPaid)}</dd>
         </div>
-
-        <div className="p-4 rounded-3xl bg-amber-500 text-slate-950 shadow-md">
-          <span className="text-xs font-black uppercase tracking-wider text-amber-900 block">
-            {t('farmer.due')}
-          </span>
-          <span className="text-2xl font-black block mt-1">
-            {formatPaiseToRupees(totalDue)}
-          </span>
-          <span className="text-[11px] text-amber-950 mt-1 block font-semibold">
-            {isKn ? 'ಪಾವತಿ ಬಾಕಿ ಇದೆ' : 'Waiting to be paid'}
-          </span>
+        <div className="bg-sign-400 p-4 text-ink sm:p-5">
+          <dt>{isKn ? 'ಬರಬೇಕಾಗಿದೆ' : 'Still to come'}</dt>
+          <dd className="mt-1 text-[1.75rem] font-bold leading-tight tabular-nums sm:text-4xl">{formatPaiseToRupees(totalDue)}</dd>
         </div>
-      </div>
+      </dl>
 
       {/* Settlements List */}
-      <h3 className="text-sm font-bold text-slate-600 dark:text-slate-300 mt-2">
+      <h3 className="mt-2 border-b-2 border-ink pb-2 text-lg font-semibold dark:border-slate-300">
         {isKn ? 'ದಿನದ ಲೆಕ್ಕ' : 'Daily statements'}
       </h3>
       {isLoading && <CardSkeleton count={3} />}
@@ -71,51 +57,23 @@ export const FarmerPayments: React.FC = () => {
           description={isKn ? 'ನಿಮ್ಮ ಬೆಳೆ ಹಬ್‌ನಲ್ಲಿ ತೂಗಿದ ನಂತರ ಲೆಕ್ಕ ಇಲ್ಲಿ ಕಾಣುತ್ತದೆ.' : 'A statement appears here after your harvest is weighed at the hub.'}
         />
       )}
-      <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
-        {payments.map((p) => (
-          <div
-            key={p.id}
-            {...clickable(() => setSelectedStatement(p))}
-            className="p-4 rounded-2xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900 shadow-sm hover:shadow cursor-pointer transition-all flex items-center justify-between"
-          >
-            <div className="flex items-center gap-3">
-              <div
-                className={`h-10 w-10 rounded-xl flex items-center justify-center font-bold text-base ${
-                  p.status === 'PAID'
-                    ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300'
-                    : 'bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300'
-                }`}
-              >
-                ₹
-              </div>
-              <div>
-                <p className="font-black text-sm text-slate-900 dark:text-white">
-                  {formatDate(p.date)}
-                </p>
-                <p className="text-xs text-slate-500 font-semibold">
-                  {p.accepted_kg} kg {isKn ? 'ಸ್ವೀಕರಿಸಲಾಗಿದೆ' : 'accepted'}
-                </p>
-              </div>
-            </div>
-
-            <div className="flex items-center gap-2">
-              <div className="text-right">
-                <span className="font-black text-base text-slate-900 dark:text-white block">
-                  {formatPaiseToRupees(p.net_amount)}
-                </span>
-                <span
-                  className={`text-[10px] font-bold ${
-                    p.status === 'PAID' ? 'text-emerald-600' : 'text-amber-600'
-                  }`}
-                >
-                  {p.status === 'PAID' ? t('farmer.paid') : t('farmer.due')}
-                </span>
-              </div>
-              <ChevronRight className="h-4 w-4 text-slate-400" />
-            </div>
-          </div>
+      <ul className="rise -mt-4">
+        {payments.map((p, index) => (
+          <li key={p.id} style={{ '--i': index } as React.CSSProperties} className="border-b border-slate-200 dark:border-slate-800">
+            <button type="button" onClick={() => setSelectedStatement(p)} className="flex w-full items-center gap-3 py-3 text-left hover:bg-slate-100 dark:hover:bg-slate-900">
+              <span className="min-w-0 flex-1">
+                <span className="block text-lg font-semibold">{formatDate(p.date)}</span>
+                <span className="text-slate-600 dark:text-slate-300">{p.accepted_kg} kg {isKn ? 'ಸ್ವೀಕರಿಸಲಾಗಿದೆ' : 'accepted'}</span>
+              </span>
+              <span className="text-right">
+                <span className="block text-lg font-bold tabular-nums">{formatPaiseToRupees(p.net_amount)}</span>
+                <span className={`font-medium ${p.status === 'PAID' ? 'text-green-700 dark:text-green-400' : 'text-sign-700 dark:text-sign-400'}`}>{p.status === 'PAID' ? t('farmer.paid') : t('farmer.due')}</span>
+              </span>
+              <ChevronRight className="h-5 w-5 shrink-0 text-slate-500" />
+            </button>
+          </li>
         ))}
-      </div>
+      </ul>
 
       {/* Statement Detail Sheet */}
       <Sheet
@@ -124,50 +82,21 @@ export const FarmerPayments: React.FC = () => {
         side="bottom"
       >
         {selectedStatement && (
-          <div className="space-y-4">
-            <SheetHeader>
-              <SheetTitle>
-                {isKn ? 'ದಿನದ ಲೆಕ್ಕ' : 'Statement'} · {formatDate(selectedStatement.date)}
-              </SheetTitle>
-              <SheetDescription>
-                {selectedStatement.accepted_kg} kg {isKn ? 'ಸ್ವೀಕರಿಸಲಾಗಿದೆ' : 'accepted at the hub'}
-              </SheetDescription>
-            </SheetHeader>
-
-            <div className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 space-y-2.5 text-xs">
-              <div className="flex justify-between font-medium">
-                <span className="text-slate-500">{isKn ? 'ಬೆಳೆಯ ಮೌಲ್ಯ' : 'Value of your harvest'}:</span>
-                <span className="font-bold text-slate-900 dark:text-white">
-                  {formatPaiseToRupees(selectedStatement.gross_amount)}
-                </span>
-              </div>
-              <div className="flex justify-between font-medium text-slate-500">
-                <span>{isKn ? 'ಕಮಿಷನ್' : 'Commission'}{share(selectedStatement.commission_amount, selectedStatement.gross_amount)}:</span>
-                <span className="text-red-500 font-bold">
-                  - {formatPaiseToRupees(selectedStatement.commission_amount)}
-                </span>
-              </div>
-              <div className="flex justify-between font-medium text-slate-500">
-                <span>{isKn ? 'ಸಾಗಾಣಿಕೆ ಪಾಲು' : 'Transport share'}{share(selectedStatement.logistics_share, selectedStatement.gross_amount)}:</span>
-                <span className="text-red-500 font-bold">
-                  - {formatPaiseToRupees(selectedStatement.logistics_share)}
-                </span>
-              </div>
-              <div className="pt-2 border-t border-slate-200 dark:border-slate-700 flex justify-between text-base font-black text-slate-900 dark:text-white">
-                <span>{t('farmer.netPayout')}:</span>
-                <span className="text-primary">
-                  {formatPaiseToRupees(selectedStatement.net_amount)}
-                </span>
-              </div>
-            </div>
-
+          <Slip
+            className="mt-8"
+            title={`${isKn ? 'ಲೆಕ್ಕ' : 'Statement'}, ${formatDate(selectedStatement.date)}`}
+            rows={[
+              { label: isKn ? 'ಹಬ್‌ನಲ್ಲಿ ಸ್ವೀಕರಿಸಿದ್ದು' : 'Accepted at the hub', value: `${selectedStatement.accepted_kg} kg` },
+              { label: isKn ? 'ಬೆಳೆಯ ಮೌಲ್ಯ' : 'Value of your harvest', value: formatPaiseToRupees(selectedStatement.gross_amount) },
+              { label: `${isKn ? 'ಕಮಿಷನ್' : 'Commission'}${share(selectedStatement.commission_amount, selectedStatement.gross_amount)}`, value: `− ${formatPaiseToRupees(selectedStatement.commission_amount)}` },
+              { label: `${isKn ? 'ಸಾಗಾಣಿಕೆ ಪಾಲು' : 'Transport share'}${share(selectedStatement.logistics_share, selectedStatement.gross_amount)}`, value: `− ${formatPaiseToRupees(selectedStatement.logistics_share)}` },
+              { label: t('farmer.netPayout'), value: formatPaiseToRupees(selectedStatement.net_amount), strong: true },
+            ]}
+          >
             {selectedStatement.utr && (
-              <div className="p-3 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 text-xs text-emerald-800 dark:text-emerald-300">
-                <p className="font-bold">{isKn ? 'ಪಾವತಿ ಉಲ್ಲೇಖ (UTR)' : 'Payment reference (UTR)'}:</p>
-                <p className="font-mono mt-0.5">{selectedStatement.utr}</p>
-              </div>
+              <p className="border-t border-dashed border-slate-500 pt-2">{isKn ? 'ಬ್ಯಾಂಕ್ ಉಲ್ಲೇಖ (UTR)' : 'Bank reference (UTR)'} <span className="font-mono">{selectedStatement.utr}</span></p>
             )}
-          </div>
+          </Slip>
         )}
       </Sheet>
     </div>
