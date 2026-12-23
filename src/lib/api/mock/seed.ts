@@ -130,7 +130,6 @@ export const SEED_CROPS: Crop[] = [
     is_organic: false,
     price: { low: 2200, high: 3000, currency: 'INR_PAISE_PER_KG', date: '2026-11-20' },
     availability: 'SUFFICIENT',
-    image_emoji: '🍅',
   },
   {
     id: 'c_tomato_org',
@@ -143,7 +142,6 @@ export const SEED_CROPS: Crop[] = [
     is_organic: true,
     price: { low: 3200, high: 4200, currency: 'INR_PAISE_PER_KG', date: '2026-11-20' },
     availability: 'LOW',
-    image_emoji: '🍅',
   },
   {
     id: 'c_onion',
@@ -156,7 +154,6 @@ export const SEED_CROPS: Crop[] = [
     is_organic: false,
     price: { low: 2800, high: 3400, currency: 'INR_PAISE_PER_KG', date: '2026-11-20' },
     availability: 'SUFFICIENT',
-    image_emoji: '🧅',
   },
   {
     id: 'c_potato',
@@ -169,7 +166,6 @@ export const SEED_CROPS: Crop[] = [
     is_organic: false,
     price: { low: 2400, high: 2900, currency: 'INR_PAISE_PER_KG', date: '2026-11-20' },
     availability: 'SUFFICIENT',
-    image_emoji: '🥔',
   },
   {
     id: 'c_carrot',
@@ -182,7 +178,6 @@ export const SEED_CROPS: Crop[] = [
     is_organic: false,
     price: { low: 3500, high: 4500, currency: 'INR_PAISE_PER_KG', date: '2026-11-20' },
     availability: 'SUFFICIENT',
-    image_emoji: '🥕',
   },
   {
     id: 'c_beans',
@@ -195,7 +190,6 @@ export const SEED_CROPS: Crop[] = [
     is_organic: false,
     price: { low: 4000, high: 5500, currency: 'INR_PAISE_PER_KG', date: '2026-11-20' },
     availability: 'LOW',
-    image_emoji: '🫘',
   },
   {
     id: 'c_cabbage',
@@ -208,7 +202,6 @@ export const SEED_CROPS: Crop[] = [
     is_organic: false,
     price: { low: 1800, high: 2400, currency: 'INR_PAISE_PER_KG', date: '2026-11-20' },
     availability: 'SUFFICIENT',
-    image_emoji: '🥬',
   },
   {
     id: 'c_cauliflower',
@@ -221,7 +214,6 @@ export const SEED_CROPS: Crop[] = [
     is_organic: false,
     price: { low: 2600, high: 3600, currency: 'INR_PAISE_PER_KG', date: '2026-11-20' },
     availability: 'SUFFICIENT',
-    image_emoji: '🥦',
   },
   {
     id: 'c_brinjal',
@@ -234,7 +226,6 @@ export const SEED_CROPS: Crop[] = [
     is_organic: false,
     price: { low: 2500, high: 3500, currency: 'INR_PAISE_PER_KG', date: '2026-11-20' },
     availability: 'SUFFICIENT',
-    image_emoji: '🍆',
   },
   {
     id: 'c_green_chilli',
@@ -247,7 +238,6 @@ export const SEED_CROPS: Crop[] = [
     is_organic: false,
     price: { low: 5000, high: 7000, currency: 'INR_PAISE_PER_KG', date: '2026-11-20' },
     availability: 'SUFFICIENT',
-    image_emoji: '🌶️',
   },
   {
     id: 'c_capsicum',
@@ -260,7 +250,6 @@ export const SEED_CROPS: Crop[] = [
     is_organic: false,
     price: { low: 4500, high: 6000, currency: 'INR_PAISE_PER_KG', date: '2026-11-20' },
     availability: 'LOW',
-    image_emoji: '🫑',
   },
   {
     id: 'c_coriander',
@@ -273,7 +262,6 @@ export const SEED_CROPS: Crop[] = [
     is_organic: false,
     price: { low: 3000, high: 5000, currency: 'INR_PAISE_PER_KG', date: '2026-11-20' },
     availability: 'SUFFICIENT',
-    image_emoji: '🌿',
   },
   {
     id: 'c_spinach',
@@ -286,7 +274,6 @@ export const SEED_CROPS: Crop[] = [
     is_organic: true,
     price: { low: 2500, high: 3500, currency: 'INR_PAISE_PER_KG', date: '2026-11-20' },
     availability: 'SUFFICIENT',
-    image_emoji: '🥬',
   },
 ];
 

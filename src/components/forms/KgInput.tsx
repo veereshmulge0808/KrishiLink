@@ -33,24 +33,21 @@ export const KgInput: React.FC<KgInputProps> = ({
 
   return (
     <div className={`flex flex-col items-center w-full max-w-sm mx-auto ${className}`}>
-      {/* Big Display */}
-      <div className="w-full bg-slate-100 dark:bg-slate-800 rounded-2xl p-4 text-center mb-3 border border-slate-200 dark:border-slate-700">
-        <div className="flex items-baseline justify-center gap-2">
-          <input
-            type="number"
-            inputMode="decimal"
-            min={0}
-            max={max}
-            step="0.1"
-            value={value || ''}
-            placeholder="0"
-            aria-label="Weight in kg"
-            onChange={(event) => onChange(Math.min(max, Math.max(0, Number(event.target.value))))}
-            className="w-40 bg-transparent text-right text-4xl sm:text-5xl font-black text-slate-900 dark:text-white tracking-tight outline-none [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none"
-          />
-          <span className="text-xl font-bold text-slate-500">kg</span>
-        </div>
-      </div>
+      <label className="mb-3 flex w-full items-baseline justify-center gap-2 rounded-xl border-2 border-ink bg-white py-2 text-ink">
+        <input
+          type="number"
+          inputMode="decimal"
+          min={0}
+          max={max}
+          step="0.1"
+          value={value || ''}
+          placeholder="0"
+          aria-label="Weight in kg"
+          onChange={(event) => onChange(Math.min(max, Math.max(0, Number(event.target.value))))}
+          className="w-36 bg-transparent text-right text-5xl font-bold tabular-nums outline-none [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none"
+        />
+        <span className="text-xl font-semibold">kg</span>
+      </label>
 
       {/* Quick Add Chips */}
       <div className="flex items-center justify-center gap-2 mb-3 w-full">
@@ -59,7 +56,7 @@ export const KgInput: React.FC<KgInputProps> = ({
             key={amt}
             type="button"
             onClick={() => handleAdd(amt)}
-            className="flex-1 py-2 px-1 rounded-xl bg-slate-200/80 hover:bg-slate-300 dark:bg-slate-700 dark:hover:bg-slate-600 text-xs sm:text-sm font-bold text-slate-800 dark:text-slate-100 transition-colors active:scale-95 min-h-[44px]"
+            className="min-h-[48px] flex-1 rounded-lg border border-slate-400 bg-white font-semibold hover:border-ink dark:border-slate-600 dark:bg-slate-800"
           >
             +{amt}
           </button>
@@ -73,7 +70,7 @@ export const KgInput: React.FC<KgInputProps> = ({
             key={digit}
             type="button"
             onClick={() => handleDigit(digit)}
-            className="h-14 sm:h-16 rounded-2xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 shadow-sm text-2xl font-black text-slate-900 dark:text-white hover:bg-slate-50 dark:hover:bg-slate-700 active:bg-slate-100 dark:active:bg-slate-600 active:scale-95 transition-all flex items-center justify-center min-h-[50px]"
+            className="flex h-14 items-center justify-center rounded-lg bg-slate-200 text-2xl font-bold hover:bg-slate-300 active:bg-sign-400 dark:bg-slate-800 dark:hover:bg-slate-700"
           >
             {digit}
           </button>
@@ -82,7 +79,7 @@ export const KgInput: React.FC<KgInputProps> = ({
         <button
           type="button"
           onClick={handleClear}
-          className="h-14 sm:h-16 rounded-2xl bg-slate-100 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-400 font-bold hover:bg-slate-200 active:scale-95 transition-all flex items-center justify-center min-h-[50px]"
+          className="flex h-14 items-center justify-center rounded-lg border border-slate-400 hover:border-ink dark:border-slate-600"
           aria-label="Clear input"
         >
           <RotateCcw className="h-5 w-5" />
@@ -91,7 +88,7 @@ export const KgInput: React.FC<KgInputProps> = ({
         <button
           type="button"
           onClick={() => handleDigit('0')}
-          className="h-14 sm:h-16 rounded-2xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 shadow-sm text-2xl font-black text-slate-900 dark:text-white hover:bg-slate-50 dark:hover:bg-slate-700 active:bg-slate-100 dark:active:bg-slate-600 active:scale-95 transition-all flex items-center justify-center min-h-[50px]"
+          className="flex h-14 items-center justify-center rounded-lg bg-slate-200 text-2xl font-bold hover:bg-slate-300 active:bg-sign-400 dark:bg-slate-800 dark:hover:bg-slate-700"
         >
           0
         </button>
@@ -99,7 +96,7 @@ export const KgInput: React.FC<KgInputProps> = ({
         <button
           type="button"
           onClick={handleBackspace}
-          className="h-14 sm:h-16 rounded-2xl bg-slate-100 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-400 font-bold hover:bg-slate-200 active:scale-95 transition-all flex items-center justify-center min-h-[50px]"
+          className="flex h-14 items-center justify-center rounded-lg border border-slate-400 hover:border-ink dark:border-slate-600"
           aria-label="Backspace"
         >
           <Delete className="h-6 w-6" />

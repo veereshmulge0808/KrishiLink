@@ -10,9 +10,9 @@ interface TripStatusPillProps {
 export const TripStatusPill: React.FC<TripStatusPillProps> = ({ status, className = '' }) => {
   const styles: Record<TripStatus, string> = {
     ASSIGNED: 'bg-blue-50 text-blue-700 border-blue-200 dark:bg-blue-950 dark:text-blue-300',
-    ACKNOWLEDGED: 'bg-indigo-50 text-indigo-700 border-indigo-200 dark:bg-indigo-950 dark:text-indigo-300',
-    STARTED: 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950 dark:text-emerald-300 font-bold animate-pulse',
-    AT_HUB: 'bg-purple-50 text-purple-700 border-purple-200 dark:bg-purple-950 dark:text-purple-300',
+    ACKNOWLEDGED: 'bg-blue-50 text-blue-700 border-blue-200 dark:bg-blue-950 dark:text-blue-300',
+    STARTED: 'bg-sign-400 text-ink border-sign-400',
+    AT_HUB: 'bg-green-50 text-green-800 border-green-200 dark:bg-green-950 dark:text-green-300',
     RETURNED: 'bg-slate-100 text-slate-700 border-slate-200 dark:bg-slate-800 dark:text-slate-300',
     CLOSED: 'bg-slate-100 text-slate-600 border-slate-200 dark:bg-slate-800 dark:text-slate-400',
     CANCELLED: 'bg-red-50 text-red-700 border-red-200 dark:bg-red-950 dark:text-red-300',
@@ -21,7 +21,7 @@ export const TripStatusPill: React.FC<TripStatusPillProps> = ({ status, classNam
 
   return (
     <span
-      className={`inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold border ${
+      className={`inline-flex items-center px-2.5 py-1 rounded text-sm font-semibold border ${
         styles[status] || styles.ASSIGNED
       } ${className}`}
     >

@@ -47,21 +47,21 @@ export const VerifyOtp: React.FC = () => {
   };
 
   return (
-    <div className="min-h-screen bg-slate-50 dark:bg-slate-950 flex flex-col justify-between p-4 sm:p-6 max-w-md mx-auto">
+    <div className="portal mx-auto flex min-h-screen max-w-md flex-col justify-between p-4 dark:text-white sm:p-6">
       <div className="flex items-center justify-between">
         <button
           onClick={() => navigate('/auth/login')}
-          className="p-2 -ml-2 rounded-xl text-slate-500 hover:text-slate-900 flex items-center gap-1.5 text-xs font-bold"
+          className="flex min-h-[44px] items-center gap-1.5 font-medium text-slate-600 hover:text-ink dark:text-slate-300"
         >
           <ArrowLeft className="h-4 w-4" />
-          <span>{isKn ? 'ಹಿಂದಕ್ಕೆ' : 'Change Phone'}</span>
+          <span>{isKn ? 'ಹಿಂದಕ್ಕೆ' : 'Change number'}</span>
         </button>
-        <Logo size="xs" showText={false} />
+        <Logo size="sm" />
       </div>
 
-      <div className="my-auto text-center py-8">
+      <main className="my-auto text-center py-8">
         <h2 className="text-2xl font-black text-slate-900 dark:text-white">
-          {isKn ? 'ಒಟಿಪಿ ನಮೂದಿಸಿ' : 'Verify Mobile OTP'}
+          {isKn ? 'ಒಟಿಪಿ ನಮೂದಿಸಿ' : 'Type the code'}
         </h2>
         <p className="mt-2 text-xs sm:text-sm text-slate-500">
           {API_DEMO_MODE ? 'Sent 6-digit code to ' : 'Enter the 6-digit code for '}<strong className="text-slate-800 dark:text-slate-200">{phone.startsWith('+91') ? phone : `+91 ${phone}`}</strong>
@@ -77,7 +77,7 @@ export const VerifyOtp: React.FC = () => {
           )}
 
           <div className="p-3 bg-emerald-50 dark:bg-emerald-950/40 rounded-xl border border-emerald-200 dark:border-emerald-800 text-xs text-emerald-800 dark:text-emerald-300">
-            {API_DEMO_MODE ? <>💡 Quick Demo Tip: Default mock OTP is prefilled as <strong>123456</strong></> : 'Use the code associated with this verification request.'}
+            {API_DEMO_MODE ? <>In the demo the code is <strong>123456</strong></> : 'Use the code associated with this verification request.'}
           </div>
 
           <Button
@@ -86,10 +86,10 @@ export const VerifyOtp: React.FC = () => {
             size="xl"
             className="w-full font-bold"
           >
-            {loading ? 'Verifying...' : isKn ? 'ದೃಢೀಕರಿಸಿ & ಮುಂದುವರಿಯಿರಿ' : 'Verify & Continue'}
+            {loading ? 'Checking…' : isKn ? 'ದೃಢೀಕರಿಸಿ & ಮುಂದುವರಿಯಿರಿ' : 'Continue'}
           </Button>
         </form>
-      </div>
+      </main>
     </div>
   );
 };

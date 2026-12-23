@@ -35,17 +35,17 @@ export function Modal({ onClose, className, children }: ModalProps) {
       }}
       onMouseDown={(event) => event.target === ref.current && onClose()}
       className={cn(
-        'overflow-y-auto bg-white p-0 text-slate-900 shadow-2xl backdrop:bg-black/60 backdrop:backdrop-blur-sm dark:bg-slate-900 dark:text-white',
+        'overflow-y-auto bg-white p-0 text-slate-900 backdrop:bg-ink/70 dark:bg-slate-900 dark:text-white',
         className
       )}
     >
-      <div className="relative flex min-h-full flex-col p-6">
+      <div className="relative flex min-h-full flex-col p-5 sm:p-6">
         {children}
         <button
           type="button"
           onClick={onClose}
           aria-label="Close"
-          className="absolute right-4 top-4 rounded-full p-2 text-slate-400 hover:bg-slate-100 hover:text-slate-600 dark:hover:bg-slate-800"
+          className="absolute right-2 top-2 z-10 flex h-11 w-11 items-center justify-center rounded-lg text-slate-600 hover:bg-slate-100 hover:text-ink dark:text-slate-300 dark:hover:bg-slate-800"
         >
           <X className="h-5 w-5" />
         </button>

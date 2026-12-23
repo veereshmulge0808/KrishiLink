@@ -1,3 +1,4 @@
+import type { Crop } from '../../types';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import {
   getCrops,
@@ -25,7 +26,10 @@ export function useCrops(params?: {
 }
 
 export function useCropDetail(id: string) {
+  const queryClient = useQueryClient();
   return useQuery({
+    // The list already knows this crop, so its page can open at once
+    placeholderData: () => queryClient.getQueriesData<Crop[]>({ queryKey: ['crops'] }).flatMap(([, crops]) => crops ?? []).find((crop) => crop.id === id),
     queryKey: ['crop', id],
     queryFn: () => getCropById(id),
     enabled: !!id,

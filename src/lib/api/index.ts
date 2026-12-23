@@ -7,7 +7,6 @@ import { offlineQueue } from '../offlineQueue';
 import { unitPrice } from '../orderText';
 import { mockRealtime } from '../realtime/mockRealtime';
 import { calculateDistanceKm } from '../geo';
-import { resolveCropEmoji } from '../../components/crop/CropIcon';
 import {
   Crop,
   Order,
@@ -31,7 +30,7 @@ type Thresholds = {
   per_crop: { crop_id: string; min_kg: number }[];
 };
 
-type CatalogCrop = Omit<Crop, 'name_kn' | 'category' | 'shelf_life_days' | 'image_emoji' | 'price'> & {
+type CatalogCrop = Omit<Crop, 'name_kn' | 'category' | 'shelf_life_days' | 'price'> & {
   name_kn: string | null;
   category: string | null;
   shelf_life_hours: number | null;
@@ -65,7 +64,6 @@ function toCrop(row: CatalogCrop): Crop {
     name_kn: name_kn || row.name_en,
     category: normalizeCategory(category),
     shelf_life_days: Math.max(1, Math.round(((shelf_life_hours ?? 72) / 24) * 10) / 10),
-    image_emoji: resolveCropEmoji(crop.id, row.name_en),
     price: effectivePrice ?? {
       low: 0,
       high: 0,
@@ -262,7 +260,6 @@ export async function createCrop(data: {
     availability: 'OUT',
     farmer_available_kg: 0,
     farmer_listing_count: 0,
-    image_emoji: resolveCropEmoji(undefined, data.name_en),
   };
   mockDb.crops.push(newCrop);
   return newCrop;
@@ -279,7 +276,7 @@ export async function getCropById(id: string): Promise<Crop> {
   return crop;
 }
 
-type MarketplaceListingRecord = Omit<MarketplaceListing, 'ready_by' | 'image_emoji' | 'name_kn'> & {
+type MarketplaceListingRecord = Omit<MarketplaceListing, 'ready_by' | 'name_kn'> & {
   ready_by: string | null;
   crop_name_kn: string | null;
   category: string | null;
@@ -292,7 +289,6 @@ function toMarketplaceListing(row: MarketplaceListingRecord): MarketplaceListing
     category: normalizeCategory(row.category),
     ready_by: formatFarmClock(row.ready_by),
     ready_by_iso: row.ready_by,
-    image_emoji: resolveCropEmoji(row.crop_id, row.crop_name_en),
   };
 }
 
@@ -338,7 +334,6 @@ export async function getMarketplaceListings(params?: {
         price: crop?.price ?? null,
         price_is_indicative: false,
         created_at: l.created_at,
-        image_emoji: crop?.image_emoji || resolveCropEmoji(l.crop_id, crop?.name_en),
       };
     });
 }
@@ -561,6 +556,20 @@ export async function getOrderTracking(id: string) {
     delivery_otp: order.delivery_otp,
     trip_id: trip.id,
   };
+}
+
+export interface RouteAhead {
+  line: [lat: number, lng: number][];
+  /** "straight" when the road service did not answer */
+  source: 'road' | 'straight' | null;
+  distance_km: number | null;
+}
+
+/** The road ahead of a trip's vehicle. Buyers and farmers get only the part to their own address. */
+export async function getTripRoute(tripId: string): Promise<RouteAhead> {
+  if (!API_DEMO_MODE) return requestApi(`/trips/${encodeURIComponent(tripId)}/route`);
+  const trip = mockDb.trips.find((item) => item.id === tripId);
+  return { line: (trip?.route_polyline ?? []).map(({ lat, lng }) => [lat, lng]), source: trip ? 'road' : null, distance_km: null };
 }
 
 // ==================== 3. FARMER ENDPOINTS ====================

@@ -11,9 +11,9 @@ interface SheetProps {
 
 const SIDES = {
   bottom:
-    'mx-0 mb-0 mt-auto w-full max-w-none max-h-[88vh] rounded-t-3xl border-t border-slate-200 dark:border-slate-800 animate-in slide-in-from-bottom duration-200 ' +
+    'mx-0 mb-0 mt-auto w-full max-w-none max-h-[88vh] rounded-t-3xl sheet-up ' +
     // A centred card once the screen is wide enough
-    'md:m-auto md:max-w-xl md:rounded-3xl md:border',
+    'md:m-auto md:max-w-xl md:rounded-3xl',
   right: 'my-0 ml-auto mr-0 h-full max-h-none w-full sm:max-w-md border-l border-slate-200 dark:border-slate-800 animate-in slide-in-from-right duration-200',
 };
 
@@ -40,7 +40,7 @@ export function SheetTitle({
 }: React.HTMLAttributes<HTMLHeadingElement>) {
   return (
     <h3
-      className={cn('text-lg font-bold tracking-tight text-slate-900 dark:text-white', className)}
+      className={cn('text-lg font-bold text-slate-900 dark:text-white', className)}
       {...props}
     />
   );
