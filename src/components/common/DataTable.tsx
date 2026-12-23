@@ -23,6 +23,7 @@ interface DataTableProps<T> {
   className?: string;
 }
 
+/** A table on wide screens. On phones each row is a card with the column names beside the values. */
 export function DataTable<T extends Record<string, any>>({
   data,
   columns,
@@ -130,13 +131,13 @@ export function DataTable<T extends Record<string, any>>({
         <EmptyState title={search ? 'Nothing matches your search' : 'Nothing here yet'} />
       ) : (
         <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900">
-          <table className="w-full text-left border-collapse text-xs sm:text-sm">
-            <thead>
-              <tr className="border-b border-slate-200 bg-slate-50/80 text-xs font-bold text-slate-500 dark:border-slate-800 dark:bg-slate-800/80 dark:text-slate-400">
+          <table className="w-full text-left border-collapse text-sm max-md:block">
+            <thead className="max-md:block">
+              <tr className="max-md:flex max-md:flex-wrap max-md:gap-x-1 max-md:px-1.5 border-b border-slate-200 bg-slate-50/80 text-xs font-bold text-slate-500 dark:border-slate-800 dark:bg-slate-800/80 dark:text-slate-400">
                 {columns.map((col, idx) => (
                   <th
                     key={idx}
-                    className={`p-3.5 select-none ${col.sortable ? 'cursor-pointer' : ''}`}
+                    className={`select-none p-3.5 max-lg:px-2 max-md:p-2.5 ${col.sortable ? 'cursor-pointer' : 'max-md:hidden'}`}
                     onClick={() => col.sortable && handleSort(col.accessorKey)}
                   >
                     <div className="flex items-center gap-1">
@@ -147,16 +148,16 @@ export function DataTable<T extends Record<string, any>>({
                 ))}
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+            <tbody className="max-md:block divide-y divide-slate-100 dark:divide-slate-800">
               {paginatedData.map((row, rIdx) => (
-                <tr key={rIdx} className="hover:bg-slate-50/60 dark:hover:bg-slate-800/60">
+                <tr key={rIdx} className="max-md:block max-md:px-4 max-md:py-3 hover:bg-slate-50/60 dark:hover:bg-slate-800/60">
                   {columns.map((col, cIdx) => (
-                    <td key={cIdx} className="p-3.5 text-slate-800 dark:text-slate-200 font-medium">
-                      {col.cell
-                        ? col.cell(row)
-                        : col.accessorKey
-                        ? String(row[col.accessorKey] ?? '-')
-                        : '-'}
+                    <td
+                      key={cIdx}
+                      data-label={cIdx > 0 ? col.header : undefined}
+                      className="p-3.5 max-lg:px-2 font-medium text-slate-800 dark:text-slate-200 max-md:flex max-md:items-start max-md:justify-between max-md:gap-4 max-md:px-0 max-md:py-1.5 max-md:text-right max-md:first:text-left max-md:data-[label]:before:shrink-0 max-md:data-[label]:before:font-normal max-md:data-[label]:before:text-slate-600 max-md:data-[label]:before:content-[attr(data-label)] dark:max-md:data-[label]:before:text-slate-300"
+                    >
+                      <div>{col.cell ? col.cell(row) : col.accessorKey ? String(row[col.accessorKey] ?? '-') : '-'}</div>
                     </td>
                   ))}
                 </tr>

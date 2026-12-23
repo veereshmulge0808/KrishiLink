@@ -35,16 +35,16 @@ export const Trips: React.FC = () => {
       sortable: true,
     },
     {
-      header: 'Driver & Vehicle',
+      header: 'Driver and vehicle',
       cell: (trip) => (
         <div>
           <p className="font-bold text-slate-900 dark:text-white">{trip.driver?.name || 'Driver'}</p>
-          <p className="text-xs text-slate-400 font-mono">{trip.vehicle?.reg_no}</p>
+          <p className="whitespace-nowrap text-xs font-mono text-slate-600 dark:text-slate-300">{trip.vehicle?.reg_no}</p>
         </div>
       ),
     },
     {
-      header: 'Payload (kg)',
+      header: 'Load',
       accessorKey: 'total_planned_kg',
       cell: (trip) => (
         <div>
@@ -77,7 +77,7 @@ export const Trips: React.FC = () => {
       ),
     },
     {
-      header: 'Action',
+      header: '',
       cell: (trip) => (
         <Button
           size="sm"
