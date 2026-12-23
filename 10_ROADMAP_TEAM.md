@@ -1,141 +1,93 @@
-# 10 — Roadmap, Team, Pilot Plan, KPIs & Decisions
+# 10 — Roadmap, team and decisions
 
----
+The business stages and their stop rules are in `01_BUSINESS_PLAN.md` §5. This page lists the work for each stage.
 
-## 1. Team roles (suggested split for a student/community team)
+## 1. Where the product stands
 
-| Role | Owner (fill in) | Responsibilities |
+**Working and tested:** one order travels through the real screens from farm to payment: listing, order, collection plan, weighing, hub check, delivery with a code, and farmer payout. See `README.md` for how to run the tests.
+
+**Not connected yet:**
+
+| Missing | What we do meanwhile | Needed by |
 |---|---|---|
-| Product & business lead | | Business model, pricing, buyer/farmer partnerships, funding, compliance |
-| Operations lead | | Hubs, drivers, SOPs, pilot execution |
-| Backend lead | | Core API, DB, realtime, payments, integrations |
-| Frontend lead | | Four dashboards, PWA, maps, i18n |
-| **ML lead (you)** | | Price/demand/procurement models, stock suggestions, rebalancing, ETA, LLM features, MLOps |
-| Routing/optimisation | (backend + ML) | OSRM, OR-Tools, hub placement |
-| UI/UX designer | | Design system, farmer-friendly flows, Kannada UX |
-| QA / DevOps | (shared) | CI/CD, testing, monitoring, deployment |
+| Online payment | Buyer pays to our UPI ID, admin types in the reference | Stage 2 |
+| Automatic payouts | Admin pays from a bank or UPI app and records the reference | Stage 2 |
+| Text messages and login by code | Password login, phone calls, a WhatsApp group | Stage 2 |
+| Hidden phone numbers on calls | Normal phone links | Stage 3 |
+| Daily market prices | Admin checks and publishes prices by hand | **Stage 1** |
 
-**Collaboration rhythm**
-- Weekly planning (30 min) + mid-week sync (15 min) + demo Friday.
-- One board (GitHub Projects/Trello/Notion) with Sprint, Backlog, Blocked.
-- Docs updated with every behaviour change.
+## 2. Work by stage
 
-## 2. Phases and milestones
-
-| Phase | Weeks | Goal | Exit criteria |
-|---|---|---|---|
-| 0. Discovery & setup | 0–2 | Validate need, finalise decisions, setup repo/accounts | 10+ farmer and 5+ buyer interviews; decision log §8 resolved; vendor applications started |
-| 1. MVP build | 2–10 | Four dashboards + core flows + basic routing + ML v0 | End-to-end flow works on staging with test data |
-| 2. Dry-run | 10–12 | Operational rehearsal | Pilot-week test plan passed (see `09_OPERATIONS_SOP.md` §15) |
-| 3. Pilot | 12–24 | Run real orders with 20–40 farmers, 5–10 buyers | On-time ≥ 90%, wastage ≤ 5%, positive learning on margin |
-| 4. Optimise | 24–40 | ML in production, route tuning, cost cuts, credit | Contribution/kg > 0; forecast metrics stable |
-| 5. Scale | 40+ | More hubs/districts | Replicable playbook, funding secured |
-
-## 3. Sprint plan (MVP build, 2-week sprints)
-
-| Sprint | Backend | Frontend | ML | Ops/Business |
-|---|---|---|---|---|
-| S1 | Repo, auth (OTP/JWT), RBAC, schema v1, crops/hubs seed | Next.js scaffold, design tokens, i18n, auth screens | Data ingestion (Agmarknet, weather), EDA | Interviews, choose pilot villages/buyers, entity/licence research |
-| S2 | Farmers/buyers/listings/orders APIs, settings | Farmer listing+threshold, buyer catalog/cart/order | Baselines for price; feature pipeline | Vendor onboarding (SMS, payments, calling), hub candidates |
-| S3 | Hubs, stock status, ledger, transfers | Admin hubs matrix (3 buttons), transfers board | LightGBM quantile price model v1 | Quotes: vehicles, scales, crates; budget sheet |
-| S4 | Dispatch, trips, stops, receipts | Admin dispatch UI, driver trip + receipt screens | Price API + backtests; demand v0 (declared) | Driver/hub staff recruitment plan, SOP drafts |
-| S5 | WS tracking, ETA, masked calling, notifications | Live maps for buyer/farmer/admin, call buttons | Procurement recommender; stock suggestion rules | Training materials (Kannada) |
-| S6 | Routing service (OR-Tools+OSRM), optimize API | Route preview/edit UI | Integrate forecasts into admin; shadow mode | Dry-run planning |
-| S7 | Settlements, payouts (test), reports | Payments screens, admin reports/KPI | Rebalancing suggestions; anomaly rules | Pilot-week execution |
-| S8 | Hardening, perf, security review, backups | PWA/offline polish, accessibility, E2E tests | LLM listing parser + daily brief | Go/No-go review |
-
-## 4. Definition of Done (feature level)
-- Meets acceptance criteria in the relevant doc section.
-- Unit/integration tests pass; critical path has E2E test.
-- Works on low-end Android + slow 3G profile (frontend).
-- Kannada + English strings present.
-- Logging/metrics added; errors handled with user-friendly messages.
-- Documentation updated; migration scripts included.
-- Security checks: authZ, input validation, rate limits.
-
-## 5. KPIs and dashboards
-
-| Area | KPI | Target (initial) |
-|---|---|---|
-| Supply | Active farmers/week, listing-to-pickup conversion | ≥ 70% conversion |
-| Demand | Active buyers/week, repeat rate, avg order kg | Repeat ≥ 70% |
-| Operations | On-time pickup, on-time delivery | ≥ 90% |
-| Quality | Rejection %, buyer complaint rate | Reject ≤ 5% |
-| Waste | Wastage % of kg handled | ≤ 5% |
-| Fill rate | Delivered / ordered | ≥ 92% |
-| Efficiency | km/kg, vehicle utilisation | Utilisation ≥ 65% |
-| Finance | Contribution/kg, days sales outstanding, farmer payout time | Contribution > 0 by month 4; payout ≤ 24 h |
-| ML | Price-band coverage (target ~80%), p50 MAPE, demand WAPE, stock-status agreement | Track weekly |
-| Network | Hub stock-outs per week, transfers completed on time | Decrease trend |
-| Trust | Farmer NPS, buyer NPS | Positive and rising |
-
-## 6. Testing strategy
-
-| Layer | Tests |
+### Stage 0 — weeks 1–4
+| Business | Product |
 |---|---|
-| Backend | pytest unit + API integration; state-machine tests (trip, order, transfer); idempotency tests |
-| DB | Migration tests; constraints; sample data seeds |
-| Frontend | Vitest/RTL components; Playwright E2E for 4 core journeys (list → order → assign → pickup → deliver) |
-| Routing | Synthetic instances, constraint checks, regression on benchmark set |
-| ML | Walk-forward backtests, data quality tests, drift monitors, shadow mode before exposure |
-| Load | Simulate 50 vehicles pinging every 5–10 s; 200 WS clients |
-| Field | Weak-network tests, GPS drift, battery drain, outdoor readability |
-| Security | Auth tests, OWASP checks, dependency scanning |
+| Lawyer's answer on the trade route | Agree the redesign in `08_FRONTEND.md` |
+| 15 farmer and 20 kitchen interviews | Get a free data.gov.in key and turn on daily prices |
+| Three vehicle quotes, put into the cost table | Build redesign steps 1 and 2 (foundation, buyer) |
+| Choose cluster, delivery area and crops | Replace real restaurant names in the demo data |
 
-**Critical E2E journey:** Farmer lists → buyer orders → admin sees pool → assigns driver → driver picks up and enters kg → hub receives → delivery → buyer confirms → settlement draft.
+### Stage 1 — weeks 5–8
+| Business | Product |
+|---|---|
+| Ten trial runs | Host the app on a real server with HTTPS, PostgreSQL and backups |
+| Measure cost, time and losses per run | Limit repeated password attempts, add password reset |
+| Agree quality cards with kitchens | Redesign steps 3 and 4 (farmer, driver) |
+| Pay every farmer the next day | Report a problem with a photo. Minimum weight per order |
 
-## 7. Risk and dependency tracker
+### Stage 2 — months 3–6
+| Business | Product |
+|---|---|
+| Daily runs, growing to 1,500 kg | Repeating orders |
+| Standing orders with the best kitchens | Online payment and payouts, message provider |
+| Weekly review of cost per kg | Separate buying and selling prices. Invoices |
+| Hire and train | Own map and routing servers. Forecasts trained on real orders |
 
-| Item | Dependency/lead time | Mitigation |
+### Stage 3 — after month 6
+Second cluster, village hub, transfers between hubs, buyer credit through a partner. The hub and transfer screens already exist and can stay unused until then.
+
+## 3. Not now
+
+Cold rooms, bought vehicles, a native driver app, photo grading, chat assistants, route planning across many hubs, farmer loans and data products. None of them helps ten trial runs succeed.
+
+## 4. Roles
+
+| Role | Owner | Main responsibility |
 |---|---|---|
-| SMS DLT registration | Weeks | Apply in Sprint 1; use WhatsApp/email dev fallbacks |
-| Payment gateway KYC and payouts activation | Weeks | Start early; use test mode; manual UPI for pilot if delayed |
-| Masked calling provider onboarding | Weeks | Start early; fallback `tel:` with admin number |
-| Agmarknet data gaps/API changes | Unknown | Cache raw data; multiple sources; baselines |
-| Driver GPS reliability in PWA | Technical | Foreground mode + wake lock; plan native app |
-| Licences (APMC/FSSAI/GST) | Weeks | Consult advisor in Phase 0; partner with licensed entity |
-| Funding/working capital | Time | Pilot small; prepaid buyers; scheme research |
-| Team availability (exams/semester) | Schedule | Buffer sprints, clear owners, handover notes |
+| Buyer sales | *name* | Kitchens, prices, repeat orders |
+| Farmer relations | *name* | Cluster, onboarding, trust |
+| Daily operations | *name* | Prices, routes, drivers, closing the day |
+| Product and engineering | *name* | App, hosting, data |
+| Money and compliance | *name* | Licences, payouts, books |
 
-## 8. Decision log (resolve early; record outcome and date)
+In a small team one person may hold two roles, but each role has exactly one owner. The morning run needs one named person on call.
 
-| # | Decision | Options | Recommendation | Status |
-|---|---|---|---|---|
-| D1 | Minimum threshold meaning | 3 kg (notebook) vs per-farmer 20–50 kg + route min payload | Use per-farmer min + route min payload; tune from pilot data | Open |
-| D2 | Business model | Consignment vs fixed-price | Consignment for pilot | Open |
-| D3 | Legal structure/licences | Pvt Ltd / FPO partner / Section 8 | Consult CA; partner with licensed entity for pilot | Open |
-| D4 | Pilot villages and hub sites | Kolar, Chikkaballapur, Doddaballapur, Hoskote… | Choose where team has contacts; ≥ 20 farmers within 10 km | Open |
-| D5 | Vehicles | Hire vs buy | Hire first | Open |
-| D6 | Maps stack | MapLibre+OSRM vs Google | MapLibre+OSRM; abstraction layer for swap | Open |
-| D7 | Driver app | PWA vs native | PWA for prototype, native for production | Open |
-| D8 | Payments | Prepaid only vs credit | Prepaid first; credit after 2–4 weeks | Open |
-| D9 | Organic vs inorganic | Separate SKUs/prices | Separate SKUs; certification rules needed | Open |
-| D10 | Stock button semantics | Thresholds per crop | Days-of-cover rule; tune per crop | Open |
-| D11 | Who can change stock status | Hub staff vs admin | Hub staff for own hub; admin all; everything logged | Open |
-| D12 | Cutoff times | 18:00/20:00 | Test in pilot; adjust to farm routines | Open |
-| D13 | Data ownership/privacy policy | Consent text, retention | Draft with advisor before pilot | Open |
-| D14 | Hosting | VM vs managed | VM + managed DB when funds allow | Open |
+**Rhythm:** a 10-minute check after each run, one weekly review of the numbers in `01_BUSINESS_PLAN.md` §8, and a go or no-go meeting at the end of each stage.
 
-## 9. Open questions for the team
-1. Which crops make up the first 10–15 SKUs?
-2. Do we have commitments from buyers (names, volumes)?
-3. Who owns each village relationship (a person who knows the farmers)?
-4. What is the total starting budget and runway?
-5. Is the college or any incubator able to provide space, mentorship, or legal support?
-6. How will quality disputes be arbitrated fairly (farmer vs buyer)?
-7. What happens to unsold stock (secondary buyers, processing, donation)?
-8. Who is on-call during early-morning operations?
+## 5. Decisions
 
-## 10. Communication and reporting
-- **Daily:** ops WhatsApp group (summary at close: kg, delays, issues).
-- **Weekly:** operations review (see `09_OPERATIONS_SOP.md` §16) + product/engineering demo.
-- **Monthly:** metrics pack and decision log review; share learnings with farmer community.
+"Proposed" means this plan assumes it until the team decides otherwise.
 
-## 11. Post-pilot expansion checklist
-- [ ] Contribution/kg positive 4+ consecutive weeks
-- [ ] Wastage ≤ 5%, on-time ≥ 90% sustained
-- [ ] Playbook documented (hub setup kit, hiring, training)
-- [ ] ML models stable with monitoring
-- [ ] Working capital and funding plan for next hubs
-- [ ] Compliance in place for new districts
-- [ ] Hub-in-a-box template: equipment list, layout, staffing, SOPs, software config
+| # | Decision | Proposal | Status |
+|---|---|---|---|
+| D1 | Legal route | Licensed trader (A), otherwise a licensed partner (B) | **Open, blocks paid deliveries** |
+| D2 | Who pays our fee | Buyer only, about ₹8/kg. No farmer deduction | Proposed. Confirm in interviews |
+| D3 | Buying model | Collect only against paid orders | Proposed |
+| D4 | First cluster | Within about 40 km, 20+ farms within 10 km, a team contact there | **Open** |
+| D5 | First delivery area | One 5 km circle with 50+ kitchens | **Open** |
+| D6 | First crops | Five or six, no leafy greens | Proposed |
+| D7 | Vehicles | Hire per trip | Proposed |
+| D8 | Village hubs | None until Stage 3 | Proposed |
+| D9 | Payment | Prepaid only | Proposed, and enforced in the app |
+| D10 | Smallest order | 50 kg per delivery | Proposed, not yet enforced in the app |
+| D11 | Smallest farm load | 20 kg by default, set per farmer and crop | Built |
+| D12 | Cut-off times | Farmers 18:00, buyers 20:00 | Built. Review after five runs |
+| D13 | Organic produce | Leave out until certificates can be checked | Proposed |
+| D14 | Privacy text and data retention | Written with the advisor | **Open** |
+
+## 6. When is a feature done?
+
+- It works on a 390 px phone and a 1440 px screen, in English and Kannada.
+- Loading, empty and error states are handled, with messages a user can act on.
+- The server checks who may do it, and a test covers the main path and one failure.
+- `npm run check`, the API tests, `test:journey` and `test:screens` pass.
+- The matching document is updated.

@@ -1,199 +1,67 @@
-# 07 — Routing & Optimization
+# 07 — Route planning
 
-Covers: how vehicles are routed, how stops are clustered, how hubs are placed, how re-planning works, and how we measure it.
+Transport is the largest cost per kilogram, so full vehicles and short routes decide whether we make money.
 
----
+## 1. How it works
 
-## 1. Problem types in this project
+1. The admin chooses stops on the Dispatch screen: farms to collect from, or kitchens to deliver to.
+2. The planner gets road distances and times from OSRM. If OSRM does not answer, it estimates from straight-line distance, and Dispatch shows a warning. These estimates can be far off, so plan again before sending a driver.
+3. Travel times are adjusted for hour, weekday, area and rain. This model has only seen simulated trips.
+4. Google OR-Tools looks for the cheapest set of routes. It searches for a few seconds, so the result is good but not guaranteed to be the best possible.
+5. The admin checks the result on the map and gives each route to a driver.
 
-| # | Problem | Shape | Method |
-|---|---|---|---|
-| A | **First mile**: farms → village hub | Many pickups, one depot, capacity, time windows | CVRPTW (collection only) |
-| B | **Middle mile**: village hubs → main hub | Few stops, big vehicles | Small VRP / manual with check |
-| C | **Last mile**: main/city hub → buyers | Many deliveries, time slots, capacity | CVRPTW (delivery only) |
-| D | **Inter-hub transfers** | Point-to-point, urgent | Assignment + shortest path |
-| E | **Hub placement** | Where to put village/city hubs | p-median / k-means + capacity |
-| F | **Re-optimisation** | Breakdown, no-show, new urgent order | Incremental re-solve |
+The code is in `krishilink-ml/routing/vrptw_solver.py`.
 
-All three of A, B, C feed the same routing service.
+## 2. What it respects
 
-## 2. Inputs
-
-| Input | Source |
+| Rule | Value |
 |---|---|
-| Stops (lat/lng, kg, service time, time window) | `farmer_listings`, `orders`, `transfer_requests` |
-| Depots (hub locations) | `hubs` |
-| Vehicles (capacity, shift, start/end hub, cost/km) | `vehicles`, `drivers` |
-| Travel time/distance matrix | OSRM (OpenStreetMap, Karnataka extract) |
-| Constraints | `settings` (min payload, max stops, max route duration) |
-| Time-of-day multipliers | learned from GPS later |
+| Vehicle capacity | From the vehicle record |
+| Time window per stop | Farm ready time, or the buyer's delivery time |
+| Longest route | 6 hours |
+| Time per stop | 10 minutes unless given |
+| Leaving time | Not before the time the admin sets. Later if that avoids waiting |
+| Stops that cannot fit | Left out and listed, never silently dropped |
+| Stops no road reaches | Left out and listed separately, so the map location can be corrected |
+| Size of one plan | Up to 60 stops and 20 vehicles |
 
-## 3. Distance matrix
-- Self-host **OSRM** with Karnataka (or South India) OSM extract; `table` service gives N×N durations/distances.
-- Fallbacks: Google Distance Matrix / Mapbox Matrix API (paid), haversine × road factor (1.3) if routing is down.
-- Cache matrix per day (stops change little); symmetric assumption is **not** safe in cities, use directed matrix.
-- Service time per stop: 8–12 min farm (weigh + handover), 10–15 min buyer (unload + OTP).
+## 3. What it minimises
 
-## 4. Algorithm pipeline (daily, first mile)
+Cost in rupees, using rates for a hired small goods vehicle:
 
-```
-1. Select ELIGIBLE listings for date D (threshold passed, cutoff closed)
-2. Group by farmer location (one stop per farmer; sum kg across crops)
-3. Assign to nearest village hub (depot) — or let optimiser choose among hubs
-4. Cluster (optional pre-step): DBSCAN/k-means inside each hub catchment to limit problem size
-5. Build time/distance matrix (OSRM)
-6. Solve CVRPTW with OR-Tools: minimise distance/time + vehicle fixed cost + dropped-stop penalty
-7. Post-process: enforce min payload, merge tiny routes, compute ETAs, polylines
-8. Present to admin (map + table). Admin edits → "Assign" creates trips
-9. Log plan vs actual for learning
-```
+| Setting (environment variable) | Default | Meaning |
+|---|---|---|
+| `ROUTE_COST_PER_VEHICLE` | 600 | Each vehicle sent out |
+| `ROUTE_COST_PER_KM` | 12 | Fuel and wear |
+| `ROUTE_COST_PER_MINUTE` | 2 | Driver time, including waiting |
 
-### Objective
-```
-minimise  Σ (distance_km × cost_per_km) + Σ (vehicle_used × fixed_cost) + Σ (dropped_kg × drop_penalty)
-subject to: capacity, time windows (farmer ready_from..ready_by), route duration ≤ shift, stops ≤ max_stops
-```
-Make dropping a stop **possible but expensive**, so the solver doesn't fail when capacity is short; unassigned stops are reported to the admin.
+These are **assumptions**. Replace them after the first vehicle quotes. The vehicle cost matters most: without it, the planner once used two vehicles for two small farms that fitted in one.
 
-### Minimum payload / threshold logic
-- Farmer-level threshold: eligibility filter (step 1).
-- Route-level minimum payload: after solving, if route load < `min_payload_kg`, try merging with a neighbouring route; if impossible, flag "uneconomical" for admin decision (run anyway / postpone / ask farmer to drop at hub).
+`OSRM_BASE_URL` points to the road-time server. The default is the public demo server, suitable for testing only.
 
-## 5. OR-Tools sketch (collection routes, capacity + time windows)
+## 4. Check before sending a vehicle
 
-```python
-from ortools.constraint_solver import pywrapcp, routing_enums_pb2
-
-def solve_first_mile(time_matrix, demands, vehicle_caps, time_windows, service_times,
-                     depot=0, max_route_min=240, drop_penalty=100000):
-    n = len(time_matrix); m = len(vehicle_caps)
-    manager = pywrapcp.RoutingIndexManager(n, m, depot)
-    routing = pywrapcp.RoutingModel(manager)
-
-    # Travel + service time
-    def time_cb(i, j):
-        a, b = manager.IndexToNode(i), manager.IndexToNode(j)
-        return int(time_matrix[a][b] + service_times[a])
-    t_idx = routing.RegisterTransitCallback(time_cb)
-    routing.SetArcCostEvaluatorOfAllVehicles(t_idx)
-
-    # Capacity (kg collected accumulates)
-    def dem_cb(i): return int(demands[manager.IndexToNode(i)])
-    d_idx = routing.RegisterUnaryTransitCallback(dem_cb)
-    routing.AddDimensionWithVehicleCapacity(d_idx, 0, [int(c) for c in vehicle_caps], True, "Load")
-
-    # Time windows
-    routing.AddDimension(t_idx, 30, max_route_min, False, "Time")   # 30 min slack
-    time_dim = routing.GetDimensionOrDie("Time")
-    for node, (lo, hi) in enumerate(time_windows):
-        if node == depot: continue
-        time_dim.CumulVar(manager.NodeToIndex(node)).SetRange(lo, hi)
-
-    # Allow dropping stops with a penalty
-    for node in range(1, n):
-        routing.AddDisjunction([manager.NodeToIndex(node)], drop_penalty)
-
-    params = pywrapcp.DefaultRoutingSearchParameters()
-    params.first_solution_strategy = routing_enums_pb2.FirstSolutionStrategy.PATH_CHEAPEST_ARC
-    params.local_search_metaheuristic = routing_enums_pb2.LocalSearchMetaheuristic.GUIDED_LOCAL_SEARCH
-    params.time_limit.seconds = 20
-    solution = routing.SolveWithParameters(params)
-    return manager, routing, solution
-```
-Notes:
-- Units must be **integers** (minutes, kg).
-- For **last mile** use the same model with deliveries as negative/loaded-at-start demands (vehicle starts loaded, `fix_start_cumul_to_zero=False` variant) and buyer slot windows.
-- For multiple depots, give each vehicle its own start/end index.
-- Use `GUIDED_LOCAL_SEARCH` with a short time limit (10–30 s) for interactive use.
-
-## 6. Mixed-crop and quality constraints
-- Capacity is weight-based at first. Add **volume** (crates) as a second dimension when relevant.
-- Perishability: put perishable pickups earlier; enforce max "time in vehicle" for leafy greens (e.g., ≤ 3 h) via a time-in-vehicle dimension or soft penalty.
-- Do not mix certain crops (strong smell, organic vs inorganic): separate compartments/crates or separate trips for **organic** produce.
-
-## 7. Middle mile (village hub → main hub)
-- Usually 1–2 vehicles per village hub; schedule by cutoffs (collect by 06:00, depart 06:15, arrive ≤ 07:30).
-- Can combine multiple village hubs on one truck route if lanes align (Kolar + Chikkaballapur along NH).
-- Validate vehicle capacity against hub totals; if over capacity, split or add a vehicle.
-
-## 8. Last mile
-- Group orders by delivery hub (city mini hub) and time slot.
-- Respect buyer **slot windows** and per-stop service time.
-- Order stops to reduce lateness: weighted penalty for slot violation (soft windows).
-- Show ETA to buyers; recompute as the driver progresses.
-
-## 9. Inter-hub transfers (problem D)
-```
-for each requesting hub (LOW/OUT crop):
-    candidates = hubs with SUFFICIENT status (and ledger kg > needed + safety)
-    score = shortage_penalty_avoided − (distance_cost + freshness_loss + donor_risk)
-    choose best donor(s), split across donors if needed
-→ create transfer request → admin approves → assign nearest available vehicle
-```
-- Prefer piggybacking on routes already scheduled (empty return legs, middle-mile trucks).
-- Use `scipy.optimize.linprog`/PuLP when multiple hubs and crops compete for limited vehicles.
-
-## 10. Hub placement (problem E)
-
-**Data:** farmer locations (weighted by expected kg), buyer locations (weighted by order volume), candidate sites.
-
-**Approach**
-1. Run **weighted k-means** (k = 2…8) on farmer coordinates → candidate village hub centres.
-2. Snap centres to **real candidate sites** (existing sheds, godowns, FPO centres).
-3. Solve **p-median** (minimise Σ weight × road_distance) or **capacitated facility location** with OR-Tools/PuLP using OSRM distances.
-4. Evaluate: average first-mile km/kg, farthest farmer distance, hub utilisation, cost.
-5. Repeat for city hubs using buyer coordinates; for the main hub, test candidates against both flows.
-
-**Decision metrics:** cost/kg, % farmers within 10 km of a hub, % buyers within 45 min of a hub, rent/availability.
-
-## 11. Re-optimisation (problem F)
-
-| Trigger | Action |
+| Vehicle fill | Decision |
 |---|---|
-| Vehicle breakdown | Freeze completed stops; re-solve remaining stops with available vehicles; admin confirms |
-| Farmer cancels/no-show | Remove stop; re-solve tail of route; if load below min payload, consider merge |
-| New urgent order | Insert stop at cheapest feasible position (cheapest insertion) |
-| Big delay | Re-solve with updated travel times; notify affected buyers |
-| Driver unavailable | Reassign trip to next driver; update notifications |
+| 80% or more | Go |
+| 65–80% | Go, but look for one more farm or kitchen |
+| 50–65% | Combine with another day or route if promises allow |
+| Below 50% | Go only to keep a promise, and record the loss |
 
-Implementation: keep a **fixed prefix** (visited stops) and optimise the **remaining suffix** (OR-Tools with start at current location and `SetFixedCostOfVehicle`/vehicle start index = current position node).
+Dispatch shows how full each planned vehicle is, and warns when a load is below the smallest useful load in Settings (150 kg by default). It does not block the route. Raise the setting to about 65% of your vehicle's capacity for the pilot.
 
-## 12. ETA computation
-1. Base ETA = OSRM duration from current position to next stop.
-2. Corrected ETA = base × `eta_correction(hour, dow, weather, road class)` (ML model later, see `06_ML_PLAN.md`).
-3. Add remaining service time for current stop.
-4. Throttle updates; show ranges ("12–16 min") to avoid jitter.
+## 5. Not built
 
-## 13. Map presentation
-- Draw planned route polyline (OSRM geometry), actual breadcrumb trail (pings), vehicle marker with heading.
-- Highlight **farmer pickup** and **buyer destination** stops big (as in the notebook), hubs as larger icons.
-- Admin map layers: vehicles, farmers (eligible/ineligible), hubs (colour by stock summary), buyers, alerts.
+- Collecting and delivering in one trip.
+- Different hire rates per vehicle.
+- Replanning by itself after a breakdown. Release the remaining stops and plan again.
+- Suggesting hub locations. In the first cluster, choose the site by visiting it.
+- Volume limits. Light, bulky crops such as cauliflower may fill a vehicle before its weight limit.
 
-## 14. Evaluation metrics
+## 6. What to measure on every trip
 
-| Metric | Why |
-|---|---|
-| Total km, km/kg, km per stop | Cost efficiency |
-| Vehicle utilisation (% capacity) | Fleet sizing |
-| On-time pickup/delivery % | Service quality |
-| Route duration vs plan (error min) | Planner accuracy |
-| Dropped/unassigned stops | Capacity gaps |
-| Replan count/day | Stability |
-| Cost per kg moved | Business health |
-| Admin edit rate (changes to suggested routes) | Trust in optimiser |
+Planned and real minutes, planned and real kilometres, fill, minutes per stop, stops left out, and cost per kg. After about 30 trips, correct the default rates and stop times. After several hundred trip legs, train the travel-time model on real data.
 
-**Benchmarks:** compare against (a) manual routing by admin, (b) nearest-neighbour baseline, (c) previous day's plan.
+## 7. For production
 
-## 15. Testing the router
-- **Synthetic generator**: random farmers around Kolar/Doddaballapur with weights; verify constraints are satisfied.
-- Unit tests: capacity never exceeded, time windows respected, all stops assigned or listed unassigned.
-- **Replay tests**: replay a day with real pings, compare predicted vs actual durations.
-- Property tests: adding a vehicle never worsens total cost; removing a stop never increases cost.
-
-## 16. Implementation steps
-1. Docker OSRM with Karnataka extract; test `table` + `route` endpoints.
-2. `services/routing`: FastAPI endpoint `/optimize` (JSON in/out), wraps OR-Tools.
-3. Integrate with core API `/admin/routes/optimize`.
-4. Admin UI: map preview, drag reorder → re-evaluate times locally (`/routing/evaluate`).
-5. Add re-optimisation endpoint using current vehicle positions.
-6. Collect plan-vs-actual data → feed ETA model.
+Run your own OSRM with a map extract for southern India, set `OSRM_BASE_URL`, and refresh the map every few months. The tests in `krishilink-ml/tests/test_routing.py` check capacity, time windows and vehicle use.

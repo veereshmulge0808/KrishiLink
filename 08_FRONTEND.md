@@ -1,307 +1,184 @@
-# 08 — Frontend Specification (part of the Farmer Logistics docs set; see ../README.md)
+# 08 — Web app: today and the redesign
 
-One **Next.js (App Router, TypeScript) PWA** serving four role-based dashboards: **Buyer, Farmer, Driver, Admin**.
-Goals: simple, familiar (Blinkit-like for buyers), Kannada-first for farmers, mobile-first for buyer/farmer/driver, desktop-first for admin.
+Part 1 describes the app as it is. Part 2 is the proposed redesign, in build order.
 
 ---
 
-## 1. Stack
+# Part 1 — What exists
 
-| Concern | Choice |
+## 1. Screens
+
+| Area | Screens | Main device |
+|---|---|---|
+| Public | Landing `/`, login `/auth/login`, code entry `/auth/verify` (development only) | Phone |
+| Buyer `/buyer` | Market, crop, cart, checkout, orders, tracking, account | Phone and computer |
+| Farmer `/farmer` | Today, smallest load, pickup, money, profile | Phone |
+| Driver `/driver` | Trips, trip, stop, history, profile | Phone |
+| Admin `/admin` | Control tower, orders, dispatch, trips, trip, hubs, hub, transfers, farmers, buyers, drivers, pricing, forecasts, payments, settings | Computer |
+
+All of them use real data in live mode. Which API call each screen uses is listed in `services/api/FRONTEND_CONTRACT_AUDIT.md`. Hub staff see only the hub screens.
+
+## 2. Code
+
+```
+src/
+├─ pages/        one file per screen, by role
+├─ layouts/      header and navigation. PortalLayout is shared by farmer and driver
+├─ components/   ui (button, dialog, sheet), forms, map, crop, trip, stock, common
+├─ features/     data hooks per topic (orders, trips, hubs, pricing…)
+├─ lib/          API client, formats, offline queue, demo data (lib/api/mock)
+├─ stores/       login, cart, theme
+├─ i18n/         en.json, kn.json
+└─ routes/       addresses and role checks
+```
+
+| Setting | Meaning |
 |---|---|
-| Framework | Next.js 14+ (App Router), React, TypeScript |
-| Styling | Tailwind CSS + shadcn/ui (Radix) |
-| State/data | TanStack Query (server state), Zustand (UI/local state) |
-| Forms | React Hook Form + Zod |
-| Maps | MapLibre GL JS (+ OSM tiles) — swap to Google/Mapbox via `MapProvider` abstraction |
-| Realtime | Native WebSocket client (reconnecting) for tracking/stock updates |
-| i18n | `next-intl` (en, kn; extendable to hi, te, ta) |
-| PWA | `next-pwa` / Workbox: installable, offline queue for driver |
-| Icons | lucide-react + custom crop icon set |
-| Charts (admin) | Recharts |
-| Testing | Vitest + React Testing Library, Playwright (E2E) |
-| Lint/format | ESLint, Prettier, Husky |
+| `VITE_API_BASE_URL` | API address, for example `https://api.example.com/api/v1`. Default: same computer, port 8000 |
+| `VITE_API_DEMO_MODE` | `true` runs without a server, on sample data in the browser |
+
+Put them in `.env.local` at the project root, or set them when building.
+
+## 3. Tests
+
+| Command | Checks |
+|---|---|
+| `npm run check` | Types |
+| `npm run build` | Types and production build |
+| `npm run test:journey` | One order from farm to payout through all four areas. **Needs fresh sample data**: delete `services/api/krishilink.db` and start again |
+| `npm run test:screens` | 27 main screens at phone and computer size: errors, failed requests, overflow |
+
+The last two need the app running and Google Chrome installed. Add a folder name after `--` to save screenshots.
 
 ---
 
-## 2. Folder structure
+# Part 2 — The redesign
 
-```
-apps/web/
-├─ public/
-│  ├─ icons/crops/          # tomato.svg, onion.svg, ...
-│  ├─ locales/              # (optional static)
-│  └─ manifest.webmanifest
-├─ src/
-│  ├─ app/
-│  │  ├─ (auth)/
-│  │  │  ├─ login/page.tsx           # phone entry
-│  │  │  └─ verify/page.tsx          # OTP
-│  │  ├─ (buyer)/buyer/
-│  │  │  ├─ layout.tsx               # bottom nav: Home, Cart, Orders, Account
-│  │  │  ├─ page.tsx                 # catalog home + search
-│  │  │  ├─ crop/[id]/page.tsx       # crop detail + qty selector
-│  │  │  ├─ cart/page.tsx
-│  │  │  ├─ checkout/page.tsx        # slot + confirm
-│  │  │  ├─ orders/page.tsx
-│  │  │  ├─ orders/[id]/page.tsx     # live tracking, ETA, call
-│  │  │  └─ account/page.tsx
-│  │  ├─ (farmer)/farmer/
-│  │  │  ├─ layout.tsx               # 3 tabs: Today, Pickup, Money
-│  │  │  ├─ page.tsx                 # "What I have today" icon grid
-│  │  │  ├─ threshold/page.tsx
-│  │  │  ├─ pickup/page.tsx          # driver map + ETA + call
-│  │  │  └─ payments/page.tsx
-│  │  ├─ (driver)/driver/
-│  │  │  ├─ layout.tsx
-│  │  │  ├─ page.tsx                 # today's assigned trip(s)
-│  │  │  ├─ trip/[id]/page.tsx       # full-screen route map + stop sheet
-│  │  │  ├─ trip/[id]/stop/[sid]/page.tsx  # receipt entry (crop + kg)
-│  │  │  └─ history/page.tsx
-│  │  ├─ (admin)/admin/
-│  │  │  ├─ layout.tsx               # sidebar + topbar
-│  │  │  ├─ page.tsx                 # control tower (live map + KPIs)
-│  │  │  ├─ hubs/page.tsx            # hub network + stock buttons
-│  │  │  ├─ hubs/[id]/page.tsx
-│  │  │  ├─ transfers/page.tsx       # inter-hub requests
-│  │  │  ├─ dispatch/page.tsx        # assign drivers
-│  │  │  ├─ trips/page.tsx           # monitoring
-│  │  │  ├─ trips/[id]/page.tsx
-│  │  │  ├─ orders/page.tsx
-│  │  │  ├─ farmers/page.tsx
-│  │  │  ├─ buyers/page.tsx
-│  │  │  ├─ drivers/page.tsx         # drivers + vehicles
-│  │  │  ├─ pricing/page.tsx         # ML price range, overrides
-│  │  │  ├─ forecasts/page.tsx       # demand + procurement suggestions
-│  │  │  ├─ payments/page.tsx
-│  │  │  └─ settings/page.tsx
-│  │  ├─ api/                        # only thin BFF routes if needed
-│  │  ├─ layout.tsx                  # root: providers, i18n, fonts
-│  │  └─ middleware.ts               # role guard + redirects
-│  │
-│  ├─ components/
-│  │  ├─ ui/                         # shadcn primitives (button, card, sheet…)
-│  │  ├─ common/                     # AppShell, BottomNav, Sidebar, EmptyState, LanguageSwitch
-│  │  ├─ map/
-│  │  │  ├─ MapProvider.tsx          # abstraction over MapLibre/Google
-│  │  │  ├─ LiveMap.tsx              # markers + route polyline + follow mode
-│  │  │  ├─ VehicleMarker.tsx
-│  │  │  ├─ RoutePolyline.tsx
-│  │  │  ├─ StopMarker.tsx           # pickup/hub/delivery, highlighted big
-│  │  │  └─ EtaBadge.tsx
-│  │  ├─ crop/                       # CropCard, CropIcon, CropGrid, QuantityStepper, PriceRangeBadge
-│  │  ├─ stock/                      # StockStatusButtons (OUT/LOW/OK), StockBadge, HubStockMatrix
-│  │  ├─ trip/                       # TripTimeline, StopCard, ReceiptForm, StatusStepper
-│  │  ├─ call/                       # CallButton (masked call trigger)
-│  │  ├─ admin/                      # KpiCard, DataTable, AssignDriverPanel, TransferRequestCard
-│  │  └─ forms/                      # PhoneInput, OtpInput, KgInput
-│  │
-│  ├─ features/                      # business logic per domain (hooks + api)
-│  │  ├─ auth/        {api.ts, hooks.ts, types.ts}
-│  │  ├─ catalog/
-│  │  ├─ orders/
-│  │  ├─ listings/    # farmer listings
-│  │  ├─ trips/
-│  │  ├─ hubs/
-│  │  ├─ transfers/
-│  │  ├─ tracking/    # useLiveLocation, useEta
-│  │  ├─ pricing/
-│  │  └─ payments/
-│  │
-│  ├─ lib/
-│  │  ├─ api-client.ts               # fetch wrapper, auth header, error mapping
-│  │  ├─ ws-client.ts                # reconnecting WebSocket
-│  │  ├─ geo.ts                      # distance, bbox helpers
-│  │  ├─ format.ts                   # ₹, kg, time
-│  │  ├─ offline-queue.ts            # IndexedDB queue (driver receipts, pings)
-│  │  └─ constants.ts                # status enums
-│  │
-│  ├─ i18n/
-│  │  ├─ en.json
-│  │  ├─ kn.json
-│  │  └─ request.ts
-│  ├─ stores/                        # zustand: authStore, cartStore, uiStore
-│  ├─ types/                         # shared TS types (mirror backend schemas)
-│  └─ styles/globals.css
-├─ tests/
-├─ next.config.js
-├─ tailwind.config.ts
-└─ package.json
-```
+## 4. What is wrong today
 
-**Conventions**
-- Route groups `(buyer)`, `(farmer)`, etc. keep layouts separate. `middleware.ts` redirects by role.
-- Business logic in `features/*`, presentational stuff in `components/*`.
-- Types generated from backend OpenAPI (`openapi-typescript`) so frontend/backend stay in sync.
-- All text via i18n keys; no hard-coded strings.
+Seen in the current screens and code:
 
----
+| Problem | Why it matters |
+|---|---|
+| On a phone, a buyer passes six blocks (address, notice, farmer posts, search, filters, notes) before the first **Add** button | Kitchens reorder the same items every day. It should take seconds |
+| No "order again" | The most common task has no shortcut |
+| Market prices leave out our fee, which first appears in the cart | The fee is our income. Showing the delivered price from the start avoids a surprise |
+| The landing page says "Efficiency, Sustainability, Growth" and "Explore Our Solutions" | It does not tell a kitchen or farmer what to do next |
+| Farmer Today shows 12 crops first and the farmer's own listing after them on a phone | A farmer grows two or three crops |
+| Two greens (`#16A34A` and Tailwind emerald) and blue for drivers | Looks like several products |
+| Emoji for crops. French beans show a kidney bean, cauliflower shows broccoli | Wrong pictures hurt trust, most of all where people rely on pictures |
+| Text is translated in two ways: about 290 inline checks and about 90 uses of the language files | Kannada is hard to check or correct. Most admin text is English only |
+| Map tiles sometimes stay grey | They come from a free public server that limits use |
+| Fonts load from Google | Slow or missing on weak networks |
+| The page needs a network to open. The app icon is an emoji | Drivers lose the app in areas without signal |
+| Zoom is switched off (`user-scalable=no`) | People with weak eyesight cannot enlarge text |
+| Large files: `lib/api/index.ts` (1,384 lines), `FarmerToday.tsx` (1,093), `LandingPage.tsx` (652) | Slow and risky to change |
 
-## 3. Shared enums (single source in `lib/constants.ts`)
+## 5. Principles
 
-```ts
-export type StockStatus = 'OUT' | 'LOW' | 'SUFFICIENT';
-export type TripStatus =
-  'ASSIGNED'|'ACKNOWLEDGED'|'STARTED'|'ARRIVED_STOP'|'PICKED'|'DELIVERED'|'AT_HUB'|'RETURNED'|'CLOSED'|'CANCELLED';
-export type StopType = 'PICKUP'|'HUB'|'DELIVERY';
-export type OrderStatus = 'PLACED'|'CONFIRMED'|'ASSIGNED'|'OUT_FOR_DELIVERY'|'DELIVERED'|'CANCELLED';
-export type Role = 'buyer'|'farmer'|'driver'|'admin'|'hub_staff';
-```
-Stock colors: OUT = red, LOW = amber, SUFFICIENT = green. Always pair with **icon + text** (not color alone).
+1. **One main action per screen**, always visible without scrolling on a phone.
+2. **Show the next step.** "Your driver arrives at 6:10" is better than a status name.
+3. **Real numbers only.** If a value is unknown, say so.
+4. **Farmers:** pictures, few words, Kannada first, large buttons, figures that match what was said at the scale.
+5. **Drivers:** usable with one hand, in sunlight, without network.
+6. **Buyers:** repeat yesterday's order in three taps.
+7. **Admin:** a worklist first, charts second.
 
----
+## 6. Visual base
 
-## 4. Design system
+| Element | Proposal |
+|---|---|
+| Main colour | One green, `#15803D` for buttons with white text (contrast 5.0:1). Remove emerald |
+| Meaning colours | Red for problems, amber for waiting, blue for information. Always with an icon or word |
+| Background | Warm off-white instead of blue-grey, white cards, thin borders, few shadows |
+| Type | Inter and Noto Sans Kannada, served from our own site. Body 16 px, farmer and driver 18 px |
+| Sizes | Buttons at least 48 px high. Spacing in steps of 4 px. One corner radius for cards, one for buttons |
+| Pictures | Real crop photos on a plain background, one style, small files |
+| Numbers | Even-width digits, right-aligned in tables |
+| Movement | Only to explain a change. Respect the reduced-motion setting |
 
-- **Look**: clean, rounded cards, lots of whitespace, one primary green, high contrast. Buyer ≈ Blinkit-like grid; admin ≈ Linear/Stripe-style dashboard.
-- **Tokens**: primary `#16A34A`, accent `#F59E0B`, danger `#DC2626`, neutral grays; radius 12–16px; 8px spacing grid.
-- **Typography**: Inter + Noto Sans Kannada; min body size 16px (farmer/driver 18px), large tap targets (≥ 48px).
-- **Farmer UI rules**: icons over text, max 3 actions per screen, Kannada default, optional voice input, confirmation screens with big ✅/❌.
-- **Driver UI rules**: big buttons, sunlight-readable contrast, one primary action at the bottom, works one-handed.
-- **Accessibility**: labels, focus states, aria on map controls, reduced motion option.
-- **Loading/empty/error states** for every screen (use skeletons).
+Before building, agree on **two or three style samples** of one buyer screen and one farmer screen. Choosing from real samples is quicker than describing a style.
 
----
+## 7. New screens by role
 
-## 5. Screens per role
-
-### 5.1 Buyer (mobile-first)
-
+### Buyer: order again in three taps
 ```
 ┌──────────────────────────────┐
-│ 📍 Delivery: HSR Layout  ▾    │
-│ 🔍 Search vegetables…         │
-│ [Leafy][Roots][Fruit-veg]… ← chips
+│ Tomorrow, 7–9 am · HSR     ▾ │
+│ Order within 2 h 14 min      │
 ├──────────────────────────────┤
-│ [🍅 Tomato]  [🧅 Onion]       │
-│ ₹22–30/kg    ₹28–34/kg        │
-│ [ - 25kg + ] [ - 50kg + ]     │
-│ [Add]        [Add]            │
+│ Your usual order             │
+│ Tomato 40 · Beans 15 · +3    │
+│ ₹3,480 delivered             │
+│ [ Order again ]   Change     │
 ├──────────────────────────────┤
-│ 🛒 Cart · 2 items · ₹2,450  → │
+│ Search                       │
+│ Tomato   ₹34/kg   [ − 40 + ] │
+│ Beans    ₹46/kg   [  Add   ] │
+├──────────────────────────────┤
+│ 5 items · 92 kg    ₹3,480  → │
 └──────────────────────────────┘
- Home | Cart | Orders | Account
 ```
-- **Home**: search, category chips, crop grid (CropCard with price-range badge, stepper, min order qty).
-- **Crop detail**: price band + "why" hint, qty, organic/regular toggle (separate price ranges).
-- **Cart/Checkout**: quantity list, delivery slot picker, address, pay (UPI/credit), confirm.
-- **Order tracking**: map (driver dot, route, destination), **ETA badge**, driver name + vehicle no., **Call button** (masked), status stepper.
-- Nothing else — no extra clutter.
+- A compact list instead of large cards on phones.
+- Price per kg **including** our fee, with the split shown at checkout.
+- Tracking: arrival time first, code second, map third.
+- Works now by copying a past order into the cart. Automatic repeating orders need new API work.
 
-### 5.2 Farmer (Kannada-first, minimal)
+### Farmer: what, how much, when
+- Top: next pickup or next payment, in one sentence.
+- Then the farmer's own crops from earlier listings. All other crops behind "Other crop".
+- Listing in three steps: crop, kilograms, ready time. Then one confirmation screen.
+- Money: "₹4,200 arrives today", then weight × price for each crop, as agreed at the scale.
 
-```
-Tab 1: ಇವತ್ತು (Today)           Tab 2: ಪಿಕಪ್ (Pickup)        Tab 3: ಹಣ (Money)
-┌─────────────────────────┐    ┌─────────────────────┐    ┌───────────────┐
-│ 🍅  🧅  🥔  🥕  🌶️  🥬   │    │ [ map: driver → me ]│    │ Today ₹4,200  │
-│ tap a crop → enter kg   │    │ Arrives in 18 min   │    │ Paid ✅ / Due  │
-│ ready by: [6:00 am ▾]   │    │ [📞 Call driver]    │    └───────────────┘
-│ [✅ Submit]              │    └─────────────────────┘
-└─────────────────────────┘
- Threshold: "Don't send vehicle if less than [__] kg"
-```
-- **Threshold screen**: single number input (default from admin), optional per-crop override; explains in one sentence.
-- **Today**: crop icon grid → kg input (numpad) → ready-by → submit. Edit/cancel before cutoff.
-- **Pickup**: map with driver coming, ETA, **Call** button. Status text: "Driver assigned / on the way / arrived / picked".
-- **Payments**: simple list.
+### Driver: the next stop only
+- One card: name, distance, time, **Navigate** and **Call**. One large button for the next step.
+- Weighing: number pad, one crop per screen, then show the total to the farmer.
+- A clear mark for "3 actions waiting to send".
+- Opens without a network, and keeps the screen on during a trip.
 
-### 5.3 Driver (mobile)
-- **Trip list (today)**: cards with trip type (First mile / Middle mile / Last mile / Transfer), number of stops, start time.
-- **Trip screen**: full-screen map, route polyline, **live vehicle position**, next stop card at bottom (name, address, ETA, distance), **Navigate** (deep link to Google Maps) + **Call**.
-- **Status stepper buttons**: `Start trip → Arrived → Picked up → Next → Reached hub → Returned`.
-- **Receipt form (pickup stop)**: crop selector, **kg input**, add another line, grade (A/B), optional photo, farmer confirmation (OTP/tap), Save. Works offline (queued).
-- **Delivery stop**: confirm delivered kg, buyer OTP/photo, rejection reason.
-- Background GPS: PWA foreground with wake-lock for prototype; plan React Native/Expo app for production.
+### Admin: the evening worklist
+- The control tower becomes a checklist: publish prices → confirm orders → plan routes → weigh in → pay farmers, each with a count and a link.
+- For each run: vehicle fill and money left per kg, the two numbers that decide the business.
+- Order confirmation in one table, without opening each order.
+- Transfers, forecasts and extra hubs move under "More" until there is a second hub.
 
-### 5.4 Admin (desktop-first)
+### Landing page
+- Headline for kitchens, one line for farmers, two buttons: **Order for my kitchen** and **Sell my harvest**.
+- How it works in three steps, areas served, a phone number, real photos from the first runs.
+- No customer logos, ratings or totals until they are real.
 
-**Layout**: left sidebar (Control Tower, Hubs, Transfers, Dispatch, Trips, Orders, Farmers, Buyers, Drivers, Pricing, Forecasts, Payments, Settings), top bar (date, search, alerts).
+## 8. Build order
 
-1. **Control Tower** — KPI cards (orders today, kg collected, on-time %, wastage %), **live map** (vehicles, hubs, farmers, buyers), alerts feed (delays, LOW/OUT, variance).
-2. **Hubs** — network graph/list. **Stock matrix**:
-```
-                 Tomato   Onion   Beans   Carrot  ...
-Main Hub         [🔴][🟡][🟢]  ← three-button control (selected state highlighted)
-Hub North        ...
-Village Kolar    ...
-```
-   Each cell = `StockStatusButtons` (OUT / LOW / SUFFICIENT) with last-updated + who. Shows system **suggestion** chip. Click a LOW/OUT cell → "Request from…" listing hubs marked SUFFICIENT.
-3. **Transfers** — requests board (Requested → Approved → Assigned → In transit → Received).
-4. **Dispatch (assign drivers)** — left: pending pickups/deliveries list; center: map with suggested clusters/routes; right: driver + vehicle selector, capacity bar, **Assign** button → backend pushes to driver app. Drag to reorder stops.
-5. **Trips** — table + timeline: assigned / en route / reached / picked / returned; delay badges; open trip → map + stop log + receipts + variance.
-6. **Pricing** — ML p10/p50/p90 per crop, admin override with reason, publish to farmers/buyers.
-7. **Forecasts** — demand per hub/crop, suggested procurement (kg), accuracy charts.
-8. **Orders/Farmers/Buyers/Drivers/Payments** — standard data tables with filters, export CSV.
-- Make **bulk actions** and keyboard shortcuts for ops speed; keep it clean, not cluttered.
+Each step is one pull request that leaves the app working.
 
----
+| Step | Content | Finished when |
+|---|---|---|
+| **1. Foundation** | Style samples agreed. Colours, type and spacing in one place. Fonts, Leaflet style and crop photos served by us. Zoom allowed. All text in the language files. Split the large API file | Screens look the same or better, all tests pass, no inline language checks |
+| **2. Buyer** | Market, order again, cart, checkout, tracking | A repeat order takes three taps on a phone |
+| **3. Farmer** | Today, listing, pickup, money | Five farmers list a crop without help |
+| **4. Driver** | Next stop, weighing, delivery. Offline opening and app icon | A full trip works in flight mode after opening once |
+| **5. Admin** | Worklist, orders table, dispatch, run result | The evening routine takes one person 30 minutes or less |
+| **6. Landing** | New page | Loads in under 3 seconds on a slow phone connection |
 
-## 6. Key components (props sketch)
+Do steps 1 and 2 before the kitchen interviews end, because kitchens decide whether the business works. Show each step to two real users before starting the next.
 
-```tsx
-<StockStatusButtons value={'LOW'} onChange={(s)=>...} disabled={!canEdit} suggested={'SUFFICIENT'} />
-<LiveMap vehicles={[{id, lat, lng, heading}]} stops={Stop[]} route={LatLng[]} highlight={['farmer','buyer']} follow />
-<EtaBadge minutes={18} updatedAt={ts} />
-<CallButton tripId={id} target="driver" />     // calls POST /calls/masked → provider bridges both numbers
-<QuantityStepper min={minOrderKg} step={5} value={q} onChange={setQ} />
-<ReceiptForm stopId={sid} crops={crops} onSubmit={queueOrSend} />
-<AssignDriverPanel pending={tasks} drivers={drivers} onAssign={...} />
-```
+**Keep as it is:** API client, offline queue, data hooks, role checks, forms and the accessible dialog. The redesign changes how screens look and flow, not how data moves.
 
----
+## 9. New API work the design needs
 
-## 7. Realtime & data flow
+| Need | For | When |
+|---|---|---|
+| Smallest weight per order | Buyer | Stage 1 |
+| Password reset and login limit | Everyone | Stage 1 |
+| Report a problem with a photo | Buyer, driver | Stage 1 |
+| Cost and money left per run | Admin | Stage 1 |
+| Separate buying and selling price | Buyer, admin | Stage 2 |
+| Repeating orders | Buyer | Stage 2 |
+| Messages (SMS, WhatsApp or push) | Everyone | Stage 2 |
 
-- **WebSocket channels**
-  - `/ws/tracking/{tripId}` → `{lat,lng,speed,eta,status}` (buyer/farmer/admin subscribe)
-  - `/ws/admin/live` → vehicle positions, stock status changes, new requests, alerts
-  - `/ws/driver/{driverId}` → new assignments (push also via FCM)
-- **Driver location**: batch pings every 5–10 s; offline queue in IndexedDB, flush when online.
-- **Optimistic UI** for stock buttons; rollback on error; broadcast to other admins.
-- **Caching**: TanStack Query with sensible `staleTime` (catalog 5 min, price range until cutoff, tracking real-time).
+## 10. Limits to keep
 
----
-
-## 8. Auth, roles, guards
-- Phone OTP → JWT (httpOnly cookie) + role claim.
-- `middleware.ts`: unauthenticated → `/login`; role mismatch → role's home.
-- Hide admin-only actions in UI **and** enforce on API.
-- Session idle timeout for admin; remember device for farmers/drivers.
-
----
-
-## 9. Offline & low-bandwidth
-- Service worker caches shell + crop icons + last route.
-- Driver: queue receipts/status changes; show "Pending sync" badge.
-- Farmer: submit listing offline → sync later; SMS/WhatsApp fallback from backend.
-- Compress images before upload; lazy-load maps; avoid heavy libraries on farmer routes.
-
----
-
-## 10. Environment variables
-```
-NEXT_PUBLIC_API_BASE_URL=
-NEXT_PUBLIC_WS_URL=
-NEXT_PUBLIC_MAP_STYLE_URL=        # MapLibre style / tiles
-NEXT_PUBLIC_DEFAULT_CENTER=77.5946,12.9716   # Bengaluru
-NEXT_PUBLIC_DEFAULT_LOCALE=kn
-```
-
----
-
-## 11. Build order (frontend)
-1. Scaffold, Tailwind/shadcn, i18n, auth + role routing, API client.
-2. Design system + shared components (CropCard, StockStatusButtons, LiveMap shell).
-3. Farmer flow (listing + threshold) and Buyer flow (catalog → order).
-4. Admin hubs + stock buttons + transfers.
-5. Admin dispatch + driver trip screens + receipt entry.
-6. Live tracking (WS), ETA, masked call.
-7. Pricing/forecast screens (consume `/ml/*`).
-8. PWA/offline, performance, accessibility, E2E tests.
-
-## 12. Definition of done (per screen)
-- Works at 360px width (buyer/farmer/driver) and ≥1280px (admin).
-- Kannada + English strings present.
-- Loading, empty, error states handled.
-- Role guard verified.
-- Lighthouse PWA/performance ≥ 85 on mobile.
+- First load for a phone: today about 240 KB compressed code. Aim for under 180 KB by loading maps only on screens that show one.
+- No sideways scrolling at 360 px.
+- Contrast of at least 4.5:1 for text. Everything reachable by keyboard.
+- Every new text in English and Kannada, checked by a Kannada speaker.
