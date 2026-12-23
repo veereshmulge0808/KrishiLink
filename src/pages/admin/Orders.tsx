@@ -35,7 +35,7 @@ const OrderForm: React.FC<{ order: Order; onClose: () => void; onSaved: (message
         items: order.items.map((item) => ({ crop_id: item.crop_id, confirmed_kg: Number(weights[item.crop_id]) })),
         payment_reference: paid ? undefined : reference.trim(),
       },
-      { onSuccess: () => { onSaved(`Order ${shortId(order.id)} confirmed. It can now be planned in Dispatch.`); onClose(); } },
+      { onSuccess: () => { onSaved(`Order ${shortId(order.id)} confirmed. It can now be planned under Plan routes.`); onClose(); } },
     );
   };
 
@@ -143,7 +143,7 @@ export const Orders: React.FC = () => {
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h2 className="text-2xl font-black">Orders</h2>
-          <p className="text-sm text-slate-500 mt-1">Confirm the payment and the weights. The order then moves to Dispatch.</p>
+          <p className="text-sm text-slate-500 mt-1">Confirm the payment and the weights. The order then moves to Plan routes.</p>
         </div>
         <label className="flex items-center gap-2 text-sm font-semibold min-h-[40px]">
           <input type="checkbox" checked={onlyWaiting} onChange={(event) => setOnlyWaiting(event.target.checked)} className="h-4 w-4 accent-primary" />

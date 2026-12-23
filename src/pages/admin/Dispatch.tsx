@@ -185,7 +185,7 @@ export const Dispatch: React.FC = () => {
     <div className="space-y-5">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h2 className="text-2xl font-black">Dispatch</h2>
+          <h2 className="text-2xl font-black">Plan routes</h2>
           <p className="text-sm text-slate-500 mt-1">Choose the stops, plan the routes, then give each route to a driver.</p>
         </div>
         <div className="flex p-1 rounded-xl bg-slate-200/70 dark:bg-slate-800" role="tablist">

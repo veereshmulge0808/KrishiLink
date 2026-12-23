@@ -43,7 +43,7 @@ const GROUPS: { title: string; rules: Rule[] }[] = [
     title: 'Collection and weighing',
     rules: [
       { key: 'default_farmer_threshold_kg', label: 'Minimum pickup for new farmers (kg)', hint: 'Farmers can change it for themselves', type: 'number', min: 1, max: 10000 },
-      { key: 'min_route_payload_kg', label: 'Smallest useful load (kg)', hint: 'Dispatch warns about lighter routes', type: 'number', min: 0, max: 20000 },
+      { key: 'min_route_payload_kg', label: 'Smallest useful load (kg)', hint: 'Plan routes warns about lighter loads', type: 'number', min: 0, max: 20000 },
       { key: 'variance_tolerance_pct', label: 'Weight difference allowed (%)', hint: 'Between the driver’s scale and the hub’s scale', type: 'number', min: 0, max: 50, step: '0.1' },
       { key: 'farmer_wait_minutes', label: 'Waiting time at a farm (minutes)', hint: 'Shown to drivers', type: 'number', min: 0, max: 120 },
       { key: 'arrival_geofence_m', label: 'Arrival distance (metres)', hint: 'How close a driver must be to count as arrived', type: 'number', min: 20, max: 5000 },
