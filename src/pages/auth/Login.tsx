@@ -123,7 +123,7 @@ export const Login: React.FC = () => {
   return (
     <div className="portal flex min-h-screen flex-col bg-white dark:bg-slate-950 lg:grid lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]">
       <section className="relative flex flex-col bg-primary lg:min-h-screen">
-        <TripScene moving km={67} maxLorry={440} lorryShare={0.6} className="h-52 sm:h-64 lg:h-auto lg:flex-1" />
+        <TripScene moving km={67} maxLorry={440} lorryShare={0.6} sunAt={0.64} className="h-52 sm:h-[21rem] lg:h-auto lg:flex-1" />
         <header className="absolute inset-x-0 top-0 flex items-center justify-between p-4 sm:p-6">
           <button type="button" onClick={() => navigate('/')} aria-label="KrishiLink home"><Logo size="sm" textColor="text-white" /></button>
           <LanguageSwitch className="!bg-ink/50" />
@@ -136,7 +136,7 @@ export const Login: React.FC = () => {
         </div>
       </section>
 
-      <main className="flex flex-1 flex-col justify-center">
+      <main className="flex flex-1 flex-col lg:justify-center">
         <section className="mx-auto w-full max-w-lg px-4 py-8 sm:px-8">
           {API_DEMO_MODE ? (
             <div className="space-y-5">

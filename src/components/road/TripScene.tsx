@@ -19,11 +19,12 @@ interface TripSceneProps {
   load?: CropArt[];
   maxLorry?: number;
   lorryShare?: number;
+  sunAt?: number;
   className?: string;
 }
 
 /** The road scene driven by a real trip: it moves only while the vehicle does. */
-export const TripScene: React.FC<TripSceneProps> = ({ moving, km, away = 0, city = 0, hour, loaded, load, maxLorry = 260, lorryShare = 0.5, className }) => {
+export const TripScene: React.FC<TripSceneProps> = ({ moving, km, away = 0, city = 0, hour, loaded, load, maxLorry = 260, lorryShare = 0.5, sunAt, className }) => {
   const box = useRef<HTMLDivElement>(null);
   const scene = useRef<RoadHandle>(null);
   const live = useRef({ km, away, place: Math.min(1, away) });
@@ -90,7 +91,7 @@ export const TripScene: React.FC<TripSceneProps> = ({ moving, km, away = 0, city
 
   return (
     <div ref={box} className={className}>
-      <RoadScene ref={scene} hour={hour ?? hourInKarnataka()} maxLorry={maxLorry} lorryShare={lorryShare} loaded={loaded} load={load} traffic={moving && city > 0.5} className="h-full w-full" />
+      <RoadScene ref={scene} hour={hour ?? hourInKarnataka()} maxLorry={maxLorry} lorryShare={lorryShare} sunAt={sunAt} loaded={loaded} load={load} traffic={moving && city > 0.5} className="h-full w-full" />
     </div>
   );
 };

@@ -41,6 +41,8 @@ interface RoadSceneProps {
   traffic?: boolean;
   /** Distance of the lorry from the left edge, as a share of the free space */
   left?: number;
+  /** Where the sun and moon stand, as a share of the width, to keep them clear of buttons */
+  sunAt?: number;
   /** Extra road under the wheels, in pixels, for buttons that lie on it */
   roadBelow?: number;
 }
@@ -50,7 +52,7 @@ interface RoadSceneProps {
  * straight on the elements, so it stays smooth on slow phones.
  */
 export const RoadScene = forwardRef<RoadHandle, RoadSceneProps>(({
-  className = '', hour = 19, maxLorry = 480, lorryShare = 0.6, loaded = true, load, traffic = false, left = 0.12, roadBelow = 0,
+  className = '', hour = 19, maxLorry = 480, lorryShare = 0.6, loaded = true, load, traffic = false, left = 0.12, sunAt, roadBelow = 0,
 }, ref) => {
   const id = useId().replace(/:/g, '');
   const box = useRef<HTMLDivElement>(null);
@@ -174,7 +176,7 @@ export const RoadScene = forwardRef<RoadHandle, RoadSceneProps>(({
         </defs>
         <rect width={w} height={Math.max(1, h - 56)} fill={`url(#${id})`} />
         <g data-part="stars" fill="#fff">{stars.map((star, i) => <circle key={i} cx={star.x} cy={star.y} r={star.r} />)}</g>
-        <path data-part="moon" d="M0-17a17 17 0 1 0 15 25A14.500 14.500 0 0 1 0-17z" transform={`translate(${w * 0.87} ${Math.min(74, h * 0.2)})`} fill="#fff3cf" opacity="0" />
+        <path data-part="moon" d="M0-17a17 17 0 1 0 15 25A14.500 14.500 0 0 1 0-17z" transform={`translate(${w * (sunAt ?? 0.87)} ${Math.min(74, h * 0.2)})`} fill="#fff3cf" opacity="0" />
         <g data-part="clouds" fill="#fff" opacity="0">
           {[[0.62, 0.1, 0.9], [0.9, 0.27, 0.7], [0.74, 0.36, 0.5]].map(([x, y, scale], i) => (
             <g key={x} transform={`translate(${w * x} ${Math.max(16, Math.min(150, h * y))}) scale(${scale})`}>
@@ -191,7 +193,7 @@ export const RoadScene = forwardRef<RoadHandle, RoadSceneProps>(({
         </g>
         {/* Everything below stands on the ground line, 372 units high */}
         <g transform={`translate(0 ${h - TILE})`}>
-          <circle data-part="sun" cx={w * 0.78} r="30" />
+          <circle data-part="sun" cx={w * (sunAt ?? 0.78)} r="30" />
           <g data-part="hills" fill="#3a2f5c">
             {tiles.map((x) => <path key={x} transform={`translate(${x})`} d="M0 250c30-40 62-52 96-20 26-54 74-60 112-6 30-30 58-26 84 4 26-14 52-10 81 22v90H0z" />)}
           </g>
