@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { clickable } from '../../lib/clickable';
 import { useNavigate } from 'react-router-dom';
 import { Search, MapPin, ArrowRight, Clock, Sprout, RefreshCw } from 'lucide-react';
 import { useCrops, useMarketplaceListings } from '../../features/catalog/hooks';
@@ -6,10 +7,11 @@ import { useMarketplaceEvents } from '../../lib/realtime/marketplaceEvents';
 import { CropGrid } from '../../components/crop/CropGrid';
 import { CropIcon } from '../../components/crop/CropIcon';
 import { OrganicToggle } from '../../components/crop/OrganicToggle';
-import { useCartStore } from '../../stores/cartStore';
+import { useMyBuyerProfile } from '../../features/accounts/hooks';
+import { useCart } from '../../features/orders/useCart';
 import { CardSkeleton } from '../../components/common/Skeletons';
 import { ErrorState } from '../../components/common/ErrorState';
-import { formatPaiseToRupees } from '../../lib/format';
+import { formatDate, formatPaiseToRupees } from '../../lib/format';
 import { useTranslation } from 'react-i18next';
 
 export const BuyerHome: React.FC = () => {
@@ -23,9 +25,9 @@ export const BuyerHome: React.FC = () => {
 
   useMarketplaceEvents();
 
-  const { getItemCount, getTotalPaise } = useCartStore();
-  const itemCount = getItemCount();
-  const totalPaise = getTotalPaise();
+  const { data: profile } = useMyBuyerProfile();
+  const cart = useCart();
+  const itemCount = cart.lines.length;
 
   const {
     data: crops = [],
@@ -67,7 +69,10 @@ export const BuyerHome: React.FC = () => {
         <div className="flex items-center gap-1.5">
           <MapPin className="h-4 w-4 text-primary shrink-0" />
           <span>
-            {t('buyer.deliveryTo')}: <strong className="text-slate-900 dark:text-white">HSR Layout (City Hub)</strong>
+            {isKn ? 'ಡೆಲಿವರಿ' : 'Deliver to'}:{' '}
+            <button type="button" onClick={() => navigate('/buyer/account')} className="text-left text-slate-900 dark:text-white underline underline-offset-2">
+              {profile?.address || (isKn ? 'ವಿಳಾಸ ಸೇರಿಸಿ' : 'Add your address')}
+            </button>
           </span>
         </div>
         <div className="flex items-center gap-2">
@@ -144,7 +149,7 @@ export const BuyerHome: React.FC = () => {
                   {post.village ? ` · ${post.village}` : ''}
                 </p>
                 <p className="text-[10px] text-slate-400 font-medium">
-                  {post.listing_date}
+                  {formatDate(post.listing_date)}
                   {post.ready_by ? ` · ${post.ready_by}` : ''}
                 </p>
               </button>
@@ -241,7 +246,7 @@ export const BuyerHome: React.FC = () => {
       {itemCount > 0 && (
         <div className="fixed bottom-20 left-4 right-4 max-w-md mx-auto z-40 animate-in slide-in-from-bottom duration-200">
           <div
-            onClick={() => navigate('/buyer/cart')}
+            {...clickable(() => navigate('/buyer/cart'))}
             className="flex items-center justify-between p-3 sm:p-3.5 rounded-2xl bg-emerald-600 text-white shadow-xl cursor-pointer hover:bg-emerald-700 transition-all active:scale-[0.98]"
           >
             <div>
@@ -249,7 +254,7 @@ export const BuyerHome: React.FC = () => {
                 {itemCount} {itemCount === 1 ? 'item' : 'items'} in basket
               </p>
               <p className="text-base font-black">
-                {formatPaiseToRupees(totalPaise.low)} – {formatPaiseToRupees(totalPaise.high)}
+                {formatPaiseToRupees(cart.produce)}
               </p>
             </div>
 

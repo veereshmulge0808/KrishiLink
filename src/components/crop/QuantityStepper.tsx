@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { Minus, Plus } from 'lucide-react';
 
 interface QuantityStepperProps {
@@ -20,6 +20,12 @@ export const QuantityStepper: React.FC<QuantityStepperProps> = ({
   className = '',
   size = 'default',
 }) => {
+  const [draft, setDraft] = useState<string | null>(null); // what is being typed, saved when the field is left
+  const commit = () => {
+    if (draft) onChange(Math.max(min, Math.round(Number(draft) * 10) / 10 || min));
+    setDraft(null);
+  };
+
   const handleDecrement = (e: React.MouseEvent) => {
     e.stopPropagation();
     if (value <= min) {
@@ -62,11 +68,21 @@ export const QuantityStepper: React.FC<QuantityStepperProps> = ({
         <Minus className="h-4 w-4" />
       </button>
 
-      <div className="flex flex-col items-center justify-center px-2">
-        <span className="font-bold text-sm sm:text-base text-primary-700 dark:text-primary-300">
-          {value} <span className="text-xs font-medium">{unit}</span>
-        </span>
-      </div>
+      <label className="flex min-w-0 items-center justify-center gap-0.5 font-bold text-sm sm:text-base text-primary-700 dark:text-primary-300" onClick={(event) => event.stopPropagation()}>
+        <input
+          type="number"
+          inputMode="decimal"
+          min={min}
+          aria-label={`Quantity in ${unit}`}
+          value={draft ?? value}
+          onChange={(event) => setDraft(event.target.value)}
+          onFocus={(event) => event.target.select()}
+          onBlur={commit}
+          onKeyDown={(event) => event.key === 'Enter' && event.currentTarget.blur()}
+          className="w-12 bg-transparent text-right outline-none [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none"
+        />
+        <span className="text-xs font-medium">{unit}</span>
+      </label>
 
       <button
         onClick={handleIncrement}

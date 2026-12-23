@@ -1,20 +1,25 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import {
-  getPricingForecasts,
-  publishPrices,
-  getDemandForecasts,
+  getAdminOverview,
   getAlerts,
+  getPricingForecasts,
+  getPublishedPrices,
   getSettings,
+  publishPrices,
+  updateSettings,
 } from '../../lib/api';
 import { MLPriceForecast } from '../../types';
-import { API_BASE_URL } from '../../lib/api/client';
+import { API_DEMO_MODE, requestApi } from '../../lib/api/client';
+import { planDemoRoutes } from '../../lib/api/mock/demoRoutes';
 
-const ML_API_BASE = API_BASE_URL.replace(/\/api\/v1$/, '');
+export type PricingMode = 'ml_default' | 'late_data' | 'seasonal_fallback' | 'derived_premium' | 'baseline_fallback';
 
 export type LiveMLPriceForecast = MLPriceForecast & {
-  pricing_mode?: 'ml_default' | 'derived_premium' | 'baseline_fallback';
+  pricing_mode?: PricingMode;
   is_fallback?: boolean;
   is_stale?: boolean;
+  last_price_date?: string;
+  data_age_days?: number;
   source?: 'live_ml' | 'mock';
 };
 
@@ -50,77 +55,64 @@ export interface LiveDemandDashboardResponse {
   curve_points: LiveDemandCurvePoint[];
 }
 
-async function fetchLivePricingForecasts(): Promise<LiveMLPriceForecast[]> {
-  try {
-    const res = await fetch(`${ML_API_BASE}/api/v1/pricing/bands?hub_id=hub_blr_main`);
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    const payload = await res.json();
-    const isStale = Boolean(payload.is_stale);
+const toPaise = (rupees: unknown) => Math.round(Number(rupees) * 100);
 
-    return (payload.items || []).map((item: any): LiveMLPriceForecast => ({
-      crop_id: item.crop_id,
-      crop_name_en: item.crop_name_en,
-      crop_name_kn: item.crop_name_kn,
-      date: item.delivery_date,
-      // Convert INR/kg -> paise to match formatPriceRange & tooltip expectations
-      p10: Math.round(Number(item.p10) * 100),
-      p50: Math.round(Number(item.p50) * 100),
-      p90: Math.round(Number(item.p90) * 100),
-      current_published_low: Math.round(Number(item.published_low) * 100),
-      current_published_high: Math.round(Number(item.published_high) * 100),
-      confidence: Number(item.coverage_pct) / 100,
-      override_reason: item.override_reason ?? undefined,
-      trend: (item.sparkline_7d || []).map((pt: any) => ({
-        date: pt.date,
-        p50: Math.round(Number(pt.p50_inr_per_kg) * 100),
-      })),
-      pricing_mode: item.pricing_mode,
-      is_fallback: Boolean(item.is_fallback),
-      is_stale: isStale,
-      source: 'live_ml',
-    }));
-  } catch {
-    // Graceful fallback to existing prototype mock data when localhost:8001 is off
-    const mock = await getPricingForecasts();
-    return mock.map((m: MLPriceForecast) => ({ ...m, source: 'mock' }));
-  }
+async function fetchPricingForecasts(): Promise<LiveMLPriceForecast[]> {
+  if (API_DEMO_MODE) return (await getPricingForecasts()).map((forecast) => ({ ...forecast, source: 'mock' }));
+
+  const payload = await requestApi<{ is_stale?: boolean; items?: any[] }>('/pricing/bands?hub_id=hub_blr_main');
+  return (payload.items ?? []).map((item): LiveMLPriceForecast => ({
+    crop_id: item.crop_id,
+    crop_name_en: item.crop_name_en,
+    crop_name_kn: item.crop_name_kn,
+    date: item.delivery_date,
+    p10: toPaise(item.p10),
+    p50: toPaise(item.p50),
+    p90: toPaise(item.p90),
+    current_published_low: toPaise(item.published_low),
+    current_published_high: toPaise(item.published_high),
+    confidence: Number(item.coverage_pct) / 100,
+    override_reason: item.override_reason ?? undefined,
+    trend: (item.sparkline_7d ?? []).map((pt: any) => ({ date: pt.date, p50: toPaise(pt.p50_inr_per_kg) })),
+    pricing_mode: item.pricing_mode,
+    is_fallback: Boolean(item.is_fallback),
+    is_stale: Boolean(payload.is_stale),
+    last_price_date: item.last_price_date ?? undefined,
+    data_age_days: item.data_age_days ?? undefined,
+    source: 'live_ml',
+  }));
 }
 
-async function fetchLiveDemandDashboard(): Promise<LiveDemandDashboardResponse> {
-  try {
-    const res = await fetch(`${ML_API_BASE}/api/v1/demand/dashboard`);
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    const payload = await res.json();
-    return {
-      source: 'live_ml',
-      delivery_date: payload.delivery_date,
-      is_available: Boolean(payload.is_available),
-      forecasts: payload.forecasts || [],
-      curve_points: payload.curve_points || [],
-    };
-  } catch {
-    // Fallback if local ML API is not running
-    await getDemandForecasts().catch(() => []);
-    return {
-      source: 'mock',
-      is_available: false,
-      forecasts: [],
-      curve_points: [],
-    };
-  }
+async function fetchDemandDashboard(): Promise<LiveDemandDashboardResponse> {
+  if (API_DEMO_MODE) return { source: 'mock', is_available: false, forecasts: [], curve_points: [] };
+
+  const payload = await requestApi<Partial<LiveDemandDashboardResponse>>('/demand/dashboard');
+  return {
+    source: 'live_ml',
+    delivery_date: payload.delivery_date,
+    is_available: Boolean(payload.is_available),
+    forecasts: payload.forecasts ?? [],
+    curve_points: payload.curve_points ?? [],
+  };
 }
 
 export function usePricingForecasts() {
   return useQuery({
     queryKey: ['pricing_forecasts'],
-    queryFn: fetchLivePricingForecasts,
+    queryFn: fetchPricingForecasts,
+    retry: 1,
   });
+}
+
+export function usePublishedPrices() {
+  return useQuery({ queryKey: ['published_prices'], queryFn: getPublishedPrices });
 }
 
 export function useDemandForecasts() {
   return useQuery({
     queryKey: ['demand_forecasts'],
-    queryFn: fetchLiveDemandDashboard,
+    queryFn: fetchDemandDashboard,
+    retry: 1,
   });
 }
 
@@ -130,23 +122,37 @@ export function usePublishPrices() {
     mutationFn: publishPrices,
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['pricing_forecasts'] });
+      qc.invalidateQueries({ queryKey: ['published_prices'] });
       qc.invalidateQueries({ queryKey: ['crops'] });
     },
   });
 }
 
-export function useAlerts() {
+export function useAlerts(enabled = true) {
   return useQuery({
     queryKey: ['alerts'],
     queryFn: getAlerts,
-    refetchInterval: 5000,
+    enabled,
+    refetchInterval: 30_000,
   });
+}
+
+export function useAdminOverview() {
+  return useQuery({ queryKey: ['admin_overview'], queryFn: getAdminOverview, refetchInterval: 30_000 });
 }
 
 export function useSettings() {
   return useQuery({
     queryKey: ['settings'],
     queryFn: getSettings,
+  });
+}
+
+export function useUpdateSettings() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: updateSettings,
+    onSuccess: (settings) => qc.setQueryData(['settings'], settings),
   });
 }
 
@@ -180,15 +186,16 @@ export interface OptimizeRouteResponse {
   status: 'optimal' | 'partial' | 'infeasible' | 'empty';
   route_kind: string;
   hub_id: string;
-  osrm_source: string;
+  osrm_source: string; // "haversine_fallback": estimated without the road service
   eta_method: string;
   use_p90_buffer: boolean;
   vehicles_used: number;
   unassigned_stops: string[];
+  no_road_stops: string[]; // the unassigned stops that no road reaches
   routes: OptimizedRoute[];
 }
 
-export async function runRouteOptimization(payload: {
+export interface RoutePlanRequest {
   hub: { id: string; name: string; lat: number; lon: number };
   stops: {
     id: string;
@@ -206,14 +213,9 @@ export async function runRouteOptimization(payload: {
   day_of_week?: number;
   rainfall_mm?: number;
   use_p90_buffer?: boolean;
-}): Promise<OptimizeRouteResponse> {
-  const res = await fetch(`${ML_API_BASE}/api/v1/routing/optimize`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(payload),
-  });
-  if (!res.ok) {
-    throw new Error(`Routing API error: ${res.status}`);
-  }
-  return res.json();
+}
+
+export async function runRouteOptimization(payload: RoutePlanRequest): Promise<OptimizeRouteResponse> {
+  if (API_DEMO_MODE) return planDemoRoutes(payload);
+  return requestApi('/routing/optimize', 'POST', payload, { timeoutMs: 45_000 });
 }

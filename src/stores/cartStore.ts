@@ -1,4 +1,5 @@
 import { create } from 'zustand';
+import { persist } from 'zustand/middleware';
 import { Crop } from '../types';
 
 export interface CartItem {
@@ -9,25 +10,19 @@ export interface CartItem {
 interface CartState {
   items: Record<string, CartItem>; // crop_id -> CartItem
   deliverySlot: string;
-  paymentMode: 'PREPAID' | 'CREDIT' | 'UPI';
-  deliveryAddress: string;
   addItem: (crop: Crop, qty?: number) => void;
   updateQty: (cropId: string, qty: number) => void;
   removeItem: (cropId: string) => void;
   clearCart: () => void;
   setDeliverySlot: (slot: string) => void;
-  setPaymentMode: (mode: 'PREPAID' | 'CREDIT' | 'UPI') => void;
-  setDeliveryAddress: (address: string) => void;
-  getTotalPaise: () => { low: number; high: number };
   getItemCount: () => number;
   getTotalKg: () => number;
 }
 
-export const useCartStore = create<CartState>((set, get) => ({
+/** Kept in the browser, so a refresh does not empty the basket. Logging out clears it. */
+export const useCartStore = create<CartState>()(persist((set, get) => ({
   items: {},
   deliverySlot: '07:00-08:00',
-  paymentMode: 'PREPAID',
-  deliveryAddress: 'Udupi Upahar, 14th Main, HSR Layout Sector 4, Bengaluru - 560102',
 
   addItem: (crop: Crop, qty?: number) => {
     const existing = get().items[crop.id];
@@ -74,8 +69,6 @@ export const useCartStore = create<CartState>((set, get) => ({
   },
 
   setDeliverySlot: (slot: string) => set({ deliverySlot: slot }),
-  setPaymentMode: (paymentMode) => set({ paymentMode }),
-  setDeliveryAddress: (deliveryAddress) => set({ deliveryAddress }),
 
   getTotalPaise: () => {
     const items = Object.values(get().items);
@@ -95,4 +88,4 @@ export const useCartStore = create<CartState>((set, get) => ({
   getTotalKg: () => {
     return Object.values(get().items).reduce((sum, item) => sum + item.qty_kg, 0);
   },
-}));
+}), { name: 'krishilink_cart' }));

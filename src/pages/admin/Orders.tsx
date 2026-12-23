@@ -1,151 +1,165 @@
 import React, { useState } from 'react';
-import { useOrders } from '../../features/orders/hooks';
-import { DataTable, Column } from '../../components/common/DataTable';
-import { Order } from '../../types';
+import { CallButton } from '../../components/call/CallButton';
+import { DataTable, type Column } from '../../components/common/DataTable';
+import { ErrorState } from '../../components/common/ErrorState';
+import { Notice } from '../../components/common/Notice';
 import { StatusBadge } from '../../components/common/StatusBadge';
+import { inputClass, TextField } from '../../components/forms/Field';
+import { FormDialog } from '../../components/forms/FormDialog';
 import { Button } from '../../components/ui/button';
-import { Dialog, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from '../../components/ui/dialog';
-import { formatPaiseToRupees, formatDate } from '../../lib/format';
-import { AlertCircle, Check, Eye } from 'lucide-react';
+import { useAdminOrders, useAllocateOrder, useCancelOrderAsAdmin } from '../../features/orders/hooks';
+import { formatDate, formatPaiseToRupees } from '../../lib/format';
+import { lineTotals, orderStatusText, slotLabel } from '../../lib/orderText';
+import { Order } from '../../types';
+
+const shortId = (id: string) => id.slice(0, 8);
+const orderedKg = (order: Order) => order.items.reduce((sum, item) => sum + item.qty_kg, 0);
+const canChange = (order: Order) => order.status === 'PLACED' || order.status === 'CONFIRMED';
+
+const OrderForm: React.FC<{ order: Order; onClose: () => void; onSaved: (message: string) => void }> = ({ order, onClose, onSaved }) => {
+  const allocate = useAllocateOrder();
+  const cancel = useCancelOrderAsAdmin();
+  const editable = canChange(order);
+  const [weights, setWeights] = useState<Record<string, string>>(() =>
+    Object.fromEntries(order.items.map((item) => [item.crop_id, String(order.status === 'PLACED' ? item.qty_kg : item.confirmed_kg ?? item.qty_kg)])));
+  const [reference, setReference] = useState(order.payment_reference ?? '');
+  const [askCancel, setAskCancel] = useState(false);
+  const paid = !!order.payment_reference || order.payment_status === 'SUCCESS';
+  const total = order.items.reduce((sum, item) => sum + Math.round(Number(weights[item.crop_id]) * lineTotals(item, order.status).price), 0);
+
+  const submit = () => {
+    if (!editable) return onClose();
+    allocate.mutate(
+      {
+        id: order.id,
+        items: order.items.map((item) => ({ crop_id: item.crop_id, confirmed_kg: Number(weights[item.crop_id]) })),
+        payment_reference: paid ? undefined : reference.trim(),
+      },
+      { onSuccess: () => { onSaved(`Order ${shortId(order.id)} confirmed. It can now be planned in Dispatch.`); onClose(); } },
+    );
+  };
+
+  return (
+    <FormDialog
+      title={`${order.buyer_name ?? 'Order'} · ${shortId(order.id)}`}
+      description={`${formatDate(order.delivery_date)}, ${slotLabel(order.slot)} · ${order.address}`}
+      submitLabel={!editable ? 'Done' : order.status === 'PLACED' ? 'Confirm order' : 'Save weights'}
+      save={{ isPending: allocate.isPending || cancel.isPending, error: allocate.error ?? cancel.error }}
+      onSubmit={submit}
+      onClose={onClose}
+      extraAction={editable && (askCancel ? (
+        <Button type="button" variant="destructive" disabled={cancel.isPending} onClick={() => cancel.mutate(order.id, { onSuccess: () => { onSaved(`Order ${shortId(order.id)} cancelled.`); onClose(); } })}>
+          Yes, cancel this order
+        </Button>
+      ) : (
+        <Button type="button" variant="ghost" className="text-red-600" onClick={() => setAskCancel(true)}>Cancel order</Button>
+      ))}
+    >
+      <div className="flex items-center justify-between gap-3">
+        <StatusBadge status={orderStatusText(order.status).label} variant={orderStatusText(order.status).tone} />
+        <CallButton size="sm" variant="outline" name={order.buyer_name} phone={order.buyer_phone} label="Call buyer" />
+      </div>
+      <ul className="divide-y divide-slate-100 dark:divide-slate-800 rounded-xl border border-slate-200 dark:border-slate-700">
+        {order.items.map((item) => {
+          const line = lineTotals(item, order.status);
+          return (
+            <li key={item.crop_id} className="p-3 flex items-center justify-between gap-3 text-sm">
+              <div>
+                <p className="font-bold">{item.crop?.name_en ?? item.crop_name}</p>
+                <p className="text-slate-500">Ordered {item.qty_kg} kg at {formatPaiseToRupees(line.price)}/kg</p>
+              </div>
+              {editable ? (
+                <label className="flex items-center gap-2 shrink-0">
+                  <input
+                    type="number" min={0} max={item.qty_kg} step="0.1" required aria-label={`Confirmed kg of ${item.crop?.name_en ?? item.crop_name}`}
+                    value={weights[item.crop_id]}
+                    onChange={(event) => setWeights((all) => ({ ...all, [item.crop_id]: event.target.value }))}
+                    className={`${inputClass} !w-24 text-right`}
+                  />
+                  kg
+                </label>
+              ) : <span className="font-bold">{line.kg} kg</span>}
+            </li>
+          );
+        })}
+      </ul>
+      <p className="flex justify-between text-sm">
+        <span className="text-slate-500">{editable ? 'Produce at these weights' : 'Total with delivery'}</span>
+        <span className="font-black">{formatPaiseToRupees(editable ? total : order.total)}</span>
+      </p>
+      {paid
+        ? <p className="text-sm text-slate-500">Paid{order.payment_reference ? `, reference ${order.payment_reference}` : ''}.</p>
+        : editable && (
+          <TextField
+            label="Payment reference" required minLength={6} maxLength={80} value={reference} onChange={setReference}
+            hint={`Check that ${formatPaiseToRupees(order.total)} has arrived, then write the UPI or bank reference.`}
+          />
+        )}
+    </FormDialog>
+  );
+};
 
 export const Orders: React.FC = () => {
-  const { data: orders = [], isLoading } = useOrders();
-  const [selectedOrder, setSelectedOrder] = useState<Order | null>(null);
-  const [allocationSaved, setAllocationSaved] = useState(false);
+  const { data: orders = [], isLoading, error, refetch } = useAdminOrders();
+  const [open, setOpen] = useState<Order | null>(null);
+  const [onlyWaiting, setOnlyWaiting] = useState(false);
+  const [message, setMessage] = useState('');
+  const waiting = orders.filter((order) => order.status === 'PLACED');
 
   const columns: Column<Order>[] = [
     {
-      header: 'Order ID',
-      accessorKey: 'id',
-      cell: (o) => <span className="font-mono font-bold">#{o.id}</span>,
-      sortable: true,
+      header: 'Buyer', accessorKey: 'buyer_name', sortable: true,
+      cell: (order) => <><p className="font-bold">{order.buyer_name}</p><p className="text-xs text-slate-500">#{shortId(order.id)}</p></>,
     },
     {
-      header: 'Buyer Business',
-      cell: (o) => (
-        <div>
-          <p className="font-bold text-slate-900 dark:text-white">{o.buyer?.business_name || o.address}</p>
-          <p className="text-[11px] text-slate-400">{o.slot} · {formatDate(o.created_at)}</p>
+      header: 'Delivery', accessorKey: 'delivery_date', sortable: true,
+      cell: (order) => <><p>{formatDate(order.delivery_date)}</p><p className="text-xs text-slate-500">{slotLabel(order.slot)}</p></>,
+    },
+    {
+      header: 'Produce',
+      cell: (order) => (
+        <div className="max-w-xs">
+          <p className="font-semibold">{orderedKg(order)} kg</p>
+          <p className="text-xs text-slate-500 line-clamp-1">{order.items.map((item) => item.crop?.name_en ?? item.crop_name).join(', ')}</p>
         </div>
       ),
     },
+    { header: 'Total', accessorKey: 'total', sortable: true, cell: (order) => <span className="font-bold">{formatPaiseToRupees(order.total)}</span> },
     {
-      header: 'Items',
-      cell: (o) => (
-        <span className="font-semibold">
-          {o.items.length} crops ({o.items.reduce((s, it) => s + it.qty_kg, 0)} kg)
-        </span>
-      ),
+      header: 'Payment', accessorKey: 'payment_status',
+      cell: (order) => (order.payment_status === 'SUCCESS' ? 'Paid' : order.status === 'CANCELLED' ? 'None' : <span className="font-semibold text-amber-700 dark:text-amber-400">Not confirmed</span>),
     },
+    { header: 'Status', accessorKey: 'status', sortable: true, cell: (order) => <StatusBadge status={orderStatusText(order.status).label} variant={orderStatusText(order.status).tone} /> },
     {
-      header: 'Total Value',
-      accessorKey: 'total',
-      cell: (o) => <span className="font-black text-primary">{formatPaiseToRupees(o.total)}</span>,
-      sortable: true,
-    },
-    {
-      header: 'Payment',
-      accessorKey: 'payment_mode',
-      cell: (o) => <span className="text-xs font-bold uppercase">{o.payment_mode}</span>,
-    },
-    {
-      header: 'Status',
-      cell: (o) => <StatusBadge status={o.status} variant="info" />,
-    },
-    {
-      header: 'Allocation',
-      cell: (o) => (
-        <Button
-          size="sm"
-          variant="outline"
-          onClick={() => {
-            setSelectedOrder(o);
-            setAllocationSaved(false);
-          }}
-          className="text-xs font-bold"
-        >
-          <Eye className="h-3.5 w-3.5 mr-1" />
-          <span>Manage Allocation</span>
-        </Button>
-      ),
+      header: '',
+      cell: (order) => <div className="text-right"><Button size="sm" variant={order.status === 'PLACED' ? 'default' : 'outline'} onClick={() => setOpen(order)}>{order.status === 'PLACED' ? 'Confirm' : 'Open'}</Button></div>,
     },
   ];
 
-  return (
-    <div className="space-y-6">
-      <div>
-        <h2 className="text-2xl font-black text-slate-900 dark:text-white tracking-tight">
-          Commercial Orders & Produce Allocation
-        </h2>
-        <p className="text-xs text-slate-500 mt-1">
-          Review buyer bulk orders, manage substitute suggestions, and confirm daily volume allocations.
-        </p>
-      </div>
+  if (error && orders.length === 0) return <ErrorState title="Could not load orders" message={error.message} onRetry={() => refetch()} />;
 
+  return (
+    <div className="space-y-5">
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <h2 className="text-2xl font-black tracking-tight">Orders</h2>
+          <p className="text-sm text-slate-500 mt-1">Confirm the payment and the weights. The order then moves to Dispatch.</p>
+        </div>
+        <label className="flex items-center gap-2 text-sm font-semibold min-h-[40px]">
+          <input type="checkbox" checked={onlyWaiting} onChange={(event) => setOnlyWaiting(event.target.checked)} className="h-4 w-4 accent-primary" />
+          Only orders waiting for confirmation ({waiting.length})
+        </label>
+      </div>
+      {message && <Notice tone="success" onClose={() => setMessage('')}>{message}</Notice>}
       <DataTable
-        data={orders}
+        data={onlyWaiting ? waiting : orders}
         columns={columns}
-        searchKey="id"
-        searchPlaceholder="Search by order id..."
         isLoading={isLoading}
+        searchText={(order) => [order.id, order.buyer_name, order.address].join(' ')}
+        searchPlaceholder="Search buyer or order number"
         filename="orders.csv"
       />
-
-      {/* Allocation & Substitute Dialog */}
-      <Dialog open={!!selectedOrder} onOpenChange={(open) => !open && setSelectedOrder(null)}>
-        {selectedOrder && (
-          <div>
-            <DialogHeader>
-              <DialogTitle>Order Produce Allocation · #{selectedOrder.id}</DialogTitle>
-              <DialogDescription>
-                Compare ordered kg against morning hub harvest arrivals. Substitutes will notify the buyer.
-              </DialogDescription>
-            </DialogHeader>
-
-            <div className="space-y-3 my-4">
-              {selectedOrder.items.map((it) => (
-                <div
-                  key={it.crop_id}
-                  className="p-3 rounded-xl border border-slate-200 dark:border-slate-800 flex items-center justify-between text-xs"
-                >
-                  <div>
-                    <h5 className="font-bold text-slate-900 dark:text-white">
-                      {it.crop?.name_en || it.crop_id}
-                    </h5>
-                    <p className="text-slate-500">Ordered: {it.qty_kg} kg</p>
-                    {it.substitute_suggestions && (
-                      <p className="text-[11px] text-blue-600 font-semibold mt-0.5">
-                        Suggested substitutes: {it.substitute_suggestions.join(', ')}
-                      </p>
-                    )}
-                  </div>
-
-                  <div className="flex items-center gap-2">
-                    <span className="text-slate-500">Confirmed kg:</span>
-                    <input
-                      type="number"
-                      defaultValue={it.confirmed_kg || it.qty_kg}
-                      className="w-20 rounded-lg border border-slate-300 p-1.5 text-center font-bold dark:bg-slate-800"
-                    />
-                  </div>
-                </div>
-              ))}
-            </div>
-
-            <DialogFooter>
-              <Button
-                onClick={() => {
-                  setAllocationSaved(true);
-                  setTimeout(() => setSelectedOrder(null), 1200);
-                }}
-                className="w-full sm:w-auto font-bold bg-primary hover:bg-primary-700"
-              >
-                {allocationSaved ? 'Allocations Confirmed ✓' : 'Save Allocation'}
-              </Button>
-            </DialogFooter>
-          </div>
-        )}
-      </Dialog>
+      {open && <OrderForm order={open} onClose={() => setOpen(null)} onSaved={setMessage} />}
     </div>
   );
 };

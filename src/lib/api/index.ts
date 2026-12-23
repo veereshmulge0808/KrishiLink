@@ -1,5 +1,10 @@
 import { mockDb } from './mock/db';
 import { delay, ApiError, API_DEMO_MODE, requestApi } from './client';
+import { currentPosition } from '../currentPosition';
+import { getIstDateString, parseTimestamp } from '../format';
+import { getMyBuyerProfile } from './accounts';
+import { offlineQueue } from '../offlineQueue';
+import { unitPrice } from '../orderText';
 import { mockRealtime } from '../realtime/mockRealtime';
 import { calculateDistanceKm } from '../geo';
 import { resolveCropEmoji } from '../../components/crop/CropIcon';
@@ -15,10 +20,11 @@ import {
   StockStatus,
   TransferRequest,
   MLPriceForecast,
-  MLDemandForecast,
   FarmerSettlement,
-  AlertItem,
 } from '../../types';
+
+export * from './accounts';
+export * from './admin';
 
 type Thresholds = {
   default_min_kg: number;
@@ -64,7 +70,7 @@ function toCrop(row: CatalogCrop): Crop {
       low: 0,
       high: 0,
       currency: 'INR_PAISE_PER_KG',
-      date: new Date().toISOString().slice(0, 10),
+      date: getIstDateString(),
     },
     has_live_price: hasLivePrice,
     price_is_indicative: priceIsIndicative,
@@ -85,10 +91,10 @@ type HubResponse = Omit<Hub, 'location' | 'address' | 'capacity_kg'> & {
 };
 
 function toHub({ lat, lng, address, capacity_kg, ...hub }: HubResponse): Hub {
-  if (lat == null || lng == null || address == null || capacity_kg == null) {
-    throw new ApiError('HUB_DETAILS_UNAVAILABLE', `Hub details are incomplete for ${hub.name}`);
+  if (lat == null || lng == null) {
+    throw new ApiError('HUB_DETAILS_UNAVAILABLE', `${hub.name} has no map location. Add one in the hub's details.`);
   }
-  return { ...hub, location: { lat, lng }, address, capacity_kg };
+  return { ...hub, location: { lat, lng }, address: address ?? '', capacity_kg: capacity_kg ?? 0 };
 }
 
 type ListingResponse = Omit<FarmerListing, 'ready_by' | 'min_kg_applied'> & {
@@ -102,8 +108,7 @@ const farmTime = new Intl.DateTimeFormat('en-IN', {
 
 function formatFarmClock(raw: string | null | undefined): string {
   if (!raw) return '';
-  const timestamp = /(?:Z|[+-]\d\d:\d\d)$/.test(raw) ? raw : `${raw}Z`;
-  const date = new Date(timestamp);
+  const date = parseTimestamp(raw);
   if (Number.isNaN(date.getTime())) return '';
   return farmTime.format(date);
 }
@@ -116,11 +121,6 @@ function toListing(row: ListingResponse, crop?: Crop): FarmerListing {
     min_kg_applied: row.min_kg_applied ?? 20,
     crop,
   };
-}
-
-function getIstDateString(offsetDays = 0): string {
-  return new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Kolkata' })
-    .format(new Date(Date.now() + offsetDays * 86_400_000));
 }
 
 function listingSchedule(readyBy?: string, listingDate?: string) {
@@ -153,17 +153,21 @@ function tripAction(id: string, action: string) {
   return requestApi<{ status: string }>(`/trips/${encodeURIComponent(id)}/${action}`, 'POST');
 }
 
-type SettlementResponse = Omit<FarmerSettlement, 'status' | 'farmer_name' | 'paid_at'> & {
+type SettlementResponse = Omit<FarmerSettlement, 'status' | 'farmer_name' | 'paid_at' | 'utr' | 'upi_id'> & {
   status: 'DRAFT' | 'APPROVED' | 'PAID';
   farmer_name: string | null;
   paid_at: string | null;
+  utr: string | null;
+  upi_id: string | null;
 };
 
-function toSettlement({ status, farmer_name, paid_at, ...settlement }: SettlementResponse): FarmerSettlement {
+function toSettlement({ status, farmer_name, paid_at, utr, upi_id, ...settlement }: SettlementResponse): FarmerSettlement {
   return {
     ...settlement,
     farmer_name: farmer_name ?? '',
     paid_at: paid_at ?? undefined,
+    utr: utr ?? undefined,
+    upi_id: upi_id ?? undefined,
     status: status === 'DRAFT' ? 'DUE' : status,
   };
 }
@@ -173,13 +177,8 @@ async function getSettlementStatements(path: string): Promise<FarmerSettlement[]
   return items.map(toSettlement);
 }
 
-function stopAction(tripId: string, stopId: string, action: string, body: unknown) {
-  return requestApi<{ status: string }>(
-    `/trips/${encodeURIComponent(tripId)}/stops/${encodeURIComponent(stopId)}/${action}`,
-    'POST',
-    body,
-  );
-}
+const stopPath = (tripId: string, stopId: string, action: string) =>
+  `/trips/${encodeURIComponent(tripId)}/stops/${encodeURIComponent(stopId)}/${action}`;
 
 // ==================== 1. CATALOG & CROPS ====================
 
@@ -371,19 +370,18 @@ export async function getTodayPrices(): Promise<{ crop_id: string; price: any }[
 
 // ==================== 2. BUYER ENDPOINTS ====================
 
-type BuyerOrderRecord = Omit<Order, 'location'> & {
-  location: Order['location'] | null;
+type BuyerOrderRecord = Omit<Order, 'payment_upi_id'> & {
   delivery_code?: string | null;
+  payment_upi_id?: string | null;
 };
 
-function presentBuyerOrder(record: BuyerOrderRecord, crops: Crop[]): Order {
-  // Checkout and history do not use map coordinates. Tracking stays disabled
-  // until the screen can represent an order with no verified coordinates.
+function presentBuyerOrder({ delivery_code, payment_upi_id, ...record }: BuyerOrderRecord, crops: Crop[]): Order {
   return {
     ...record,
-    delivery_otp: record.delivery_code ?? undefined,
+    delivery_otp: delivery_code ?? undefined,
+    payment_upi_id: payment_upi_id ?? undefined,
     items: record.items.map((item) => ({ ...item, crop: crops.find((crop) => crop.id === item.crop_id) })),
-  } as Order;
+  };
 }
 
 export async function createOrder(data: {
@@ -411,8 +409,7 @@ export async function createOrder(data: {
     const crop = mockDb.crops.find((c) => c.id === it.crop_id);
     if (!crop) throw new ApiError('NOT_FOUND', `Crop ${it.crop_id} not found`);
 
-    // Lock price at confirmation: min(high, low + margin)
-    const lockedPrice = crop.price.low + Math.round((crop.price.high - crop.price.low) * 0.4);
+    const lockedPrice = unitPrice(crop);
     totalPaise += lockedPrice * it.qty_kg;
 
     // Simulate occasional partial fulfillment for French beans
@@ -437,6 +434,8 @@ export async function createOrder(data: {
     };
   });
 
+  const buyer = await getMyBuyerProfile();
+  const deliveryFee = data.items.reduce((sum, item) => sum + item.qty_kg, 0) * buyer.delivery_fee_per_kg;
   const orderId = 'order_' + Math.floor(100 + Math.random() * 900);
   const newOrder: Order = {
     id: orderId,
@@ -447,8 +446,10 @@ export async function createOrder(data: {
     payment_status: 'SUCCESS',
     status: 'CONFIRMED',
     items: processedItems,
-    total: totalPaise,
-    address: data.address || 'Udupi Upahar, 14th Main, HSR Layout, Bengaluru',
+    subtotal: totalPaise,
+    delivery_fee: deliveryFee,
+    total: totalPaise + deliveryFee,
+    address: data.address || buyer.address || '',
     location: { lat: 12.9116, lng: 77.6389 },
     created_at: new Date().toISOString(),
     delivery_otp: Math.floor(1000 + Math.random() * 9000).toString(),
@@ -500,12 +501,30 @@ export async function getOrderById(id: string): Promise<Order> {
 }
 
 export async function cancelOrder(id: string): Promise<{ success: boolean }> {
-  if (!API_DEMO_MODE) throw new ApiError('UNAVAILABLE', 'This operation is unavailable in live mode');
+  if (!API_DEMO_MODE) {
+    await requestApi(`/orders/${encodeURIComponent(id)}/cancel`, 'POST');
+    return { success: true };
+  }
   await delay(200);
   const order = mockDb.orders.find((o) => o.id === id);
   if (!order) throw new ApiError('NOT_FOUND', 'Order not found');
   order.status = 'CANCELLED';
   return { success: true };
+}
+
+/** A new code for the buyer to give the driver. The previous code stops working. */
+export async function requestDeliveryCode(id: string): Promise<string> {
+  if (!API_DEMO_MODE) {
+    const { delivery_code } = await requestApi<{ delivery_code: string }>(
+      `/orders/${encodeURIComponent(id)}/delivery-code`, 'POST',
+    );
+    return delivery_code;
+  }
+  await delay(150);
+  const order = mockDb.orders.find((o) => o.id === id);
+  if (!order) throw new ApiError('NOT_FOUND', 'Order not found');
+  order.delivery_otp ??= String(Math.floor(1000 + Math.random() * 9000));
+  return order.delivery_otp;
 }
 
 export async function getOrderTracking(id: string) {
@@ -518,7 +537,7 @@ export async function getOrderTracking(id: string) {
       destination: TripStop['location'] | null;
       eta_minutes: number | null;
       trip_id?: string;
-      route_polyline?: Trip['route_polyline'];
+      route_polyline?: Trip['route_polyline'] | null;
       delivery_otp?: string;
     }>(`/orders/${encodeURIComponent(id)}/tracking`);
   }
@@ -541,33 +560,6 @@ export async function getOrderTracking(id: string) {
     route_polyline: trip.route_polyline,
     delivery_otp: order.delivery_otp,
     trip_id: trip.id,
-  };
-}
-
-export async function confirmDelivery(
-  orderId: string,
-  data: { otp: string; items: any[]; feedback?: string }
-): Promise<{ success: boolean; status: string }> {
-  if (!API_DEMO_MODE) throw new ApiError('UNAVAILABLE', 'This operation is unavailable in live mode');
-  await delay(300);
-  const order = mockDb.orders.find((o) => o.id === orderId);
-  if (!order) throw new ApiError('NOT_FOUND', 'Order not found');
-
-  order.status = 'DELIVERED';
-  return { success: true, status: 'DELIVERED' };
-}
-
-export async function requestMaskedCall(data: {
-  order_id?: string;
-  trip_id?: string;
-  target: 'driver' | 'farmer' | 'buyer' | 'ops';
-}): Promise<{ call_id: string; status: string; bridge_number: string }> {
-  if (!API_DEMO_MODE) throw new ApiError('UNAVAILABLE', 'This operation is unavailable in live mode');
-  await delay(400);
-  return {
-    call_id: 'call_' + Math.random().toString(36).substring(2, 8),
-    status: 'CONNECTING',
-    bridge_number: '+918045678900',
   };
 }
 
@@ -655,7 +647,7 @@ export async function createFarmerListing(data: {
     crop_id: data.crop_id,
     est_kg: data.est_kg,
     ready_by: data.ready_by,
-    listing_date: data.listing_date || '2026-11-20',
+    listing_date: data.listing_date || getIstDateString(1),
     status: isEligible ? 'ELIGIBLE' : 'INELIGIBLE',
     min_kg_applied: minKg,
     message_en: isEligible
@@ -722,22 +714,48 @@ export async function deleteFarmerListing(id: string): Promise<{ success: boolea
   return { success: true };
 }
 
-export async function getFarmerPickup(farmerId = 'u_farmer_1') {
-  if (!API_DEMO_MODE) throw new ApiError('UNAVAILABLE', 'This operation is unavailable in live mode');
-  await delay(180);
-  // Find trip 1 which picks up from farmer 1
-  const trip = mockDb.trips[0];
-  const stop = trip.stops.find((s) => s.farmer_id === farmerId);
+export interface FarmerPickup {
+  status: TripStop['status'];
+  trip_id: string;
+  trip_status: Trip['status'];
+  location: TripStop['location'];
+  crop_name: string | null;
+  crop_name_kn: string | null;
+  expected_kg: number | null;
+  stops_before: number; // stops the vehicle still makes before this farm
+  driver: { name: string | null; phone: string | null };
+  vehicle: { reg_no: string | null; type: string | null };
+  driver_location: Trip['current_location'] | null;
+  destination_hub: string | null;
+  eta: string; // clock time, or empty when no time is planned
+}
 
+/** The farmer's next pickup, or null when no vehicle has been assigned. */
+export async function getFarmerPickup(farmerId = 'u_farmer_1'): Promise<FarmerPickup | null> {
+  if (!API_DEMO_MODE) {
+    const pickup = await requestApi<Omit<FarmerPickup, 'eta'> & { eta: string | null } | { status: 'NO_ACTIVE_PICKUP' }>(
+      '/farmers/me/pickup',
+    );
+    return pickup.status === 'NO_ACTIVE_PICKUP' ? null : { ...pickup, eta: formatFarmClock(pickup.eta) };
+  }
+  await delay(180);
+  const trip = mockDb.trips.find((t) => t.stops.some((s) => s.farmer_id === farmerId && s.status !== 'COMPLETED'));
+  const stop = trip?.stops.find((s) => s.farmer_id === farmerId);
+  if (!trip || !stop) return null;
   return {
+    status: stop.status,
     trip_id: trip.id,
     trip_status: trip.status,
-    driver: trip.driver,
-    vehicle: trip.vehicle,
-    driver_location: trip.current_location,
-    eta_minutes: trip.eta_minutes,
-    stop,
-    route_polyline: trip.route_polyline,
+    location: stop.location,
+    crop_name: null,
+    crop_name_kn: null,
+    expected_kg: stop.expected_kg,
+    stops_before: trip.stops.filter((s) => s.seq < stop.seq && !['COMPLETED', 'SKIPPED'].includes(s.status)).length,
+    driver: { name: trip.driver?.name ?? null, phone: trip.driver?.phone ?? null },
+    vehicle: { reg_no: trip.vehicle?.reg_no ?? null, type: trip.vehicle?.type ?? null },
+    driver_location: trip.current_location ?? null,
+    destination_hub: mockDb.hubs.find((h) => h.id === trip.hub_id)?.name ?? null,
+    eta: stop.eta,
   };
 }
 
@@ -749,13 +767,15 @@ export async function getFarmerPayments(farmerId = 'u_farmer_1'): Promise<Farmer
 
 // ==================== 4. DRIVER ENDPOINTS ====================
 
-export async function getDriverTrips(driverId = 'u_driver_1'): Promise<Trip[]> {
+const FINISHED_TRIPS: Trip['status'][] = ['RETURNED', 'CLOSED', 'CANCELLED'];
+
+/** The signed-in driver's trips: unfinished ones, or finished ones for the history. */
+export async function getDriverTrips(active = true): Promise<Trip[]> {
   if (!API_DEMO_MODE) {
-    const rows = await requestApi<{ id: string }[]>('/driver/me/trips');
-    return Promise.all(rows.map(({ id }) => getDriverTripById(id)));
+    return (await requestApi<TripRecord[]>(`/driver/me/trips?active=${active}`)).map(presentTrip);
   }
   await delay(200);
-  return mockDb.trips.filter((t) => t.driver_id === driverId);
+  return mockDb.trips.filter((t) => t.driver_id === 'u_driver_1' && FINISHED_TRIPS.includes(t.status) !== active);
 }
 
 export async function getDriverTripById(id: string): Promise<Trip> {
@@ -766,28 +786,63 @@ export async function getDriverTripById(id: string): Promise<Trip> {
   return trip;
 }
 
-type TripRecord = Pick<Trip, 'id' | 'type' | 'status' | 'driver_id' | 'vehicle_id' | 'vehicle'> & {
-  origin_hub_id?: string;
-  dest_hub_id?: string;
+type TripRecord = Pick<Trip, 'id' | 'type' | 'status' | 'driver_id' | 'vehicle_id' | 'vehicle' | 'driver'> & {
+  origin_hub_id?: string | null;
+  dest_hub_id?: string | null;
   created_at: string;
-  planned_start?: string;
-  started_at?: string;
-  ended_at?: string;
-  stops: (TripStop & { buyer_order_id?: string; skip_reason?: string; crop_id?: string })[];
+  planned_start?: string | null;
+  started_at?: string | null;
+  ended_at?: string | null;
+  origin?: { name: string } | null;
+  destination?: { name: string } | null;
+  current_location?: Trip['current_location'] | null;
+  hub_receipts?: { kg_hub: number }[];
+  stops: (Omit<TripStop, 'name' | 'address' | 'eta' | 'expected_kg'> & {
+    name: string | null;
+    address: string | null;
+    eta: string | null;
+    expected_kg: number | null;
+    buyer_order_id?: string | null;
+    skip_reason?: string | null;
+  })[];
 };
 
+const istDay = (timestamp: string) =>
+  new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Kolkata' })
+    .format(parseTimestamp(timestamp));
+
 function presentTrip(record: TripRecord): Trip {
-  const stops = record.stops.map((stop) => ({
-    ...stop, trip_id: record.id, name: stop.name || 'Stop details unavailable',
-    address: stop.address ?? '', eta: stop.eta ?? '',
-    order_id: stop.buyer_order_id, skipped_reason: stop.skip_reason,
+  const stops = record.stops.map((stop, index): TripStop => ({
+    ...stop,
+    trip_id: record.id,
+    seq: index + 1,
+    name: stop.name || 'Name not recorded',
+    address: stop.address ?? '',
+    eta: formatFarmClock(stop.eta),
+    expected_kg: stop.expected_kg ?? 0,
+    order_id: stop.buyer_order_id ?? undefined,
+    skipped_reason: stop.skip_reason ?? undefined,
   }));
+  const collected = stops.flatMap((stop) => stop.receipt_lines ?? []).reduce((sum, line) => sum + line.kg_received, 0);
+  const weighed = record.hub_receipts?.length
+    ? record.hub_receipts.reduce((sum, row) => sum + row.kg_hub, 0)
+    : undefined;
   return {
-    ...record, stops, hub_id: record.dest_hub_id ?? record.origin_hub_id ?? '',
-    date: (record.planned_start ?? record.created_at).slice(0, 10),
-    start_time: record.started_at, end_time: record.ended_at,
-    total_planned_kg: stops.reduce((sum, stop) => sum + (stop.expected_kg ?? 0), 0),
-    total_actual_kg: stops.flatMap((stop) => stop.receipt_lines ?? []).reduce((sum, line) => sum + line.kg_received, 0),
+    ...record,
+    stops,
+    hub_id: record.dest_hub_id ?? record.origin_hub_id ?? '',
+    date: istDay(record.planned_start ?? record.created_at),
+    start_time: record.started_at ?? undefined,
+    end_time: record.ended_at ?? undefined,
+    current_location: record.current_location ?? undefined,
+    origin_name: record.origin?.name,
+    destination_name: record.destination?.name,
+    total_planned_kg: stops.reduce((sum, stop) => sum + stop.expected_kg, 0),
+    total_actual_kg: collected,
+    hub_weighed_kg: weighed,
+    variance_percent: weighed != null && collected > 0
+      ? Math.round(((weighed - collected) / collected) * 1000) / 10
+      : undefined,
     route_polyline: [],
   };
 }
@@ -820,22 +875,11 @@ export async function startTrip(id: string): Promise<{ status: string }> {
 export async function arriveAtStop(
   tripId: string,
   stopId: string,
-  _coords?: { lat: number; lng: number }
 ): Promise<{ stop_status: string }> {
   if (!API_DEMO_MODE) {
-    const coords = _coords ?? await new Promise<{ lat: number; lng: number }>((resolve, reject) => {
-      if (!navigator.geolocation) {
-        reject(new ApiError('LOCATION_REQUIRED', 'Device location is unavailable'));
-        return;
-      }
-      navigator.geolocation.getCurrentPosition(
-        ({ coords }) => resolve({ lat: coords.latitude, lng: coords.longitude }),
-        () => reject(new ApiError('LOCATION_REQUIRED', 'Allow device location to record arrival')),
-        { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 },
-      );
-    });
-    const result = await stopAction(tripId, stopId, 'arrive', coords);
-    return { stop_status: result.status };
+    const coords = await currentPosition();
+    await offlineQueue.send('Arrival', stopPath(tripId, stopId, 'arrive'), coords, { id: stopId, status: 'ARRIVED' });
+    return { stop_status: 'ARRIVED' };
   }
   await delay(200);
   const trip = mockDb.trips.find((t) => t.id === tripId);
@@ -857,10 +901,12 @@ export async function submitPickupReceipt(
       throw new ApiError('RECEIPT_EVIDENCE_REQUIRED', 'Record the measured grade and farmer confirmation for the assigned crop');
     }
     const { crop_id, kg_received, grade } = data.lines[0];
-    await stopAction(tripId, stopId, 'receipt', { crop_id, kg_received, grade, farmer_confirmed: true,
-                                                  client_event_id: data.client_event_id });
-    const stop = await stopAction(tripId, stopId, 'complete-pickup', undefined);
-    return { success: true, stop_status: stop.status };
+    const label = `Pickup of ${kg_received} kg`;
+    await offlineQueue.send(label, stopPath(tripId, stopId, 'receipt'), {
+      crop_id, kg_received, grade, farmer_confirmed: true, client_event_id: data.client_event_id,
+    });
+    await offlineQueue.send(label, stopPath(tripId, stopId, 'complete-pickup'), undefined, { id: stopId, status: 'COMPLETED' });
+    return { success: true, stop_status: 'COMPLETED' };
   }
   await delay(350);
   const trip = mockDb.trips.find((t) => t.id === tripId);
@@ -885,9 +931,13 @@ export async function submitPickupReceipt(
 export async function submitDelivery(
   tripId: string,
   stopId: string,
-  _data: { otp: string; rejected_kg?: number; reason?: string }
+  data: { otp: string; items: { crop_id: string; received_kg: number; rejected_kg: number; reason?: string }[] }
 ) {
-  if (!API_DEMO_MODE) throw new ApiError('UNAVAILABLE', 'This operation is unavailable in live mode');
+  if (!API_DEMO_MODE) {
+    // Not saved for later: the buyer is waiting, and only the server can check the code.
+    await requestApi(stopPath(tripId, stopId, 'deliver'), 'POST', data);
+    return { success: true, stop_status: 'COMPLETED' };
+  }
   await delay(300);
   const trip = mockDb.trips.find((t) => t.id === tripId);
   const stop = trip?.stops.find((s) => s.id === stopId);
@@ -901,8 +951,8 @@ export async function submitDelivery(
 
 export async function skipStop(tripId: string, stopId: string, data: { reason: string }) {
   if (!API_DEMO_MODE) {
-    const result = await stopAction(tripId, stopId, 'skip', data);
-    return { success: true, stop_status: result.status };
+    await offlineQueue.send('Skipped stop', stopPath(tripId, stopId, 'skip'), data, { id: stopId, status: 'SKIPPED' });
+    return { success: true, stop_status: 'SKIPPED' };
   }
   await delay(200);
   const trip = mockDb.trips.find((t) => t.id === tripId);
@@ -1116,27 +1166,43 @@ export async function updateTransferStatus(id: string, status: any) {
 
 // ==================== 7. ADMIN DISPATCH & FLEET ====================
 
+function withDemoFarmer(listing: FarmerListing): FarmerListing {
+  const farmer = mockDb.farmers.find((f) => f.user_id === listing.farmer_id);
+  return {
+    ...listing,
+    farmer_name: mockDb.users.find((u) => u.id === listing.farmer_id)?.name,
+    village: farmer?.village,
+    location: farmer?.location ?? null,
+    nearest_hub_id: farmer?.nearest_hub_id,
+  };
+}
+
 export async function getDispatchPool() {
   if (!API_DEMO_MODE) {
     const [pool, crops, transfers] = await Promise.all([
-      requestApi<{ pending_pickups: (ListingResponse & { location?: TripStop['location']; village?: string })[] }>('/admin/dispatch/pool?upcoming=true'),
+      requestApi<{ pending_pickups: ListingResponse[]; pending_deliveries: Order[] }>('/admin/dispatch/pool?upcoming=true'),
       getCrops(),
       getTransfers(),
     ]);
-    const listings = pool.pending_pickups.filter((item) => item.min_kg_applied !== null).map((item) =>
-      toListing(item, crops.find((crop) => crop.id === item.crop_id)));
+    const listings = pool.pending_pickups.map((item) => toListing(item, crops.find((crop) => crop.id === item.crop_id)));
     return {
       farmer_pickups: listings.filter((item) => item.status === 'ELIGIBLE'),
       ineligible_pickups: listings.filter((item) => item.status === 'INELIGIBLE'),
-      buyer_deliveries: [] as Order[],
+      // Orders still waiting for payment and allocation cannot be dispatched yet
+      buyer_deliveries: pool.pending_deliveries.filter((order) => order.status === 'CONFIRMED'),
+      unallocated_orders: pool.pending_deliveries.filter((order) => order.status === 'PLACED').length,
       pending_transfers: transfers.filter((row) => row.status === 'APPROVED' || row.status === 'REQUESTED'),
     };
   }
   await delay(220);
   return {
-    farmer_pickups: mockDb.listings.filter((l) => l.status === 'ELIGIBLE'),
-    ineligible_pickups: mockDb.listings.filter((l) => l.status === 'INELIGIBLE'),
-    buyer_deliveries: mockDb.orders.filter((o) => o.status === 'CONFIRMED'),
+    farmer_pickups: mockDb.listings.filter((l) => l.status === 'ELIGIBLE').map(withDemoFarmer),
+    ineligible_pickups: mockDb.listings.filter((l) => l.status === 'INELIGIBLE').map(withDemoFarmer),
+    buyer_deliveries: mockDb.orders.filter((o) => o.status === 'CONFIRMED').map((order) => ({
+      ...order,
+      buyer_name: order.buyer?.business_name ?? mockDb.buyers.find((b) => b.user_id === order.buyer_id)?.business_name,
+    })),
+    unallocated_orders: mockDb.orders.filter((o) => o.status === 'PLACED').length,
     pending_transfers: mockDb.transfers.filter(
       (t) => t.status === 'APPROVED' || t.status === 'REQUESTED'
     ),
@@ -1147,13 +1213,25 @@ export async function assignTrip(data: {
   driver_id: string;
   vehicle_id: string;
   hub_id: string;
-  stops: any[];
-  type?: any;
+  stops: (TripStop & { eta_at?: string })[]; // eta_at: planned arrival as a full timestamp
+  type: 'FIRST_MILE' | 'LAST_MILE';
+  planned_start?: string;
+  planned_km?: number;
+  planned_minutes?: number;
 }): Promise<Trip> {
   if (!API_DEMO_MODE) {
+    const collecting = data.type === 'FIRST_MILE';
     return presentTrip(await requestApi<TripRecord>('/admin/assign', 'POST', {
-      driver_user_id: data.driver_id, vehicle_id: data.vehicle_id, dest_hub_id: data.hub_id,
-      stops: data.stops.map((stop) => ({ type: 'PICKUP', listing_id: stop.id.replace(/^stop_/, '') })),
+      driver_user_id: data.driver_id,
+      vehicle_id: data.vehicle_id,
+      type: data.type,
+      [collecting ? 'dest_hub_id' : 'origin_hub_id']: data.hub_id,
+      planned_start: data.planned_start,
+      planned_km: data.planned_km,
+      planned_minutes: data.planned_minutes,
+      stops: data.stops.map((stop) => collecting
+        ? { type: 'PICKUP', listing_id: stop.listing_id, eta: stop.eta_at }
+        : { type: 'DELIVERY', buyer_order_id: stop.order_id, location: stop.location, eta: stop.eta_at }),
     }));
   }
   await delay(400);
@@ -1162,12 +1240,12 @@ export async function assignTrip(data: {
 
   const newTrip: Trip = {
     id: 'trip_' + Math.floor(1000 + Math.random() * 9000),
-    type: data.type || 'FIRST_MILE',
+    type: data.type,
     status: 'ASSIGNED',
     driver_id: data.driver_id,
     vehicle_id: data.vehicle_id,
     hub_id: data.hub_id,
-    date: '2026-11-20',
+    date: getIstDateString(0),
     total_planned_kg: data.stops.reduce((acc, s) => acc + (s.expected_kg || 0), 0),
     stops: data.stops.map((s, idx) => ({
       ...s,
@@ -1176,10 +1254,10 @@ export async function assignTrip(data: {
     })),
     route_polyline: [
       { lat: 13.0285, lng: 77.54 },
-      ...data.stops.map((s) => s.location),
+      ...data.stops.flatMap((s) => (s.location ? [s.location] : [])),
       { lat: 13.0285, lng: 77.54 },
     ],
-    driver: driver ? { ...driver, phone: driver.phone } : undefined,
+    driver,
     vehicle,
     eta_minutes: 45,
   };
@@ -1195,8 +1273,8 @@ export async function assignTrip(data: {
 
 export async function getAdminTrips(): Promise<Trip[]> {
   if (!API_DEMO_MODE) {
-    const { items } = await requestApi<{ items: { id: string }[] }>('/admin/trips');
-    return Promise.all(items.map(({ id }) => getAdminTripById(id)));
+    const { items } = await requestApi<{ items: TripRecord[] }>('/admin/trips?detail=true&limit=200');
+    return items.map(presentTrip);
   }
   await delay(200);
   return [...mockDb.trips];
@@ -1212,8 +1290,10 @@ export async function getAdminTripById(id: string): Promise<Trip> {
 
 export async function getAvailableDrivers() {
   if (!API_DEMO_MODE) {
-    const drivers = await requestApi<{ user_id: string; name: string; on_duty: boolean; vehicle?: Vehicle; active_trips: number }[]>('/admin/drivers/available');
-    return drivers.filter((driver) => driver.active_trips === 0 && driver.vehicle);
+    const drivers = await requestApi<
+      { user_id: string; name: string; phone?: string; on_duty: boolean; vehicle?: Vehicle; active_trips: number }[]
+    >('/admin/drivers/available');
+    return drivers.filter((driver) => driver.on_duty && driver.active_trips === 0 && driver.vehicle);
   }
   await delay(150);
   return mockDb.drivers.map((d) => {
@@ -1236,16 +1316,43 @@ export async function getPricingForecasts(): Promise<MLPriceForecast[]> {
   return [...mockDb.priceForecasts];
 }
 
+export interface PublishedPrice {
+  slug: string; // crop key with dashes, such as "french-beans"
+  low: number; // paise per kg
+  high: number;
+  reference: number; // the price buyers pay
+  published_at: string | null;
+  override_reason: string | null;
+}
+
+/** Prices already published for tomorrow. */
+export async function getPublishedPrices(): Promise<{ date: string; items: PublishedPrice[] }> {
+  if (!API_DEMO_MODE) return requestApi('/admin/prices');
+  return { date: getIstDateString(1), items: demoPublished };
+}
+
+let demoPublished: PublishedPrice[] = [];
+
 export async function publishPrices(
-  items: { crop_id: string; low: number; high: number; override_reason?: string }[]
+  items: { crop_id: string; low: number; high: number; reference: number; override_reason?: string }[]
 ) {
-  if (!API_DEMO_MODE) throw new ApiError('UNAVAILABLE', 'This operation is unavailable in live mode');
+  if (!API_DEMO_MODE) {
+    return requestApi<{ date: string; published: number }>('/admin/prices', 'POST', {
+      items: items.map(({ crop_id, ...price }) => ({ crop: crop_id, ...price })),
+    });
+  }
   await delay(350);
+  const slugs = items.map((item) => item.crop_id.replace(/_/g, '-'));
+  demoPublished = [
+    ...demoPublished.filter((price) => !slugs.includes(price.slug)),
+    ...items.map((item, index) => ({ ...item, slug: slugs[index], published_at: new Date().toISOString(), override_reason: item.override_reason ?? null })),
+  ];
   for (const item of items) {
     const crop = mockDb.crops.find((c) => c.id === item.crop_id);
     if (crop) {
       crop.price.low = item.low;
       crop.price.high = item.high;
+      crop.price.reference = item.reference;
     }
     const forecast = mockDb.priceForecasts.find((f) => f.crop_id === item.crop_id);
     if (forecast) {
@@ -1254,16 +1361,10 @@ export async function publishPrices(
       if (item.override_reason) forecast.override_reason = item.override_reason;
     }
   }
-  return { success: true };
+  return { date: getIstDateString(1), published: items.length };
 }
 
-export async function getDemandForecasts(): Promise<MLDemandForecast[]> {
-  if (!API_DEMO_MODE) throw new ApiError('UNAVAILABLE', 'This operation is unavailable in live mode');
-  await delay(200);
-  return [...mockDb.demandForecasts];
-}
-
-// ==================== 9. SETTLEMENTS & ADMIN REPORTS ====================
+// ==================== 9. SETTLEMENTS ====================
 
 export async function getAdminSettlements(): Promise<FarmerSettlement[]> {
   if (!API_DEMO_MODE) return getSettlementStatements('/admin/settlements');
@@ -1280,68 +1381,4 @@ export async function approveSettlement(id: string) {
   const s = mockDb.settlements.find((item) => item.id === id);
   if (s) s.status = 'APPROVED';
   return s;
-}
-
-export async function triggerPayouts() {
-  if (!API_DEMO_MODE) throw new ApiError('UNAVAILABLE', 'This operation is unavailable in live mode');
-  await delay(400);
-  mockDb.settlements.forEach((s) => {
-    if (s.status === 'APPROVED' || s.status === 'DUE') {
-      s.status = 'PAID';
-      s.paid_at = new Date().toISOString();
-      s.utr = 'UPI/' + Math.floor(100000000000 + Math.random() * 900000000000);
-    }
-  });
-  return { success: true, count: mockDb.settlements.length };
-}
-
-export async function getAlerts(): Promise<AlertItem[]> {
-  if (!API_DEMO_MODE) throw new ApiError('UNAVAILABLE', 'This operation is unavailable in live mode');
-  await delay(120);
-  return [...mockDb.alerts];
-}
-
-export async function getSettings() {
-  if (!API_DEMO_MODE) throw new ApiError('UNAVAILABLE', 'This operation is unavailable in live mode');
-  await delay(150);
-  return {
-    farmer_cutoff: '18:00',
-    buyer_cutoff: '20:00',
-    min_route_payload_kg: 150,
-    default_farmer_min_kg: 20,
-    variance_tolerance_percent: 2.0,
-    farmer_wait_minutes: 10,
-  };
-}
-
-export async function getFarmersList() {
-  if (!API_DEMO_MODE) throw new ApiError('UNAVAILABLE', 'This operation is unavailable in live mode');
-  await delay(150);
-  return [...mockDb.farmers];
-}
-
-export async function getBuyersList() {
-  if (!API_DEMO_MODE) throw new ApiError('UNAVAILABLE', 'This operation is unavailable in live mode');
-  await delay(150);
-  return [...mockDb.buyers];
-}
-
-export async function getDriversList() {
-  if (!API_DEMO_MODE) throw new ApiError('UNAVAILABLE', 'This operation is unavailable in live mode');
-  await delay(150);
-  return [...mockDb.drivers];
-}
-
-export async function parseVoiceListing(text: string) {
-  if (!API_DEMO_MODE) throw new ApiError('UNAVAILABLE', 'This operation is unavailable in live mode');
-  await delay(400);
-  // Mock LLM parsing Kannada or English input like "200 kg tomato"
-  return {
-    crop_id: 'c_tomato',
-    crop_name_en: 'Tomato',
-    crop_name_kn: 'ಟೊಮೆಟೊ',
-    est_kg: 200,
-    ready_by: '06:00',
-    confidence: 0.96,
-  };
 }

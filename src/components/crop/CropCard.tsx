@@ -1,8 +1,9 @@
 import React from 'react';
+import { clickable } from '../../lib/clickable';
 import { useNavigate } from 'react-router-dom';
 import { Crop } from '../../types';
 import { CropIcon } from './CropIcon';
-import { PriceRangeBadge } from './PriceRangeBadge';
+import { UnitPrice } from './UnitPrice';
 import { QuantityStepper } from './QuantityStepper';
 import { useTranslation } from 'react-i18next';
 import { Badge } from '../ui/badge';
@@ -36,7 +37,7 @@ export const CropCard: React.FC<CropCardProps> = ({
 
   return (
     <div
-      onClick={() => navigate(`/buyer/crop/${crop.id}`)}
+      {...clickable(() => navigate(`/buyer/crop/${crop.id}`))}
       className={`group relative flex flex-col justify-between rounded-2xl bg-white p-3 sm:p-4 border shadow-sm hover:shadow-md transition-all cursor-pointer dark:bg-slate-900 ${
         farmerKg > 0
           ? 'border-emerald-300/90 dark:border-emerald-800'
@@ -53,7 +54,7 @@ export const CropCard: React.FC<CropCardProps> = ({
           {crop.is_organic && (
             <span
               className="inline-flex items-center gap-0.5 text-[10px] font-extrabold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full dark:bg-emerald-950 dark:text-emerald-300 border border-emerald-200/60 dark:border-emerald-800 shrink-0 whitespace-nowrap"
-              title="Certified Organic"
+              title="Grown organically"
             >
               <span>🌱</span>
               <span className="hidden xs:inline">{t('buyer.organic')}</span>
@@ -92,7 +93,7 @@ export const CropCard: React.FC<CropCardProps> = ({
         <div className="mt-2.5 text-center">
           {hasPrice ? (
             <>
-              <PriceRangeBadge low={crop.price.low} high={crop.price.high} unit={crop.unit} />
+              <UnitPrice crop={crop} />
               {crop.price_is_indicative && (
                 <p className="text-[10px] font-semibold text-amber-600 mt-0.5">
                   {isKn ? 'ಅಂದಾಜು ಬೆಲೆ' : 'Indicative price'}

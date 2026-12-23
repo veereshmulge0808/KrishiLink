@@ -1,16 +1,15 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import {
-  getAdminSettlements,
   approveSettlement,
-  triggerPayouts,
+  calculateSettlements,
+  getAdminSettlements,
   getFarmerPayments,
+  getReceivables,
+  markSettlementPaid,
 } from '../../lib/api';
 
-export function useFarmerPayments(farmerId?: string) {
-  return useQuery({
-    queryKey: ['farmer_payments', farmerId],
-    queryFn: () => getFarmerPayments(farmerId),
-  });
+export function useFarmerPayments() {
+  return useQuery({ queryKey: ['farmer_payments'], queryFn: () => getFarmerPayments() });
 }
 
 export function useAdminSettlements() {
@@ -20,22 +19,21 @@ export function useAdminSettlements() {
   });
 }
 
-export function useApproveSettlement() {
+function useSettlementAction<T, R>(mutationFn: (variables: T) => Promise<R>) {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: approveSettlement,
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ['admin_settlements'] });
-    },
+    mutationFn,
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['admin_settlements'] }),
   });
 }
 
-export function useTriggerPayouts() {
-  const qc = useQueryClient();
-  return useMutation({
-    mutationFn: triggerPayouts,
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ['admin_settlements'] });
-    },
-  });
+export const useApproveSettlement = () => useSettlementAction(approveSettlement);
+
+export const useCalculateSettlements = () => useSettlementAction(calculateSettlements);
+
+export const useMarkSettlementPaid = () =>
+  useSettlementAction(({ id, reference }: { id: string; reference: string }) => markSettlementPaid(id, reference));
+
+export function useReceivables() {
+  return useQuery({ queryKey: ['receivables'], queryFn: getReceivables });
 }

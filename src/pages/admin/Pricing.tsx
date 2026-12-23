@@ -1,278 +1,154 @@
 import React, { useState } from 'react';
-import {
-  usePricingForecasts,
-  usePublishPrices,
-  LiveMLPriceForecast,
-} from '../../features/pricing/hooks';
+import { Send } from 'lucide-react';
+import { Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
+import { ErrorState } from '../../components/common/ErrorState';
+import { Notice } from '../../components/common/Notice';
+import { TableSkeleton } from '../../components/common/Skeletons';
+import { StatusBadge } from '../../components/common/StatusBadge';
+import { TextField } from '../../components/forms/Field';
+import { FormDialog } from '../../components/forms/FormDialog';
 import { Button } from '../../components/ui/button';
-import { formatPriceRange } from '../../lib/format';
-import { LineChart, Line, XAxis, YAxis, Tooltip, ResponsiveContainer } from 'recharts';
-import { Check, Send, AlertTriangle, Radio } from 'lucide-react';
 import {
-  Dialog,
-  DialogHeader,
-  DialogTitle,
-  DialogDescription,
-  DialogFooter,
-} from '../../components/ui/dialog';
+  usePricingForecasts, usePublishedPrices, usePublishPrices, type LiveMLPriceForecast, type PricingMode,
+} from '../../features/pricing/hooks';
+import type { PublishedPrice } from '../../lib/api';
+import { formatDate, formatPriceRange } from '../../lib/format';
+
+/** How far each kind of estimate can be trusted. */
+const SOURCES: Record<PricingMode, { label: string; tone: 'success' | 'info' | 'warning' }> = {
+  ml_default: { label: 'Recent market prices', tone: 'success' },
+  late_data: { label: 'Market prices are late', tone: 'info' },
+  seasonal_fallback: { label: 'Rough seasonal estimate', tone: 'warning' },
+  derived_premium: { label: 'Worked out from regular tomato', tone: 'info' },
+  baseline_fallback: { label: 'Last known price', tone: 'warning' },
+};
+
+const rupees = (paise: number) => `₹${(paise / 100).toFixed(2)}`;
+const toPaise = (value: string) => Math.round(Number(value) * 100);
+
+const PriceForm: React.FC<{ forecast: LiveMLPriceForecast; current?: PublishedPrice; onClose: () => void; onSaved: (message: string) => void }> = ({ forecast, current, onClose, onSaved }) => {
+  const publish = usePublishPrices();
+  const [low, setLow] = useState(((current?.low ?? forecast.current_published_low) / 100).toFixed(2));
+  const [high, setHigh] = useState(((current?.high ?? forecast.current_published_high) / 100).toFixed(2));
+  const [price, setPrice] = useState(((current?.reference ?? forecast.p50) / 100).toFixed(2));
+  const [reason, setReason] = useState(current?.override_reason ?? '');
+  const inOrder = Number(low) <= Number(price) && Number(price) <= Number(high);
+  return (
+    <FormDialog
+      title={`Set the price of ${forecast.crop_name_en}`}
+      description={`The model expects ${rupees(forecast.p50)} per kg, between ${rupees(forecast.p10)} and ${rupees(forecast.p90)}.`}
+      submitLabel="Publish this price"
+      save={publish}
+      disabled={!inOrder}
+      onSubmit={() => publish.mutate(
+        [{ crop_id: forecast.crop_id, low: toPaise(low), high: toPaise(high), reference: toPaise(price), override_reason: reason.trim() }],
+        { onSuccess: () => { onSaved(`${forecast.crop_name_en} published at ${rupees(toPaise(price))} per kg.`); onClose(); } },
+      )}
+      onClose={onClose}
+    >
+      <TextField label="Price per kg (₹)" type="number" required min={0.5} max={100000} step="0.01" hint="Buyers pay this price, and farmers are paid from it." value={price} onChange={setPrice} />
+      <div className="grid grid-cols-2 gap-3">
+        <TextField label="Lowest shown (₹)" type="number" required min={0.5} max={100000} step="0.01" value={low} onChange={setLow} />
+        <TextField label="Highest shown (₹)" type="number" required min={0.5} max={100000} step="0.01" value={high} onChange={setHigh} />
+      </div>
+      {!inOrder && <Notice tone="warning">The price must be between the lowest and highest price shown.</Notice>}
+      <TextField label="Reason for the change" required maxLength={255} placeholder="Heavy rain in Kolar this morning" value={reason} onChange={setReason} />
+    </FormDialog>
+  );
+};
 
 export const Pricing: React.FC = () => {
-  const { data: forecasts = [], isLoading } = usePricingForecasts();
-  const publishPricesMutation = usePublishPrices();
+  const { data: forecasts = [], isLoading, error, refetch } = usePricingForecasts();
+  const { data: published } = usePublishedPrices();
+  const publish = usePublishPrices();
+  const [editing, setEditing] = useState<LiveMLPriceForecast | null>(null);
+  const [message, setMessage] = useState('');
 
-  const [localOverrides, setLocalOverrides] = useState<
-    Record<string, { low: number; high: number; reason: string }>
-  >({});
-  const [overrideModal, setOverrideModal] = useState<LiveMLPriceForecast | null>(null);
-  const [overrideLow, setOverrideLow] = useState<number>(20);
-  const [overrideHigh, setOverrideHigh] = useState<number>(30);
-  const [overrideReason, setOverrideReason] = useState<string>('');
-  const [publishSuccess, setPublishSuccess] = useState(false);
+  if (isLoading) return <TableSkeleton rows={6} />;
+  if (forecasts.length === 0) {
+    return <ErrorState title="No price suggestions" message={error?.message ?? 'The price model has not produced prices yet.'} onRetry={() => refetch()} />;
+  }
 
-  const isLiveML = forecasts.length > 0 && forecasts[0].source === 'live_ml';
-  const isStale = forecasts.some((f) => f.is_stale);
-
-  const getEffective = (f: LiveMLPriceForecast) => {
-    const ov = localOverrides[f.crop_id];
-    return {
-      low: ov ? ov.low : f.current_published_low,
-      high: ov ? ov.high : f.current_published_high,
-      reason: ov ? ov.reason : f.override_reason,
-    };
-  };
-
-  const handleOpenOverride = (f: LiveMLPriceForecast) => {
-    const eff = getEffective(f);
-    setOverrideModal(f);
-    setOverrideLow(Math.round(eff.low / 100));
-    setOverrideHigh(Math.round(eff.high / 100));
-    setOverrideReason(eff.reason || '');
-  };
-
-  const handleSaveOverride = () => {
-    if (!overrideModal || !overrideReason) return;
-    setLocalOverrides((prev) => ({
-      ...prev,
-      [overrideModal.crop_id]: {
-        low: overrideLow * 100,
-        high: overrideHigh * 100,
-        reason: overrideReason,
-      },
-    }));
-    setOverrideModal(null);
-  };
-
-  const handlePublishAll = async () => {
-    const items = forecasts.map((f) => {
-      const eff = getEffective(f);
-      return {
-        crop_id: f.crop_id,
-        low: eff.low,
-        high: eff.high,
-        override_reason: eff.reason,
-      };
-    });
-    await publishPricesMutation.mutateAsync(items);
-    setPublishSuccess(true);
-    setTimeout(() => setPublishSuccess(false), 3000);
-  };
-
-  const formatModeLabel = (mode?: string) => {
-    if (mode === 'derived_premium') return 'Derived premium (+35% over Tomato)';
-    if (mode === 'baseline_fallback') return 'Baseline fallback';
-    return 'ML default';
-  };
+  const publishedFor = (forecast: LiveMLPriceForecast) => published?.items.find((item) => item.slug === forecast.crop_id.replace(/_/g, '-'));
+  const waiting = forecasts.filter((forecast) => !publishedFor(forecast));
+  const publishWaiting = () => publish.mutate(
+    waiting.map((forecast) => ({ crop_id: forecast.crop_id, low: forecast.current_published_low, high: forecast.current_published_high, reference: forecast.p50 })),
+    { onSuccess: () => setMessage(`${waiting.length} prices published.`) },
+  );
 
   return (
-    <div className="space-y-6">
-      {publishSuccess && (
-        <div className="p-4 rounded-2xl bg-emerald-600 text-white font-bold text-xs flex items-center gap-2 shadow-lg animate-in slide-in-from-top">
-          <Check className="h-5 w-5" />
-          <span>Tomorrow&apos;s vegetable prices published successfully to Farmers and Buyers!</span>
-        </div>
-      )}
-
-      {isStale && (
-        <div className="p-3 rounded-2xl bg-amber-50 border border-amber-200 text-amber-800 font-bold text-xs flex items-center gap-2">
-          <AlertTriangle className="h-4 w-4 shrink-0" />
-          <span>Showing last valid price bands (Stale) — latest 6 PM ML run not found for target date.</span>
-        </div>
-      )}
-
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+    <div className="space-y-5">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <div className="flex items-center gap-2">
-            <h2 className="text-2xl font-black text-slate-900 dark:text-white tracking-tight">
-              Daily ML Price Range Forecasts
-            </h2>
-            <span
-              className={`text-[10px] font-bold px-2.5 py-0.5 rounded-full flex items-center gap-1 ${
-                isLiveML
-                  ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300'
-                  : 'bg-slate-100 text-slate-600'
-              }`}
-            >
-              <Radio className="h-3 w-3" />
-              {isLiveML ? 'Live ML (Core API)' : 'Demo Fallback'}
-            </span>
-          </div>
-          <p className="text-xs text-slate-500 mt-1">
-            Conformal-calibrated LightGBM predicts p10 (floor), p50 (expected), p90 (cap) from mandi auctions and weather.
-          </p>
+          <h2 className="text-2xl font-black tracking-tight">Prices{published && ` for ${formatDate(published.date)}`}</h2>
+          <p className="text-sm text-slate-500 mt-1">The model suggests a price from past mandi prices, season and weather. You decide what is published.</p>
         </div>
-
-        <Button
-          onClick={handlePublishAll}
-          disabled={publishPricesMutation.isPending || isLoading}
-          className="font-bold bg-primary hover:bg-primary-700 text-white flex items-center gap-2 self-start shadow-md"
-        >
-          <Send className="h-4 w-4" />
-          <span>Publish Tomorrow&apos;s Prices</span>
+        <Button onClick={publishWaiting} disabled={!published || waiting.length === 0 || publish.isPending}>
+          <Send className="h-4 w-4 mr-2" />
+          {waiting.length ? `Publish ${waiting.length} suggested ${waiting.length === 1 ? 'price' : 'prices'}` : 'All prices published'}
         </Button>
       </div>
 
-      {/* Forecast Cards Grid */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-        {forecasts.map((f) => {
-          const eff = getEffective(f);
+      {message && <Notice tone="success" onClose={() => setMessage('')}>{message}</Notice>}
+      {publish.error && <Notice tone="error">{publish.error.message}</Notice>}
+      {forecasts.some((forecast) => forecast.is_stale) && (
+        <Notice tone="warning">These suggestions were made for {formatDate(forecasts[0].date)}. The daily price run has not finished for the next day.</Notice>
+      )}
+
+      <div className="grid sm:grid-cols-2 xl:grid-cols-3 gap-4">
+        {forecasts.map((forecast) => {
+          const current = publishedFor(forecast);
+          const source = SOURCES[forecast.pricing_mode ?? 'ml_default'];
           return (
-            <div
-              key={f.crop_id}
-              className="p-5 rounded-3xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900 shadow-sm space-y-4"
-            >
-              <div className="flex items-center justify-between">
+            <article key={forecast.crop_id} className="p-5 rounded-2xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900 space-y-4">
+              <div className="flex items-start justify-between gap-2">
                 <div>
-                  <h4 className="font-black text-base text-slate-900 dark:text-white">
-                    {f.crop_name_en}
-                  </h4>
-                  <p className="text-xs text-slate-500">{f.crop_name_kn}</p>
+                  <h3 className="font-black">{forecast.crop_name_en}</h3>
+                  <p className="text-sm text-slate-500">{forecast.crop_name_kn}</p>
                 </div>
-                <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-blue-50 text-blue-700 dark:bg-blue-950 dark:text-blue-300">
-                  {Math.round(f.confidence * 100)}% Coverage
-                </span>
+                <StatusBadge status={current ? 'Published' : 'Not published'} variant={current ? 'success' : 'neutral'} />
               </div>
 
-              {/* Range Bar */}
-              <div className="p-3 bg-slate-50 dark:bg-slate-800 rounded-2xl space-y-2">
-                <div className="flex justify-between text-xs">
-                  <span className="text-slate-400">ML Band (p10 – p90):</span>
-                  <span className="font-bold text-slate-800 dark:text-slate-200">
-                    {formatPriceRange(f.p10, f.p90)}
-                  </span>
+              <div>
+                <p className="text-2xl font-black">{rupees(current?.reference ?? forecast.p50)}<span className="text-sm font-semibold text-slate-500"> per kg</span></p>
+                <p className="text-sm text-slate-500">
+                  {current?.override_reason
+                    ? `Set by the team: ${current.override_reason}. Model: ${rupees(forecast.p50)}`
+                    : `Likely ${formatPriceRange(forecast.p10, forecast.p90)}`}
+                </p>
+              </div>
+
+              {forecast.trend.length > 1 && (
+                <div className="h-16" aria-hidden="true">
+                  <ResponsiveContainer width="100%" height="100%">
+                    <LineChart data={forecast.trend}>
+                      <XAxis dataKey="date" hide />
+                      <YAxis hide domain={['dataMin - 100', 'dataMax + 100']} />
+                      <Tooltip formatter={(value) => [`${rupees(Number(value))} per kg`, 'Price']} contentStyle={{ fontSize: 12, borderRadius: 8 }} />
+                      <Line type="monotone" dataKey="p50" stroke="#16A34A" strokeWidth={2} dot={false} />
+                    </LineChart>
+                  </ResponsiveContainer>
                 </div>
+              )}
 
-                {/* Published Price */}
-                <div className="flex justify-between items-baseline pt-1 border-t border-slate-200 dark:border-slate-700 text-xs">
-                  <span className="font-bold text-slate-600 dark:text-slate-300">
-                    Published Target:
-                  </span>
-                  <span className="text-sm font-black text-primary">
-                    {formatPriceRange(eff.low, eff.high)}
-                  </span>
+              <div className="flex items-end justify-between gap-3">
+                <div className="text-xs text-slate-500 space-y-1">
+                  {forecast.source === 'mock' ? <p>Demo price</p> : (
+                    <>
+                      <StatusBadge status={source.label} variant={source.tone} />
+                      {forecast.last_price_date && <p>Last market price: {formatDate(forecast.last_price_date)}{forecast.data_age_days ? `, ${forecast.data_age_days} days old` : ''}</p>}
+                      <p>The range was right {Math.round(forecast.confidence * 100)}% of the time in tests</p>
+                    </>
+                  )}
                 </div>
+                <Button size="sm" variant="outline" disabled={!published} onClick={() => setEditing(forecast)}>Change</Button>
               </div>
-
-              {/* Trailing 7-day trend sparkline */}
-              <div className="h-20 w-full">
-                <ResponsiveContainer width="100%" height="100%">
-                  <LineChart data={f.trend}>
-                    <XAxis dataKey="date" hide />
-                    <YAxis hide domain={['dataMin - 100', 'dataMax + 100']} />
-                    <Tooltip
-                      contentStyle={{ fontSize: 11, borderRadius: 8, padding: 4 }}
-                      formatter={(val: any) => [`₹${(Number(val) / 100).toFixed(1)}/kg`, 'p50']}
-                    />
-                    <Line
-                      type="monotone"
-                      dataKey="p50"
-                      stroke="#16A34A"
-                      strokeWidth={2.5}
-                      dot={{ r: 2 }}
-                    />
-                  </LineChart>
-                </ResponsiveContainer>
-              </div>
-
-              {/* Override status & button */}
-              <div className="flex items-center justify-between pt-1 border-t border-slate-100 dark:border-slate-800">
-                {eff.reason ? (
-                  <span className="text-[10px] text-amber-600 font-bold">
-                    Overridden: {eff.reason}
-                  </span>
-                ) : (
-                  <span className="text-[10px] text-slate-400">
-                    {formatModeLabel(f.pricing_mode)}
-                  </span>
-                )}
-
-                <Button
-                  size="sm"
-                  variant="outline"
-                  onClick={() => handleOpenOverride(f)}
-                  className="text-xs font-bold"
-                >
-                  Override
-                </Button>
-              </div>
-            </div>
+            </article>
           );
         })}
       </div>
 
-      {/* Override Dialog */}
-      <Dialog open={!!overrideModal} onOpenChange={(open) => !open && setOverrideModal(null)}>
-        {overrideModal && (
-          <div>
-            <DialogHeader>
-              <DialogTitle>Admin Price Range Override · {overrideModal.crop_name_en}</DialogTitle>
-              <DialogDescription>
-                Manual overrides require an audit trail reason to justify variance against ML model predictions.
-              </DialogDescription>
-            </DialogHeader>
-
-            <div className="space-y-4 my-4 text-xs">
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="font-bold block mb-1">Lower Bound (₹/kg)</label>
-                  <input
-                    type="number"
-                    value={overrideLow}
-                    onChange={(e) => setOverrideLow(Number(e.target.value))}
-                    className="w-full rounded-xl border border-slate-200 p-2.5 font-bold dark:bg-slate-800"
-                  />
-                </div>
-                <div>
-                  <label className="font-bold block mb-1">Upper Bound (₹/kg)</label>
-                  <input
-                    type="number"
-                    value={overrideHigh}
-                    onChange={(e) => setOverrideHigh(Number(e.target.value))}
-                    className="w-full rounded-xl border border-slate-200 p-2.5 font-bold dark:bg-slate-800"
-                  />
-                </div>
-              </div>
-
-              <div>
-                <label className="font-bold block mb-1">Mandatory Override Reason *</label>
-                <textarea
-                  rows={2}
-                  value={overrideReason}
-                  onChange={(e) => setOverrideReason(e.target.value)}
-                  placeholder="e.g. Heavy rainfall in Kolar damaging early morning harvest..."
-                  className="w-full rounded-xl border border-slate-200 p-2.5 text-xs font-semibold dark:bg-slate-800"
-                  required
-                />
-              </div>
-            </div>
-
-            <DialogFooter>
-              <Button onClick={handleSaveOverride} disabled={!overrideReason} className="font-bold">
-                Save Override
-              </Button>
-            </DialogFooter>
-          </div>
-        )}
-      </Dialog>
+      {editing && <PriceForm forecast={editing} current={publishedFor(editing)} onClose={() => setEditing(null)} onSaved={setMessage} />}
     </div>
   );
 };

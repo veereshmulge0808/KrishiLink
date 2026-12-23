@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { useFarmerThreshold, useUpdateFarmerThreshold } from '../../features/listings/hooks';
 import { useCrops } from '../../features/catalog/hooks';
 import { KgInput } from '../../components/forms/KgInput';
+import { Notice } from '../../components/common/Notice';
 import { Button } from '../../components/ui/button';
 import { ArrowLeft, Check, ChevronDown, ChevronUp, ShieldCheck } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
@@ -22,7 +23,6 @@ export const FarmerThreshold: React.FC = () => {
   const [minKg, setMinKg] = useState<number>(30);
   const [showOverrides, setShowOverrides] = useState(false);
   const [perCrop, setPerCrop] = useState<Record<string, number>>({});
-  const [savedSuccess, setSavedSuccess] = useState(false);
 
   useEffect(() => {
     if (thresholdData) {
@@ -31,23 +31,14 @@ export const FarmerThreshold: React.FC = () => {
     }
   }, [thresholdData]);
 
-  const handleSave = async () => {
-    await updateThresholdMutation.mutateAsync({
-      farmerId,
-      data: {
-        default_min_kg: minKg,
-        per_crop: perCrop,
-      },
-    });
-    setSavedSuccess(true);
-    setTimeout(() => {
-      setSavedSuccess(false);
-      navigate('/farmer');
-    }, 1200);
-  };
+  const handleSave = () =>
+    updateThresholdMutation.mutate(
+      { farmerId, data: { default_min_kg: minKg, per_crop: perCrop } },
+      { onSuccess: () => navigate('/farmer') },
+    );
 
   return (
-    <div className="flex flex-col gap-5 p-2">
+    <div className="flex flex-col gap-5 w-full max-w-3xl mx-auto">
       <div>
         <button
           onClick={() => navigate('/farmer')}
@@ -92,17 +83,22 @@ export const FarmerThreshold: React.FC = () => {
         </button>
 
         {showOverrides && (
-          <div className="p-4 pt-0 space-y-3 border-t border-slate-100 dark:border-slate-800">
-            {crops.slice(0, 4).map((crop) => (
+          <div className="p-4 grid gap-x-8 gap-y-3 sm:grid-cols-2 border-t border-slate-100 dark:border-slate-800">
+            {crops.map((crop) => (
               <div key={crop.id} className="flex items-center justify-between text-xs">
                 <span className="font-bold">{isKn ? crop.name_kn : crop.name_en}</span>
                 <div className="flex items-center gap-1.5">
                   <input
                     type="number"
-                    value={perCrop[crop.id] || minKg}
-                    onChange={(e) =>
-                      setPerCrop({ ...perCrop, [crop.id]: Number(e.target.value) })
-                    }
+                    min={1}
+                    value={perCrop[crop.id] ?? ''}
+                    placeholder={String(minKg)}
+                    aria-label={`${crop.name_en} (kg)`}
+                    onChange={(e) => {
+                      const { [crop.id]: _removed, ...others } = perCrop;
+                      const kg = Number(e.target.value);
+                      setPerCrop(kg > 0 ? { ...others, [crop.id]: kg } : others);
+                    }}
                     className="w-20 rounded-xl border border-slate-200 p-2 text-center font-bold dark:bg-slate-800"
                   />
                   <span>kg</span>
@@ -113,15 +109,17 @@ export const FarmerThreshold: React.FC = () => {
         )}
       </div>
 
+      {updateThresholdMutation.error && <Notice tone="error">{updateThresholdMutation.error.message}</Notice>}
+
       {/* Save Button */}
       <Button
         onClick={handleSave}
-        disabled={updateThresholdMutation.isPending}
+        disabled={updateThresholdMutation.isPending || minKg <= 0}
         size="xl"
         className="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-black text-lg shadow-lg flex items-center justify-center gap-2 mt-2"
       >
         <Check className="h-6 w-6" />
-        <span>{savedSuccess ? 'Saved ✓' : t('common.save')}</span>
+        <span>{t('common.save')}</span>
       </Button>
     </div>
   );

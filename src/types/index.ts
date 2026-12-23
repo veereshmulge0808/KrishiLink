@@ -144,6 +144,7 @@ export interface Crop {
   price: {
     low: number; // paise per kg
     high: number; // paise per kg
+    reference?: number; // paise per kg, the price charged
     currency: string;
     date: string;
   };
@@ -162,6 +163,10 @@ export interface Crop {
 export interface FarmerListing {
   id: string;
   farmer_id: string;
+  farmer_name?: string;
+  village?: string;
+  location?: LatLng | null;
+  nearest_hub_id?: string | null;
   crop_id: string;
   crop_name?: string;
   crop_name_kn?: string;
@@ -211,8 +216,11 @@ export interface MarketplaceListing {
 
 export interface OrderItem {
   crop_id: string;
+  crop_name?: string;
   qty_kg: number;
   confirmed_kg?: number;
+  delivered_kg?: number;
+  rejected_kg?: number;
   price_per_kg?: number; // paise
   price_per_kg_locked?: number; // paise
   note?: 'FULL' | 'PARTIAL' | 'OUT_OF_STOCK';
@@ -229,12 +237,21 @@ export interface Order {
   payment_status: 'PENDING' | 'SUCCESS' | 'FAILED' | 'REFUNDED';
   status: OrderStatus;
   items: OrderItem[];
+  subtotal?: number; // in paise
+  delivery_fee?: number; // in paise
   total: number; // in paise
   address: string;
-  location: LatLng;
+  location: LatLng | null;
   created_at: string;
   delivery_otp?: string;
   trip_id?: string;
+  payment_upi_id?: string; // where the buyer should pay; set by the operations team
+  // Only on orders loaded by the operations team
+  buyer_name?: string;
+  buyer_phone?: string;
+  delivery_hub_id?: string;
+  delivery_hub_name?: string;
+  payment_reference?: string;
   buyer?: BuyerProfile & { name: string; phone: string };
 }
 
@@ -247,16 +264,26 @@ export interface ReceiptLine {
   crop?: Crop;
 }
 
+export interface DeliveryItem {
+  crop_id: string;
+  crop_name?: string;
+  qty_kg: number;
+  confirmed_kg?: number;
+}
+
 export interface TripStop {
   id: string;
   trip_id: string;
   seq: number;
   type: StopType;
   status: StopStatus;
-  location: LatLng;
+  location: LatLng | null;
   name: string;
   address: string;
   phone?: string;
+  listing_id?: string;
+  crop_id?: string;
+  order_items?: DeliveryItem[];
   expected_kg: number;
   actual_kg?: number;
   eta: string;
@@ -291,9 +318,11 @@ export interface Trip {
   route_polyline: LatLng[];
   current_location?: LatLng & { heading: number; speed_kmh: number; updated_at: string };
   eta_minutes?: number;
-  driver?: User & { phone: string };
+  driver?: { id?: string; name: string; phone?: string };
   vehicle?: Vehicle;
   incident_notes?: string;
+  origin_name?: string;
+  destination_name?: string;
 }
 
 export interface HubStockCell {
@@ -370,11 +399,13 @@ export interface FarmerSettlement {
   status: 'DUE' | 'APPROVED' | 'PAID';
   paid_at?: string;
   utr?: string;
+  upi_id?: string;
 }
 
 export interface AlertItem {
   id: string;
-  type: 'DELAY' | 'STOCK_LOW' | 'STOCK_OUT' | 'VARIANCE' | 'INCIDENT' | 'THRESHOLD_WARNING';
+  type: 'DELAY' | 'STOCK_LOW' | 'STOCK_OUT' | 'VARIANCE' | 'INCIDENT' | 'THRESHOLD_WARNING'
+    | 'NEW_ORDER' | 'ORDER' | 'PAYMENT' | 'PRICING' | 'TRANSFER';
   severity: 'low' | 'medium' | 'high' | 'critical';
   title: string;
   title_kn?: string;
@@ -382,7 +413,7 @@ export interface AlertItem {
   message_kn?: string;
   timestamp: string;
   entity_id?: string;
-  entity_type?: 'trip' | 'hub' | 'order' | 'farmer';
+  entity_type?: string;
   action_label?: string;
   action_route?: string;
 }

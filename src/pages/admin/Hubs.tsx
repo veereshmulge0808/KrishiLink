@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { clickable } from '../../lib/clickable';
 import { useNavigate } from 'react-router-dom';
 import { useHubs, useStockMatrix, useUpdateStockStatus } from '../../features/hubs/hooks';
 import { useCreateTransfer } from '../../features/transfers/hooks';
@@ -7,10 +8,12 @@ import { LiveMap } from '../../components/map/LiveMap';
 import { Button } from '../../components/ui/button';
 import { Warehouse, ArrowRight, Check } from 'lucide-react';
 import { TableSkeleton } from '../../components/common/Skeletons';
+import { useAuthStore } from '../../stores/authStore';
 import { StockStatus } from '../../types';
 
 export const Hubs: React.FC = () => {
   const navigate = useNavigate();
+  const user = useAuthStore((state) => state.user);
   const { data: hubs = [], isLoading: hubsLoading } = useHubs();
   const { data: matrixData, isLoading: matrixLoading } = useStockMatrix();
   const updateStockMutation = useUpdateStockStatus();
@@ -23,7 +26,7 @@ export const Hubs: React.FC = () => {
       hubId,
       cropId,
       status,
-      setterName: 'Anita (Admin Control)',
+      setterName: user?.name,
     });
     setToastMessage(`Stock status updated to ${status} and broadcast to hubs.`);
     setTimeout(() => setToastMessage(null), 3000);
@@ -56,10 +59,10 @@ export const Hubs: React.FC = () => {
 
       <div>
         <h2 className="text-2xl font-black text-slate-900 dark:text-white tracking-tight">
-          Karnataka Hub Network & Stock Matrix
+          Hubs and stock
         </h2>
         <p className="text-xs text-slate-500 mt-1">
-          Village aggregation mini hubs connect to Bengaluru Central Hub and city delivery micro hubs.
+          Village hubs collect from farms. The main hub sorts. City hubs deliver to buyers.
         </p>
       </div>
 
@@ -69,7 +72,7 @@ export const Hubs: React.FC = () => {
           {hubs.map((hub) => (
             <div
               key={hub.id}
-              onClick={() => navigate(`/admin/hubs/${hub.id}`)}
+              {...clickable(() => navigate(`/admin/hubs/${hub.id}`))}
               className="p-3.5 rounded-2xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900 hover:border-primary cursor-pointer transition-all shadow-sm flex items-center justify-between"
             >
               <div>
@@ -107,10 +110,10 @@ export const Hubs: React.FC = () => {
         <div className="flex items-center justify-between">
           <div>
             <h3 className="text-base font-black text-slate-900 dark:text-white">
-              Three-State Produce Stock Matrix
+              Stock at each hub
             </h3>
             <p className="text-xs text-slate-500">
-              🔴 Out of Stock | 🟡 Low Stock | 🟢 Sufficient. Click LOW or OUT to request lateral stock transfers.
+              Choose Low or Out to ask another hub for stock.
             </p>
           </div>
         </div>

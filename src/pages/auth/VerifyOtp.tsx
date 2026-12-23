@@ -90,10 +90,6 @@ export const VerifyOtp: React.FC = () => {
           </Button>
         </form>
       </div>
-
-      <div className="text-center text-xs text-slate-400 py-3">
-        Didn't receive SMS? <button className="font-bold text-primary underline">Resend (0:29)</button>
-      </div>
     </div>
   );
 };

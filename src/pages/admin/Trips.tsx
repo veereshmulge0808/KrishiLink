@@ -3,9 +3,10 @@ import { useNavigate } from 'react-router-dom';
 import { useAdminTrips } from '../../features/trips/hooks';
 import { DataTable, Column } from '../../components/common/DataTable';
 import { TripStatusPill } from '../../components/trip/TripStatusPill';
+import { formatDate } from '../../lib/format';
 import { Trip } from '../../types';
 import { Button } from '../../components/ui/button';
-import { ArrowRight, Clock, AlertTriangle } from 'lucide-react';
+import { ArrowRight } from 'lucide-react';
 
 export const Trips: React.FC = () => {
   const navigate = useNavigate();
@@ -13,12 +14,13 @@ export const Trips: React.FC = () => {
 
   const columns: Column<Trip>[] = [
     {
-      header: 'Trip ID',
-      accessorKey: 'id',
+      header: 'Date',
+      accessorKey: 'date',
       cell: (trip) => (
-        <span className="font-mono font-bold text-slate-900 dark:text-white">
-          #{trip.id.replace('trip_', '')}
-        </span>
+        <div>
+          <p className="font-bold">{formatDate(trip.date)}</p>
+          <p className="text-xs text-slate-500 font-mono">#{trip.id.slice(0, 8)}</p>
+        </div>
       ),
       sortable: true,
     },
@@ -26,8 +28,8 @@ export const Trips: React.FC = () => {
       header: 'Type',
       accessorKey: 'type',
       cell: (trip) => (
-        <span className="text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300">
-          {trip.type.replace('_', ' ')}
+        <span className="font-semibold">
+          {{ FIRST_MILE: 'Collection', LAST_MILE: 'Delivery' }[trip.type as string] ?? 'Hub transfer'}
         </span>
       ),
       sortable: true,
@@ -49,7 +51,7 @@ export const Trips: React.FC = () => {
           <span className="font-black text-slate-900 dark:text-white">
             {trip.total_planned_kg} kg
           </span>
-          {trip.total_actual_kg && (
+          {!!trip.total_actual_kg && (
             <span className="block text-[10px] text-emerald-600 font-bold">
               Actual: {trip.total_actual_kg} kg
             </span>
@@ -67,15 +69,10 @@ export const Trips: React.FC = () => {
       ),
     },
     {
-      header: 'Status & Delays',
+      header: 'Status',
       cell: (trip) => (
         <div className="flex items-center gap-2">
           <TripStatusPill status={trip.status} />
-          {trip.id === 'trip_first_mile_1' && (
-            <span className="text-[10px] font-bold text-amber-700 bg-amber-100 px-2 py-0.5 rounded-full flex items-center gap-1">
-              <Clock className="h-3 w-3" /> +12 min delay
-            </span>
-          )}
         </div>
       ),
     },
@@ -88,7 +85,7 @@ export const Trips: React.FC = () => {
           onClick={() => navigate(`/admin/trips/${trip.id}`)}
           className="text-xs font-bold flex items-center gap-1"
         >
-          <span>Monitor</span>
+          <span>Open</span>
           <ArrowRight className="h-3.5 w-3.5" />
         </Button>
       ),
@@ -99,18 +96,18 @@ export const Trips: React.FC = () => {
     <div className="space-y-6">
       <div>
         <h2 className="text-2xl font-black text-slate-900 dark:text-white tracking-tight">
-          Active Fleet Trips & Routes
+          Trips
         </h2>
         <p className="text-xs text-slate-500 mt-1">
-          Monitor first-mile collections, inter-hub transfers, and last-mile restaurant drops in real time.
+          Farm collections, hub transfers and buyer deliveries.
         </p>
       </div>
 
       <DataTable
         data={trips}
         columns={columns}
-        searchKey="id"
-        searchPlaceholder="Search trip id, driver..."
+        searchText={(trip) => [trip.id, trip.driver?.name, trip.vehicle?.reg_no].join(' ')}
+        searchPlaceholder="Search driver or vehicle"
         isLoading={isLoading}
         filename="fleet_trips.csv"
       />

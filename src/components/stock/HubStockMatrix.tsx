@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { clickable } from '../../lib/clickable';
 import { Hub, Crop, StockStatus } from '../../types';
 import { StockStatusButtons } from './StockStatusButtons';
 import { StockSuggestionChip } from './StockSuggestionChip';
@@ -282,7 +283,7 @@ export const HubStockMatrix: React.FC<HubStockMatrixProps> = ({
                         {donorCandidates.map(({ hub: donor, distanceKm, etaHours }) => (
                           <div
                             key={donor.id}
-                            onClick={() => setSelectedDonorHubId(donor.id)}
+                            {...clickable(() => setSelectedDonorHubId(donor.id))}
                             className={`p-3 rounded-xl border cursor-pointer transition-all flex items-center justify-between ${
                               selectedDonorHubId === donor.id
                                 ? 'border-primary bg-primary-50 dark:bg-emerald-950/40 ring-1 ring-primary'

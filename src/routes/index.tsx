@@ -1,5 +1,7 @@
 import React, { Suspense, lazy } from 'react';
 import { createBrowserRouter, Navigate } from 'react-router-dom';
+import type { RouteObject } from 'react-router-dom';
+import { ErrorPage } from '../pages/ErrorPage';
 
 // Layouts
 import { BuyerLayout } from '../layouts/BuyerLayout';
@@ -16,7 +18,6 @@ import { LandingPage } from '../pages/LandingPage';
 // Auth Pages
 import { Login } from '../pages/auth/Login';
 import { VerifyOtp } from '../pages/auth/VerifyOtp';
-import { Onboarding } from '../pages/auth/Onboarding';
 
 // Buyer Pages
 import { BuyerHome } from '../pages/buyer/BuyerHome';
@@ -64,7 +65,7 @@ const SuspenseWrapper = ({ children }: { children: React.ReactNode }) => (
   </Suspense>
 );
 
-export const router = createBrowserRouter([
+const routes: RouteObject[] = [
   // Landing page
   {
     path: '/',
@@ -79,10 +80,6 @@ export const router = createBrowserRouter([
   {
     path: '/auth/verify',
     element: <VerifyOtp />,
-  },
-  {
-    path: '/auth/onboarding',
-    element: <Onboarding />,
   },
 
   // 1. BUYER DASHBOARD
@@ -170,4 +167,6 @@ export const router = createBrowserRouter([
     path: '*',
     element: <Navigate to="/buyer" replace />,
   },
-]);
+];
+
+export const router = createBrowserRouter([{ errorElement: <ErrorPage />, children: routes }]);

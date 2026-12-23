@@ -49,7 +49,7 @@ export const HubDetail: React.FC = () => {
           className="flex items-center gap-1.5 text-xs font-bold text-slate-500 hover:text-slate-900 mb-2"
         >
           <ArrowLeft className="h-4 w-4" />
-          <span>Back to Hubs</span>
+          <span>All hubs</span>
         </button>
         <h2 className="text-2xl font-black text-slate-900 dark:text-white tracking-tight">
           {hub.name}
@@ -60,26 +60,26 @@ export const HubDetail: React.FC = () => {
       {/* Overview Cards */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
         <div className="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
-          <span className="text-xs text-slate-400 font-bold uppercase">Classification</span>
+          <span className="text-sm text-slate-500">Kind of hub</span>
           <p className="text-base font-black text-slate-900 dark:text-white mt-1 capitalize">
             {hub.type} hub
           </p>
         </div>
         <div className="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
-          <span className="text-xs text-slate-400 font-bold uppercase">Capacity</span>
+          <span className="text-sm text-slate-500">Capacity</span>
           <p className="text-base font-black text-slate-900 dark:text-white mt-1">
             {hub.capacity_kg.toLocaleString()} kg
           </p>
         </div>
         <div className="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
-          <span className="text-xs text-slate-400 font-bold uppercase">Cold Storage</span>
+          <span className="text-sm text-slate-500">Cold room</span>
           <p className="text-base font-black text-emerald-600 mt-1">
-            {hub.has_cold_room ? 'Available ✓' : 'Ambient Only'}
+            {hub.has_cold_room ? 'Yes' : 'No'}
           </p>
         </div>
         <div className="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
-          <span className="text-xs text-slate-400 font-bold uppercase">Scheduled Trips</span>
-          <p className="text-base font-black text-blue-600 mt-1">{tripCount == null ? 'Unavailable' : `${tripCount} Trips`}</p>
+          <span className="text-sm text-slate-500">Trips on the way</span>
+          <p className="text-base font-black text-blue-600 mt-1">{tripCount == null ? 'Unavailable' : tripCount}</p>
         </div>
       </div>
 
@@ -95,12 +95,12 @@ export const HubDetail: React.FC = () => {
           const fields = new FormData(event.currentTarget);
           weighIn.mutate(Object.fromEntries(['kg_hub', 'grade_a_kg', 'grade_b_kg', 'reject_kg'].map((key) => [key, Number(fields.get(key))])));
         }}>
-          <h3 className="text-base font-black text-slate-900 dark:text-white">Inbound Pickup Receipt</h3>
-          <label className="block text-xs font-bold text-slate-500">Inbound trip
+          <h3 className="text-base font-black text-slate-900 dark:text-white">Weigh an arrived load</h3>
+          <label className="block text-xs font-bold text-slate-500">Trip
             <select className="w-full rounded-xl border border-slate-200 p-2.5 dark:bg-slate-800" value={tripId} onChange={(event) => { setTripId(event.target.value); setCropId(''); weighIn.reset(); }} required>
-              <option value="">Select an arrived pickup trip</option>
+              <option value="">Choose a trip that has arrived</option>
               {inbound.data?.items.filter((trip) => trip.type === 'FIRST_MILE' && trip.status === 'AT_HUB' && Object.keys(trip.crops).length).map((trip) => (
-                <option key={trip.id} value={trip.id}>{trip.id}</option>
+                <option key={trip.id} value={trip.id}>#{trip.id.slice(0, 8)}: {Object.values(trip.crops).join(', ')}</option>
               ))}
             </select>
           </label>
@@ -118,18 +118,18 @@ export const HubDetail: React.FC = () => {
             ))}
           </div>
           {(inbound.error || weighIn.error) && <p role="alert" className="text-xs text-red-600">{(inbound.error || weighIn.error)?.message}</p>}
-          {weighIn.isSuccess && <p role="status" className="text-xs text-emerald-600">Hub receipt recorded.</p>}
-          <Button type="submit" disabled={!tripId || !cropId || weighIn.isPending}>Record Hub Receipt</Button>
+          {weighIn.isSuccess && <p role="status" className="text-xs text-emerald-600">Hub weight saved.</p>}
+          <Button type="submit" disabled={!tripId || !cropId || weighIn.isPending}>Save hub weight</Button>
         </form>
       )}
       {matrixData && (
         <div className="p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-4">
           <h3 className="text-base font-black text-slate-900 dark:text-white">
-            Current Produce Inventory Status
+            Stock at this hub
           </h3>
           <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3">
             {matrixData.crops.map((crop) => {
-              const cell = matrixData.matrix[hub.id]?.[crop.id] || { status: 'SUFFICIENT' };
+              const cell = matrixData.matrix[hub.id]?.[crop.id];
               return (
                 <div
                   key={crop.id}
@@ -141,12 +141,9 @@ export const HubDetail: React.FC = () => {
                       {crop.name_en}
                     </span>
                   </div>
-                  <StockStatusButtons
-                    value={cell.status}
-                    size="sm"
-                    onChange={() => {}}
-                    disabled={true}
-                  />
+                  {cell
+                    ? <StockStatusButtons value={cell.status} size="sm" onChange={() => {}} disabled />
+                    : <span className="text-xs text-slate-500">Not recorded</span>}
                 </div>
               );
             })}

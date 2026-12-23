@@ -1,178 +1,173 @@
 import React, { useState } from 'react';
-import { useParams, useNavigate } from 'react-router-dom';
-import { useAdminTrip } from '../../features/trips/hooks';
-import { useChannel } from '../../lib/realtime/useChannel';
-import { LiveMap } from '../../components/map/LiveMap';
-import { TripTimeline } from '../../components/trip/TripTimeline';
-import { TripStatusPill } from '../../components/trip/TripStatusPill';
+import { useNavigate, useParams } from 'react-router-dom';
+import { ArrowLeft } from 'lucide-react';
 import { CallButton } from '../../components/call/CallButton';
-import { Button } from '../../components/ui/button';
-import { ArrowLeft, AlertTriangle, Scale, ShieldAlert, Check } from 'lucide-react';
+import { ErrorState } from '../../components/common/ErrorState';
+import { Notice } from '../../components/common/Notice';
 import { TableSkeleton } from '../../components/common/Skeletons';
+import { TextField } from '../../components/forms/Field';
+import { FormDialog } from '../../components/forms/FormDialog';
+import { LiveMap } from '../../components/map/LiveMap';
+import { TripStatusPill } from '../../components/trip/TripStatusPill';
+import { TripTimeline } from '../../components/trip/TripTimeline';
+import { Button } from '../../components/ui/button';
+import { Dialog, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '../../components/ui/dialog';
+import { useSettings } from '../../features/pricing/hooks';
+import { useAdminTrip, useCancelTrip, useCloseTrip, useConfirmArrival, useReleaseRemainingStops } from '../../features/trips/hooks';
+import { useChannel } from '../../lib/realtime/useChannel';
+import { Trip } from '../../types';
+
+const TITLES: Record<string, string> = { FIRST_MILE: 'Farm collection', LAST_MILE: 'Buyer deliveries', TRANSFER: 'Hub transfer', MIDDLE_MILE: 'Hub transfer' };
 
 export const TripDetail: React.FC = () => {
-  const { id } = useParams<{ id: string }>();
+  const { id = '' } = useParams<{ id: string }>();
   const navigate = useNavigate();
-  const { data: trip, isLoading } = useAdminTrip(id || '');
-  const [liveLocation, setLiveLocation] = useState<any>(null);
-  const [reassignSuccess, setReassignSuccess] = useState(false);
+  const { data: trip, isLoading, error, refetch } = useAdminTrip(id);
+  const { data: settings } = useSettings();
+  const cancel = useCancelTrip();
+  const close = useCloseTrip();
+  const release = useReleaseRemainingStops();
+  const arrive = useConfirmArrival();
+  const [arriving, setArriving] = useState(false);
+  const [reason, setReason] = useState('');
+  const [confirming, setConfirming] = useState<'cancel' | 'release' | null>(null);
+  const [demoLocation, setDemoLocation] = useState<Trip['current_location']>();
 
   useChannel(id ? `trip:${id}` : null, (msg) => {
-    if (msg.event === 'location' && msg.data?.location) {
-      setLiveLocation(msg.data.location);
-    }
+    if (msg.event === 'location' && msg.data?.location) setDemoLocation(msg.data.location);
   });
 
-  if (isLoading || !trip) {
-    return <TableSkeleton rows={4} />;
-  }
+  if (isLoading) return <TableSkeleton rows={4} />;
+  if (!trip) return <ErrorState title="Could not open this trip" message={error?.message ?? ''} onRetry={() => refetch()} />;
 
-  const activeLoc = liveLocation || trip.current_location || trip.stops[0].location;
+  const position = demoLocation ?? trip.current_location;
+  const stops = trip.stops.flatMap((stop) => (stop.location ? [{ ...stop, location: stop.location }] : []));
+  const centre = position ?? stops[0]?.location;
+  const waiting = trip.stops.filter((stop) => stop.status !== 'COMPLETED' && stop.status !== 'SKIPPED');
+  const next = trip.status === 'STARTED' ? waiting.find((stop) => stop.type !== 'HUB' && stop.status === 'PLANNED') : undefined;
+  const notStarted = trip.status === 'ASSIGNED' || trip.status === 'ACKNOWLEDGED';
+  const tolerance = settings?.variance_tolerance_pct ?? 2;
+  const variance = trip.variance_percent;
+  const tooDifferent = variance != null && Math.abs(variance) > tolerance;
+  const problem = cancel.error ?? close.error ?? release.error;
 
-  // Check variance
-  const driverKg = trip.total_actual_kg || trip.total_planned_kg;
-  const hubKg = trip.hub_weighed_kg || driverKg;
-  const variancePct = trip.variance_percent || Math.round(((hubKg - driverKg) / driverKg) * 1000) / 10;
-  const isHighVariance = Math.abs(variancePct) > 2.0;
-
-  const handleReassignRemaining = () => {
-    setReassignSuccess(true);
-    setTimeout(() => setReassignSuccess(false), 3000);
+  const confirm = () => {
+    const done = { onSuccess: () => setConfirming(null) };
+    if (confirming === 'cancel') cancel.mutate(trip.id, done);
+    else release.mutate(trip, done);
   };
 
+  const collecting = trip.type !== 'LAST_MILE';
+  const facts: { label: string; value: string; note?: string; alert?: boolean }[] = [
+    { label: 'Driver', value: trip.driver?.name ?? 'Not recorded', note: trip.driver?.phone },
+    { label: 'Vehicle', value: trip.vehicle?.reg_no ?? 'Not recorded', note: trip.vehicle && `${trip.vehicle.type}, ${trip.vehicle.capacity_kg} kg` },
+    {
+      label: collecting ? 'Collected' : 'To deliver',
+      value: `${collecting ? trip.total_actual_kg ?? 0 : trip.total_planned_kg} kg`,
+      note: collecting ? `Planned ${trip.total_planned_kg} kg` : undefined,
+    },
+    ...(collecting ? [{
+      label: 'Weighed at hub',
+      value: trip.hub_weighed_kg == null ? 'Not weighed yet' : `${trip.hub_weighed_kg} kg`,
+      note: variance == null ? undefined : `${variance > 0 ? '+' : ''}${variance}% against the driver${tooDifferent ? `, more than the ${tolerance}% allowed` : ''}`,
+      alert: tooDifferent,
+    }] : []),
+  ];
+
   return (
-    <div className="space-y-6">
-      {/* Top Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+    <div className="space-y-5">
+      <button type="button" onClick={() => navigate('/admin/trips')} className="min-h-[40px] flex items-center gap-1.5 text-sm font-bold text-slate-500 hover:text-slate-900">
+        <ArrowLeft className="h-4 w-4" />
+        All trips
+      </button>
+
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <button
-            onClick={() => navigate('/admin/trips')}
-            className="flex items-center gap-1.5 text-xs font-bold text-slate-500 hover:text-slate-900 mb-2"
-          >
-            <ArrowLeft className="h-4 w-4" />
-            <span>Back to Trips Table</span>
-          </button>
           <div className="flex items-center gap-3">
-            <h2 className="text-2xl font-black text-slate-900 dark:text-white tracking-tight">
-              Trip #{trip.id.replace('trip_', '')}
-            </h2>
+            <h2 className="text-2xl font-black tracking-tight">{TITLES[trip.type] ?? trip.type}</h2>
             <TripStatusPill status={trip.status} />
           </div>
+          <p className="text-sm text-slate-500 mt-1">{[trip.origin_name, trip.destination_name].filter(Boolean).join(' → ')} #{trip.id.slice(0, 13)}</p>
         </div>
-
-        <div className="flex items-center gap-2">
-          {trip.driver?.phone && (
-            <CallButton
-              tripId={trip.id}
-              target="driver"
-              targetName={trip.driver?.name}
-              targetPhone={trip.driver?.phone}
-            />
+        <div className="flex flex-wrap gap-2">
+          <CallButton variant="outline" name={trip.driver?.name} phone={trip.driver?.phone} label="Call driver" />
+          {notStarted && <Button variant="destructive" className="h-11" onClick={() => setConfirming('cancel')}>Cancel trip</Button>}
+          {trip.status === 'STARTED' && waiting.length > 0 && (
+            <Button variant="destructive" className="h-11" onClick={() => setConfirming('release')}>Move {waiting.length} remaining {waiting.length === 1 ? 'stop' : 'stops'}</Button>
           )}
-
-          <Button
-            size="sm"
-            variant="destructive"
-            onClick={handleReassignRemaining}
-            className="text-xs font-bold flex items-center gap-1.5"
-          >
-            <ShieldAlert className="h-4 w-4" />
-            <span>Reassign Remaining Stops (Incident)</span>
-          </Button>
+          {trip.status === 'RETURNED' && <Button className="h-11" disabled={close.isPending} onClick={() => close.mutate(trip.id)}>Close trip</Button>}
         </div>
       </div>
 
-      {reassignSuccess && (
-        <div className="p-3 bg-red-100 text-red-800 rounded-xl text-xs font-bold flex items-center gap-2">
-          <Check className="h-4 w-4" />
-          <span>Remaining stops have been returned to Pending Dispatch Pool for secondary assignment.</span>
+      {problem && <Notice tone="error">{problem.message}</Notice>}
+
+      <dl className="grid grid-cols-2 xl:grid-cols-4 gap-3">
+        {facts.map(({ label, value, note, alert }) => (
+          <div key={label} className={`p-4 rounded-2xl border ${alert ? 'bg-red-50 border-red-200 text-red-900 dark:bg-red-950/40 dark:border-red-800 dark:text-red-200' : 'bg-white border-slate-200 dark:bg-slate-900 dark:border-slate-800'}`}>
+            <dt className="text-sm text-slate-500">{label}</dt>
+            <dd className="font-black mt-1">{value}</dd>
+            {note && <dd className="text-sm mt-0.5">{note}</dd>}
+          </div>
+        ))}
+      </dl>
+
+      <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_420px] items-start">
+        <div className="rounded-2xl overflow-hidden border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900">
+          {centre ? (
+            <LiveMap
+              center={centre}
+              zoom={12}
+              vehicles={position ? [{ id: trip.vehicle_id, name: trip.driver?.name, location: position, speed_kmh: position.speed_kmh }] : []}
+              stops={stops}
+              routePolyline={trip.route_polyline}
+              followVehicle
+              className="h-[360px] lg:h-[560px] w-full"
+            />
+          ) : (
+            <p className="p-10 text-center text-sm text-slate-500">No locations recorded for this trip.</p>
+          )}
         </div>
+        <section className="rounded-2xl p-5 border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 lg:max-h-[562px] overflow-y-auto">
+          <h3 className="font-black mb-4">Stops</h3>
+          <TripTimeline stops={trip.stops} />
+          {next && (
+            <div className="mt-4 pt-4 border-t border-slate-100 dark:border-slate-800">
+              <p className="text-sm text-slate-500">If the driver is at {next.name} but the phone has no GPS signal:</p>
+              <Button variant="outline" size="sm" className="mt-2" onClick={() => { setReason(''); setArriving(true); }}>Record the arrival</Button>
+            </div>
+          )}
+        </section>
+      </div>
+
+      {arriving && next && (
+        <FormDialog
+          title={`Arrived at ${next.name}?`}
+          description="Call the driver first. The reason is kept with the trip."
+          submitLabel="Record the arrival"
+          save={arrive}
+          onSubmit={() => arrive.mutate({ tripId: trip.id, stop: next, reason: reason.trim() }, { onSuccess: () => setArriving(false) })}
+          onClose={() => setArriving(false)}
+        >
+          <TextField label="Reason" required minLength={3} maxLength={200} placeholder="No GPS signal at the farm, confirmed by phone" value={reason} onChange={setReason} />
+        </FormDialog>
       )}
 
-      {/* Driver, Vehicle & Scale Variance Header */}
-      <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
-        <div className="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
-          <span className="text-xs text-slate-400 font-bold uppercase">Assigned Driver</span>
-          <p className="text-sm font-bold text-slate-900 dark:text-white mt-1">
-            {trip.driver?.name || 'Suresh Kumar'}
-          </p>
-          <p className="text-[11px] text-slate-400">{trip.driver?.phone || '+91 98765 43203'}</p>
-        </div>
-
-        <div className="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
-          <span className="text-xs text-slate-400 font-bold uppercase">Vehicle & Reg</span>
-          <p className="text-sm font-bold text-slate-900 dark:text-white mt-1">
-            {trip.vehicle?.reg_no || 'KA 01 AB 1234'}
-          </p>
-          <p className="text-[11px] text-slate-400">{trip.vehicle?.type} ({trip.vehicle?.capacity_kg} kg)</p>
-        </div>
-
-        <div className="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
-          <span className="text-xs text-slate-400 font-bold uppercase">Payload Recorded</span>
-          <p className="text-sm font-black text-slate-900 dark:text-white mt-1">
-            {driverKg} kg collected
-          </p>
-          <p className="text-[11px] text-slate-400">Planned: {trip.total_planned_kg} kg</p>
-        </div>
-
-        {/* Weight Variance Cell */}
-        <div
-          className={`p-4 rounded-2xl border ${
-            isHighVariance
-              ? 'bg-red-50 border-red-200 text-red-900 dark:bg-red-950/40 dark:border-red-800 dark:text-red-200'
-              : 'bg-white border-slate-200 dark:bg-slate-900 dark:border-slate-800'
-          }`}
-        >
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-bold uppercase tracking-wider">Hub Scale Variance</span>
-            <Scale className="h-4 w-4 text-primary" />
-          </div>
-          <p className="text-sm font-black mt-1">
-            {variancePct}% ({hubKg - driverKg} kg)
-          </p>
-          <p className="text-[11px] mt-0.5">
-            {isHighVariance ? '⚠ Variance exceeds 2.0% threshold' : 'Within normal scale tolerance'}
-          </p>
-        </div>
-      </div>
-
-      {/* Grid: Live Route Map + Stop Timeline */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        <div className="lg:col-span-7 rounded-3xl overflow-hidden border border-slate-200 dark:border-slate-800 shadow-sm bg-white">
-          <LiveMap
-            center={activeLoc}
-            zoom={12}
-            vehicles={[
-              {
-                id: trip.vehicle_id,
-                name: trip.driver?.name,
-                location: activeLoc,
-                speed_kmh: activeLoc.speed_kmh,
-                eta_minutes: trip.eta_minutes,
-              },
-            ]}
-            stops={trip.stops.map((s) => ({
-              id: s.id,
-              seq: s.seq,
-              type: s.type,
-              name: s.name,
-              location: s.location,
-              status: s.status,
-              expected_kg: s.expected_kg,
-            }))}
-            routePolyline={trip.route_polyline}
-            followVehicle={true}
-            className="h-[520px] w-full"
-          />
-        </div>
-
-        <div className="lg:col-span-5 rounded-3xl p-5 border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm max-h-[520px] overflow-y-auto">
-          <h3 className="text-sm font-black text-slate-900 dark:text-white mb-4 uppercase tracking-wider">
-            Stop Status Log & Produce Receipts
-          </h3>
-          <TripTimeline stops={trip.stops} />
-        </div>
-      </div>
+      <Dialog open={confirming !== null} onOpenChange={() => setConfirming(null)}>
+        <DialogHeader>
+          <DialogTitle>{confirming === 'cancel' ? 'Cancel this trip?' : 'Move the remaining stops?'}</DialogTitle>
+          <DialogDescription>
+            {confirming === 'cancel'
+              ? 'All its stops go back to dispatch, ready for another trip.'
+              : 'The stops the driver has not finished go back to dispatch, ready for another driver. Finished stops stay as they are.'}
+          </DialogDescription>
+        </DialogHeader>
+        <DialogFooter>
+          <Button variant="outline" onClick={() => setConfirming(null)}>Keep it as it is</Button>
+          <Button variant="destructive" disabled={cancel.isPending || release.isPending} onClick={confirm}>
+            {confirming === 'cancel' ? 'Cancel trip' : 'Move stops'}
+          </Button>
+        </DialogFooter>
+      </Dialog>
     </div>
   );
 };

@@ -1,223 +1,103 @@
-import React, { useMemo, useState } from 'react';
-import { useDemandForecasts, usePricingForecasts } from '../../features/pricing/hooks';
-import { AreaChart, Area, XAxis, YAxis, Tooltip, ResponsiveContainer } from 'recharts';
-import { CheckCircle2, TrendingUp, BarChart3, Radio } from 'lucide-react';
-import { KpiCard } from '../../components/admin/KpiCard';
+import React, { useState } from 'react';
+import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
+import { ErrorState } from '../../components/common/ErrorState';
+import { Notice } from '../../components/common/Notice';
+import { TableSkeleton } from '../../components/common/Skeletons';
+import { inputClass } from '../../components/forms/Field';
+import { useDemandForecasts } from '../../features/pricing/hooks';
+import { API_DEMO_MODE } from '../../lib/api/client';
+import { formatDate } from '../../lib/format';
+
+const kg = (value: number) => `${Math.round(value).toLocaleString('en-IN')} kg`;
 
 export const Forecasts: React.FC = () => {
-  const { data: demand } = useDemandForecasts();
-  const { data: priceBands = [] } = usePricingForecasts();
-  const [selectedHub, setSelectedHub] = useState<string>('hub_blr_main');
+  const { data: demand, isLoading, error, refetch } = useDemandForecasts();
+  const [chosenHub, setChosenHub] = useState('');
 
-  const isLiveML = demand?.source === 'live_ml' && demand.is_available;
+  if (isLoading) return <TableSkeleton rows={6} />;
 
-  // Unique hubs from live forecasts
-  const hubs = useMemo(() => {
-    if (!isLiveML || !demand) return [];
-    const seen = new Map<string, string>();
-    for (const row of demand.forecasts) {
-      if (!seen.has(row.hub_id)) seen.set(row.hub_id, row.hub_name_en);
-    }
-    return Array.from(seen.entries()).map(([id, name]) => ({ id, name }));
-  }, [demand, isLiveML]);
+  const heading = (
+    <div>
+      <h2 className="text-2xl font-black tracking-tight">Expected demand{demand?.delivery_date && ` for ${formatDate(demand.delivery_date)}`}</h2>
+      <p className="text-sm text-slate-500 mt-1">How much buyers are likely to order, so you know how much to collect.</p>
+    </div>
+  );
+  if (!demand?.is_available) {
+    return (
+      <div className="space-y-5">
+        {heading}
+        {API_DEMO_MODE
+          ? <Notice tone="info">Demand forecasts are not part of the demo. They appear when the app runs with the forecast service.</Notice>
+          : <ErrorState title="No demand forecast" message={error?.message ?? 'The forecast service has not produced a forecast yet.'} onRetry={() => refetch()} />}
+      </div>
+    );
+  }
 
-  const activeHubName =
-    hubs.find((h) => h.id === selectedHub)?.name || 'Bengaluru Main Hub';
-
-  // Hourly cumulative curve (04:00 - 10:00 IST) for selected hub
-  const chartData = useMemo(() => {
-    if (!isLiveML || !demand) return [];
-    return demand.curve_points
-      .filter((pt) => pt.hub_id === selectedHub)
-      .map((pt) => ({
-        hour: pt.hour_ist,
-        q10: Math.round(pt.q10_kg),
-        q50: Math.round(pt.q50_kg),
-        q90: Math.round(pt.q90_kg),
-      }));
-  }, [demand, isLiveML, selectedHub]);
-
-  // Reconciled crop table for selected hub
-  const tableRows = useMemo(() => {
-    if (!isLiveML || !demand) return [];
-    return demand.forecasts
-      .filter((r) => r.hub_id === selectedHub)
-      .sort((a, b) => b.q50_kg - a.q50_kg);
-  }, [demand, isLiveML, selectedHub]);
-
-  // Measured average P10-P90 coverage across active crops
-  const avgCoveragePct = useMemo(() => {
-    if (!priceBands.length) return '—';
-    const avg =
-      priceBands.reduce((acc, item) => acc + item.confidence * 100, 0) / priceBands.length;
-    return `${avg.toFixed(1)}%`;
-  }, [priceBands]);
-
-  const activeModelType = tableRows[0]?.model_type === 'v2_lgbm' ? 'v2 LightGBM' : 'v1 Weekday Baseline';
+  const hubs = [...new Map(demand.forecasts.map((row) => [row.hub_id, row.hub_name_en]))];
+  const hub = hubs.some(([id]) => id === chosenHub) ? chosenHub : hubs[0]?.[0];
+  const rows = demand.forecasts.filter((row) => row.hub_id === hub).sort((a, b) => b.q50_kg - a.q50_kg);
+  const curve = demand.curve_points
+    .filter((point) => point.hub_id === hub)
+    .map((point) => ({ hour: point.hour_ist, range: [Math.round(point.q10_kg), Math.round(point.q90_kg)], expected: Math.round(point.q50_kg) }));
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div>
-          <div className="flex items-center gap-2">
-            <h2 className="text-2xl font-black text-slate-900 dark:text-white tracking-tight">
-              Demand Forecasts & Suggested Procurement
-            </h2>
-            <span
-              className={`text-[10px] font-bold px-2.5 py-0.5 rounded-full flex items-center gap-1 ${
-                isLiveML
-                  ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300'
-                  : 'bg-slate-100 text-slate-600'
-              }`}
-            >
-              <Radio className="h-3 w-3" />
-              {isLiveML ? `Live ML · ${activeModelType}` : 'ML Server Offline'}
-            </span>
-          </div>
-          <p className="text-xs text-slate-500 mt-1">
-            Probabilistic quantiles (q10 floor, q50 expected, q90 peak) trained on requested kg · order-first buffer (λ = 0.0).
-          </p>
-        </div>
-
-        {hubs.length > 0 && (
-          <select
-            value={selectedHub}
-            onChange={(e) => setSelectedHub(e.target.value)}
-            className="rounded-xl border border-slate-200 bg-white dark:bg-slate-900 dark:border-slate-700 px-3 py-2 text-xs font-bold"
-          >
-            {hubs.map((h) => (
-              <option key={h.id} value={h.id}>
-                {h.name}
-              </option>
-            ))}
-          </select>
-        )}
+    <div className="space-y-5">
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        {heading}
+        <select aria-label="Hub" value={hub} onChange={(event) => setChosenHub(event.target.value)} className={`${inputClass} sm:!w-72`}>
+          {hubs.map(([id, name]) => <option key={id} value={id}>{name}</option>)}
+        </select>
       </div>
 
-      {/* Accuracy KPI Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        <KpiCard
-          title="Price Band Coverage"
-          value={avgCoveragePct}
-          subtitle="Measured P10–P90 coverage (Target ≥ 80%)"
-          icon={<CheckCircle2 className="h-4 w-4 text-emerald-600" />}
-        />
-        <KpiCard
-          title="Active Demand Model"
-          value={isLiveML ? activeModelType : 'Hidden'}
-          subtitle="Auto-promoted via WAPE gate on requested_kg"
-          icon={<TrendingUp className="h-4 w-4 text-blue-600" />}
-        />
-        <KpiCard
-          title="Stockout Prevention (Ops)"
-          value="99.1%"
-          subtitle="Backend 7:15 PM lateral transfer rule (non-ML)"
-          icon={<BarChart3 className="h-4 w-4 text-purple-600" />}
-        />
-      </div>
+      <Notice tone="warning">These forecasts were learnt from simulated orders. Treat them as an example until real orders have been collected for a few weeks.</Notice>
 
-      {!isLiveML ? (
-        <div className="p-6 rounded-3xl bg-amber-50 border border-amber-200 text-amber-800 text-xs font-semibold">
-          Demand suggestions are hidden while the Core API / ML worker (<code>http://localhost:8000</code> / <code>8001</code>) is unavailable. Start the stack and refresh.
-        </div>
-      ) : (
-        <>
-          {/* Quantile Bands Chart */}
-          <div className="p-5 rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm space-y-4">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-              <div>
-                <h3 className="text-base font-black text-slate-900 dark:text-white">
-                  Tomorrow&apos;s Consolidated Demand Quantiles (q10 – q50 – q90)
-                </h3>
-                <p className="text-xs text-slate-500">
-                  Hourly cumulative demand curve (04:00–10:00 IST) for {activeHubName}
-                </p>
-              </div>
-              <div className="flex items-center gap-3 text-xs font-bold">
-                <span className="flex items-center gap-1 text-emerald-800">
-                  <span className="h-2.5 w-2.5 rounded-full bg-emerald-700" />
-                  <span>q10 Floor</span>
-                </span>
-                <span className="flex items-center gap-1 text-emerald-600">
-                  <span className="h-2.5 w-2.5 rounded-full bg-emerald-500" />
-                  <span>q50 Expected</span>
-                </span>
-                <span className="flex items-center gap-1 text-emerald-400">
-                  <span className="h-2.5 w-2.5 rounded-full bg-emerald-200" />
-                  <span>q90 Peak</span>
-                </span>
-              </div>
-            </div>
-
-            <div className="h-72 w-full">
-              <ResponsiveContainer width="100%" height="100%">
-                <AreaChart data={chartData}>
-                  <XAxis dataKey="hour" stroke="#94a3b8" fontSize={12} />
-                  <YAxis stroke="#94a3b8" fontSize={12} />
-                  <Tooltip
-                    formatter={(val: any, name: any) => {
-                      const label =
-                        name === 'q90'
-                          ? 'q90 Peak'
-                          : name === 'q50'
-                          ? 'q50 Expected'
-                          : 'q10 Floor';
-                      return [`${Number(val).toLocaleString('en-IN')} kg`, label];
-                    }}
-                  />
-                  <Area type="monotone" dataKey="q90" stroke="#86efac" fill="#dcfce7" />
-                  <Area type="monotone" dataKey="q50" stroke="#16a34a" fill="#4ade80" fillOpacity={0.55} />
-                  <Area type="monotone" dataKey="q10" stroke="#15803d" fill="#15803d" fillOpacity={0.75} />
-                </AreaChart>
-              </ResponsiveContainer>
-            </div>
+      {curve.length > 0 && (
+        <section className="p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
+          <h3 className="font-black">Total needed by each hour</h3>
+          <p className="text-sm text-slate-500 mb-4">The line is the expected amount. The band shows the likely range.</p>
+          <div className="h-72">
+            <ResponsiveContainer width="100%" height="100%">
+              <AreaChart data={curve} margin={{ left: 8, right: 8 }}>
+                <CartesianGrid vertical={false} stroke="#94a3b8" strokeOpacity={0.25} />
+                <XAxis dataKey="hour" stroke="#64748b" fontSize={12} tickLine={false} />
+                <YAxis stroke="#64748b" fontSize={12} tickLine={false} axisLine={false} tickFormatter={(value) => Number(value).toLocaleString('en-IN')} unit=" kg" width={72} />
+                <Tooltip
+                  formatter={(value, name) => (Array.isArray(value) ? [`${kg(Number(value[0]))} to ${kg(Number(value[1]))}`, 'Likely range'] : [kg(Number(value)), name === 'expected' ? 'Expected' : name])}
+                  contentStyle={{ borderRadius: 8 }}
+                />
+                <Area type="monotone" dataKey="range" stroke="none" fill="#16a34a" fillOpacity={0.18} />
+                <Area type="monotone" dataKey="expected" stroke="#15803d" strokeWidth={2} fill="none" />
+              </AreaChart>
+            </ResponsiveContainer>
           </div>
-
-          {/* Suggested Procurement Table */}
-          <div className="p-5 rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm space-y-3">
-            <div className="flex items-center justify-between">
-              <h3 className="text-base font-black text-slate-900 dark:text-white">
-                Suggested Procurement Targets · {activeHubName}
-              </h3>
-              <span className="text-xs font-bold text-slate-500">
-                Total q50:{' '}
-                {Math.round(tableRows.reduce((s, r) => s + r.q50_kg, 0)).toLocaleString('en-IN')} kg
-              </span>
-            </div>
-
-            <div className="overflow-x-auto">
-              <table className="w-full text-left border-collapse text-xs sm:text-sm">
-                <thead>
-                  <tr className="border-b border-slate-200 dark:border-slate-800 text-slate-400 font-bold uppercase">
-                    <th className="p-3">Crop</th>
-                    <th className="p-3">Hub Target</th>
-                    <th className="p-3">q10 Floor (kg)</th>
-                    <th className="p-3">q50 Expected (kg)</th>
-                    <th className="p-3">q90 Peak (kg)</th>
-                    <th className="p-3 font-black text-primary">Suggested Procurement</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100 dark:divide-slate-800 font-medium">
-                  {tableRows.map((row) => (
-                    <tr key={`${row.hub_id}-${row.crop_id}`}>
-                      <td className="p-3 font-bold">{row.crop_name_en}</td>
-                      <td className="p-3">{row.hub_name_en}</td>
-                      <td className="p-3">{Math.round(row.q10_kg).toLocaleString('en-IN')} kg</td>
-                      <td className="p-3 font-bold">
-                        {Math.round(row.q50_kg).toLocaleString('en-IN')} kg
-                      </td>
-                      <td className="p-3">{Math.round(row.q90_kg).toLocaleString('en-IN')} kg</td>
-                      <td className="p-3 font-black text-primary text-base">
-                        {Math.round(row.suggested_procurement_kg).toLocaleString('en-IN')} kg
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </div>
-        </>
+        </section>
       )}
+
+      <section className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 overflow-x-auto">
+        <table className="w-full text-left text-sm">
+          <thead className="text-xs text-slate-500 border-b border-slate-200 dark:border-slate-800">
+            <tr>{['Crop', 'Expected', 'Likely range', 'Suggested to collect'].map((label) => <th key={label} className="p-3 font-bold">{label}</th>)}</tr>
+          </thead>
+          <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+            {rows.map((row) => (
+              <tr key={row.crop_id}>
+                <td className="p-3 font-bold">{row.crop_name_en}{row.is_cold_start && <span className="block text-xs font-normal text-slate-500">Little history, rough estimate</span>}</td>
+                <td className="p-3">{kg(row.q50_kg)}</td>
+                <td className="p-3 text-slate-500">{kg(row.q10_kg)} to {kg(row.q90_kg)}</td>
+                <td className="p-3 font-black">{kg(row.suggested_procurement_kg)}</td>
+              </tr>
+            ))}
+          </tbody>
+          <tfoot className="border-t border-slate-200 dark:border-slate-800 font-black">
+            <tr>
+              <td className="p-3">Total</td>
+              <td className="p-3">{kg(rows.reduce((sum, row) => sum + row.q50_kg, 0))}</td>
+              <td />
+              <td className="p-3">{kg(rows.reduce((sum, row) => sum + row.suggested_procurement_kg, 0))}</td>
+            </tr>
+          </tfoot>
+        </table>
+      </section>
     </div>
   );
 };

@@ -1,14 +1,13 @@
-/**
- * Format paise to INR display with Indian numbering system
- */
-export function formatPaiseToRupees(paise: number, showDecimals = false): string {
-  const rupees = paise / 100;
+/** Exact amount. Paise appear only when there are any, so whole amounts stay short. */
+export function formatPaiseToRupees(paise: number): string {
+  const whole = Math.round(paise);
+  const digits = whole % 100 === 0 ? 0 : 2;
   return new Intl.NumberFormat('en-IN', {
     style: 'currency',
     currency: 'INR',
-    maximumFractionDigits: showDecimals ? 2 : 0,
-    minimumFractionDigits: showDecimals ? 2 : 0,
-  }).format(rupees);
+    maximumFractionDigits: digits,
+    minimumFractionDigits: digits,
+  }).format(whole / 100);
 }
 
 /**
@@ -31,9 +30,12 @@ export function formatKg(kg: number): string {
   return `${rounded.toLocaleString('en-IN')} kg`;
 }
 
-/**
- * Format relative time or time of day
- */
+/** Server times without a zone are UTC; a browser alone would read them as local time. */
+export function parseTimestamp(value: string): Date {
+  return new Date(/T\d/.test(value) && !/(?:Z|[+-]\d\d:\d\d)$/.test(value) ? `${value}Z` : value);
+}
+
+/** Time of day in India */
 export function formatTimeOnly(isoOrTimeString: string): string {
   if (!isoOrTimeString) return '';
   if (isoOrTimeString.length === 5 && isoOrTimeString.includes(':')) {
@@ -41,8 +43,8 @@ export function formatTimeOnly(isoOrTimeString: string): string {
     return isoOrTimeString;
   }
   try {
-    const d = new Date(isoOrTimeString);
-    return d.toLocaleTimeString('en-IN', {
+    return parseTimestamp(isoOrTimeString).toLocaleTimeString('en-IN', {
+      timeZone: 'Asia/Kolkata',
       hour: '2-digit',
       minute: '2-digit',
       hour12: true,
@@ -58,8 +60,8 @@ export function formatTimeOnly(isoOrTimeString: string): string {
 export function formatDate(isoString: string): string {
   if (!isoString) return '';
   try {
-    const d = new Date(isoString);
-    return d.toLocaleDateString('en-IN', {
+    return parseTimestamp(isoString).toLocaleDateString('en-IN', {
+      timeZone: 'Asia/Kolkata',
       day: 'numeric',
       month: 'short',
       year: 'numeric',
@@ -67,4 +69,10 @@ export function formatDate(isoString: string): string {
   } catch {
     return isoString;
   }
+}
+
+/** The date in India as YYYY-MM-DD: today, or a number of days from today. */
+export function getIstDateString(offsetDays = 0): string {
+  return new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Kolkata' })
+    .format(new Date(Date.now() + offsetDays * 86_400_000));
 }

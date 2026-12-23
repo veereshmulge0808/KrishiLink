@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react';
+import { clickable } from '../../lib/clickable';
 import { useCrops, useCreateCrop } from '../../features/catalog/hooks';
 import {
   useFarmerListings,
@@ -29,9 +30,11 @@ import {
   Loader2,
   Leaf,
 } from 'lucide-react';
-import { formatPriceRange } from '../../lib/format';
+import { formatDate, formatPaiseToRupees } from '../../lib/format';
+import { unitPrice } from '../../lib/orderText';
 import { useTranslation } from 'react-i18next';
 import { CardSkeleton } from '../../components/common/Skeletons';
+import { EmptyState } from '../../components/common/EmptyState';
 import { ErrorState } from '../../components/common/ErrorState';
 import { ApiError } from '../../lib/api/client';
 
@@ -58,8 +61,7 @@ const CROP_CATEGORIES: { id: Crop['category']; labelEn: string; labelKn: string;
 export const FarmerToday: React.FC = () => {
   const { t, i18n } = useTranslation();
   const isKn = i18n.language === 'kn';
-  const user = useAuthStore((s) => s.user);
-  const farmerId = user?.id || 'u_farmer_1';
+  const farmerId = useAuthStore((s) => s.user?.id);
 
   useMarketplaceEvents();
 
@@ -145,8 +147,8 @@ export const FarmerToday: React.FC = () => {
 
   const formatCropPriceLabel = (crop: Crop): string => {
     if (crop.price.high > 0) {
-      const range = formatPriceRange(crop.price.low, crop.price.high, crop.unit);
-      return crop.price_is_indicative ? `Est. ${range}` : range;
+      const price = `${formatPaiseToRupees(unitPrice(crop))}/${crop.unit}`;
+      return crop.price_is_indicative ? `${isKn ? 'ಸುಮಾರು' : 'About'} ${price}` : price;
     }
     return isKn ? 'ಬೆಲೆ ನಿಗದಿ ಬಾಕಿ' : 'Price pending';
   };
@@ -344,6 +346,9 @@ export const FarmerToday: React.FC = () => {
         </Button>
       </div>
 
+      {/* Crops beside posted harvests on wide screens, one above the other on phones */}
+      <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(320px,380px)] lg:items-start">
+      <section className="flex flex-col gap-4 min-w-0">
       {/* Search Bar */}
       <div className="relative">
         <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
@@ -419,13 +424,13 @@ export const FarmerToday: React.FC = () => {
           </Button>
         </div>
       ) : (
-        <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-3 xl:grid-cols-4 gap-3">
           {crops.map((crop) => {
             const postedKg = postedKgByCrop.get(crop.id) || 0;
             return (
               <div
                 key={crop.id}
-                onClick={() => handleOpenCropSheet(crop)}
+                {...clickable(() => handleOpenCropSheet(crop))}
                 className={`relative p-4 rounded-3xl bg-white dark:bg-slate-900 border-2 transition-all cursor-pointer flex flex-col items-center text-center select-none active:scale-95 min-h-[150px] justify-between ${
                   postedKg > 0
                     ? 'border-emerald-400 shadow-sm hover:border-emerald-600'
@@ -476,6 +481,9 @@ export const FarmerToday: React.FC = () => {
         </div>
       )}
 
+      </section>
+
+      <aside className="flex flex-col gap-4 min-w-0 lg:sticky lg:top-24">
       {/* Listings load error */}
       {listingsError && (
         <ErrorState
@@ -486,8 +494,15 @@ export const FarmerToday: React.FC = () => {
       )}
 
       {/* Today's & Upcoming declared list */}
+      {!listingsLoading && !listingsError && listings.length === 0 && (
+        <EmptyState
+          title={isKn ? 'ಇನ್ನೂ ಬೆಳೆ ಪೋಸ್ಟ್ ಮಾಡಿಲ್ಲ' : 'Nothing posted yet'}
+          description={isKn ? 'ಬೆಳೆ ಆಯ್ಕೆ ಮಾಡಿ, ತೂಕ ನಮೂದಿಸಿ.' : 'Choose a crop and enter how many kg will be ready.'}
+          className="hidden lg:flex"
+        />
+      )}
       {!listingsLoading && listings.length > 0 && (
-        <div className="mt-2 p-4 rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm space-y-3">
+        <div className="p-4 rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm space-y-3">
           <div className="flex items-center justify-between gap-2">
             <h4 className="font-black text-xs sm:text-sm text-slate-900 dark:text-white uppercase tracking-wider">
               {isKn ? 'ನಿಮ್ಮ ಪೋಸ್ಟ್ ಮಾಡಿದ ಬೆಳೆಗಳು' : 'Your Posted Harvests'} ({listings.length})
@@ -531,9 +546,9 @@ export const FarmerToday: React.FC = () => {
                         {displayName} · {l.est_kg} kg
                       </h5>
                       <p className="text-xs text-slate-500 flex flex-wrap items-center gap-x-1.5">
-                        <span>{l.listing_date}</span>
-                        {l.ready_by && <span>· Ready by {l.ready_by}</span>}
-                        <span className={statusMeta.cls}>· {statusMeta.label}</span>
+                        <span>{formatDate(l.listing_date)}</span>
+                        {l.ready_by && <span>· {isKn ? 'ಸಿದ್ಧ' : 'Ready by'} {l.ready_by}</span>}
+                        <span className={`w-full ${statusMeta.cls}`}>{statusMeta.label}</span>
                       </p>
                     </div>
                   </div>
@@ -565,6 +580,9 @@ export const FarmerToday: React.FC = () => {
           </div>
         </div>
       )}
+
+      </aside>
+      </div>
 
       {/* Bottom Sheet: Post or Edit Harvest */}
       <Sheet
@@ -979,8 +997,9 @@ export const FarmerToday: React.FC = () => {
 
       {/* Confirmation View (Full Screen Modal) */}
       {confirmationListing && (
-        <div className="fixed inset-0 z-50 bg-white dark:bg-slate-900 p-6 flex flex-col justify-between animate-in zoom-in-95 duration-200 max-w-md mx-auto">
-          <div className="my-auto text-center space-y-4 max-w-sm mx-auto">
+        <div className="fixed inset-0 z-50 overflow-y-auto bg-white dark:bg-slate-900 md:bg-black/60 md:dark:bg-black/60 md:flex md:items-center md:justify-center">
+        <div role="dialog" aria-modal="true" className="min-h-full md:min-h-0 w-full max-w-md mx-auto p-6 flex flex-col justify-between gap-6 bg-white dark:bg-slate-900 md:rounded-3xl md:shadow-2xl">
+          <div className="my-auto text-center space-y-4 w-full max-w-sm mx-auto">
             <div
               className={`h-20 w-20 rounded-full mx-auto flex items-center justify-center ${
                 confirmationListing.status === 'ELIGIBLE'
@@ -989,7 +1008,7 @@ export const FarmerToday: React.FC = () => {
               }`}
             >
               {confirmationListing.status === 'ELIGIBLE' ? (
-                <CheckCircle2 className="h-10 w-10 animate-bounce" />
+                <CheckCircle2 className="h-10 w-10" />
               ) : (
                 <AlertTriangle className="h-10 w-10" />
               )}
@@ -1066,6 +1085,7 @@ export const FarmerToday: React.FC = () => {
           >
             {isKn ? 'ಮುಕ್ತಾಯ (Done)' : 'Done'}
           </Button>
+        </div>
         </div>
       )}
     </div>
