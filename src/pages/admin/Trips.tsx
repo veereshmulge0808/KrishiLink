@@ -1,5 +1,6 @@
 import React from 'react';
 import { useNavigate } from 'react-router-dom';
+import { useSay } from '../../i18n/say';
 import { useAdminTrips } from '../../features/trips/hooks';
 import { DataTable, Column } from '../../components/common/DataTable';
 import { TripStatusPill } from '../../components/trip/TripStatusPill';
@@ -9,12 +10,13 @@ import { Button } from '../../components/ui/button';
 import { ArrowRight } from 'lucide-react';
 
 export const Trips: React.FC = () => {
+  const say = useSay();
   const navigate = useNavigate();
   const { data: trips = [], isLoading } = useAdminTrips();
 
   const columns: Column<Trip>[] = [
     {
-      header: 'Date',
+      header: say('Date'),
       accessorKey: 'date',
       cell: (trip) => (
         <div>
@@ -25,26 +27,26 @@ export const Trips: React.FC = () => {
       sortable: true,
     },
     {
-      header: 'Type',
+      header: say('Type'),
       accessorKey: 'type',
       cell: (trip) => (
         <span className="font-semibold">
-          {{ FIRST_MILE: 'Collection', LAST_MILE: 'Delivery' }[trip.type as string] ?? 'Hub transfer'}
+          {trip.type === 'FIRST_MILE' ? say('Collection') : trip.type === 'LAST_MILE' ? say('Delivery') : say('Hub transfer')}
         </span>
       ),
       sortable: true,
     },
     {
-      header: 'Driver and vehicle',
+      header: say('Driver and vehicle'),
       cell: (trip) => (
         <div>
-          <p className="font-bold text-slate-900 dark:text-white">{trip.driver?.name || 'Driver'}</p>
+          <p className="font-bold text-slate-900 dark:text-white">{trip.driver?.name || say('Driver')}</p>
           <p className="whitespace-nowrap text-xs font-mono text-slate-600 dark:text-slate-300">{trip.vehicle?.reg_no}</p>
         </div>
       ),
     },
     {
-      header: 'Load',
+      header: say('Load'),
       accessorKey: 'total_planned_kg',
       cell: (trip) => (
         <div>
@@ -53,7 +55,7 @@ export const Trips: React.FC = () => {
           </span>
           {!!trip.total_actual_kg && (
             <span className="block text-xs text-emerald-600 font-bold">
-              Actual: {trip.total_actual_kg} kg
+              {say('Actual')}: {trip.total_actual_kg} kg
             </span>
           )}
         </div>
@@ -61,15 +63,15 @@ export const Trips: React.FC = () => {
       sortable: true,
     },
     {
-      header: 'Stops',
+      header: say('Stops'),
       cell: (trip) => (
         <span className="font-semibold text-slate-700 dark:text-slate-300">
-          {trip.stops.length} {trip.stops.length === 1 ? 'stop' : 'stops'}
+          {say(trip.stops.length === 1 ? '{n} stop' : '{n} stops', { n: trip.stops.length })}
         </span>
       ),
     },
     {
-      header: 'Status',
+      header: say('Status'),
       cell: (trip) => (
         <div className="flex items-center gap-2">
           <TripStatusPill status={trip.status} />
@@ -85,7 +87,7 @@ export const Trips: React.FC = () => {
           onClick={() => navigate(`/admin/trips/${trip.id}`)}
           className="text-xs font-bold flex items-center gap-1"
         >
-          <span>Open</span>
+          <span>{say('Open')}</span>
           <ArrowRight className="h-3.5 w-3.5" />
         </Button>
       ),
@@ -96,10 +98,10 @@ export const Trips: React.FC = () => {
     <div className="space-y-6">
       <div>
         <h2 className="text-2xl font-black text-slate-900 dark:text-white">
-          Trips
+          {say('Trips')}
         </h2>
         <p className="text-xs text-slate-500 mt-1">
-          Farm collections, hub transfers and buyer deliveries.
+          {say('Farm collections, hub transfers and buyer deliveries.')}
         </p>
       </div>
 
@@ -107,7 +109,7 @@ export const Trips: React.FC = () => {
         data={trips}
         columns={columns}
         searchText={(trip) => [trip.id, trip.driver?.name, trip.vehicle?.reg_no].join(' ')}
-        searchPlaceholder="Search driver or vehicle"
+        searchPlaceholder={say('Search driver or vehicle')}
         isLoading={isLoading}
         filename="fleet_trips.csv"
       />

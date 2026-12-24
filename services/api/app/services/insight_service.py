@@ -22,6 +22,10 @@ from app.schemas.admin import AlertOut
 from app.services.settings_service import get_setting
 
 _SEVERITY_ORDER = {"critical": 0, "high": 1, "medium": 2, "low": 3}
+_ACTIONS_KN = {
+    "Open trip": "ಟ್ರಿಪ್ ತೆರೆಯಿರಿ", "Open orders": "ಆರ್ಡರ್‌ಗಳನ್ನು ತೆರೆಯಿರಿ", "Open transfers": "ವರ್ಗಾವಣೆ ತೆರೆಯಿರಿ",
+    "Open dispatch": "ದಾರಿ ಯೋಜನೆ ತೆರೆಯಿರಿ", "Open payments": "ಪಾವತಿಗಳನ್ನು ತೆರೆಯಿರಿ", "Open pricing": "ಬೆಲೆಗಳನ್ನು ತೆರೆಯಿರಿ",
+}
 
 
 def _aware(value: datetime) -> datetime:
@@ -67,42 +71,54 @@ def list_alerts(db: Session, today: date) -> list[AlertOut]:
     now = utc_now()
     alerts: list[AlertOut] = []
 
-    def add(kind: str, severity: str, key, title: str, message: str, at: datetime | None = None,
+    def add(kind: str, severity: str, key, title: tuple[str, str], message: tuple[str, str], at: datetime | None = None,
             entity: str | None = None, action: tuple[str, str] | None = None) -> None:
+        """title and message are in English and Kannada."""
         alerts.append(AlertOut(
-            id=f"{kind}:{key}", type=kind, severity=severity, title=title, message=message,
+            id=f"{kind}:{key}", type=kind, severity=severity,
+            title=title[0], title_kn=title[1], message=message[0], message_kn=message[1],
             timestamp=_aware(at) if at else now, entity_id=str(key), entity_type=entity,
-            action_label=action[0] if action else None, action_route=action[1] if action else None,
+            action_label=action[0] if action else None, action_label_kn=_ACTIONS_KN[action[0]] if action else None,
+            action_route=action[1] if action else None,
         ))
 
     for incident in db.query(Incident).filter(Incident.resolved.is_(False)).all():
-        add("INCIDENT", "critical", incident.id, f"Incident: {incident.type.title()}", incident.notes or "No details given",
+        add("INCIDENT", "critical", incident.id,
+            (f"Incident: {incident.type.title()}", f"ತೊಂದರೆ: {incident.type.title()}"),
+            (incident.notes or "No details given", incident.notes or "ವಿವರ ನೀಡಿಲ್ಲ"),
             incident.created_at, "trip", ("Open trip", f"/admin/trips/{incident.trip_id}") if incident.trip_id else None)
 
     waiting = db.query(Order).filter(Order.status == OrderStatus.PLACED, Order.delivery_date >= today).all()
     for order in waiting:
         urgent = order.delivery_date <= today + timedelta(days=1)
-        add("ORDER", "high" if urgent else "medium", order.id, f"Order waiting: {order.buyer.business_name}",
-            f"Confirm payment and quantities for delivery on {order.delivery_date:%d %b}.",
+        add("ORDER", "high" if urgent else "medium", order.id,
+            (f"Order waiting: {order.buyer.business_name}", f"ಆರ್ಡರ್ ಬಾಕಿ: {order.buyer.business_name}"),
+            (f"Confirm payment and quantities for delivery on {order.delivery_date:%d %b}.",
+             f"{order.delivery_date:%d/%m} ರ ಡೆಲಿವರಿಗೆ ಪಾವತಿ ಮತ್ತು ತೂಕ ಖಚಿತಪಡಿಸಿ."),
             order.created_at, "order", ("Open orders", "/admin/orders"))
 
     late_cutoff = now - timedelta(minutes=15)
     for trip in db.query(Trip).filter(Trip.status.in_([TripStatus.ASSIGNED, TripStatus.ACKNOWLEDGED])).all():
         if trip.planned_start and _aware(trip.planned_start) < late_cutoff:
-            add("DELAY", "high", trip.id, "Trip has not started",
-                f"{trip.driver.user.name or 'The driver'} was due to start at {_aware(trip.planned_start).astimezone(IST):%H:%M}.",
+            due = f"{_aware(trip.planned_start).astimezone(IST):%H:%M}"
+            add("DELAY", "high", trip.id, ("Trip has not started", "ಟ್ರಿಪ್ ಇನ್ನೂ ಹೊರಟಿಲ್ಲ"),
+                (f"{trip.driver.user.name or 'The driver'} was due to start at {due}.",
+                 f"{trip.driver.user.name or 'ಚಾಲಕರು'} {due} ಕ್ಕೆ ಹೊರಡಬೇಕಿತ್ತು."),
                 trip.planned_start, "trip", ("Open trip", f"/admin/trips/{trip.id}"))
 
     tolerance = float(get_setting(db, "variance_tolerance_pct"))
-    crops = dict(db.query(Crop.id, Crop.name_en).all())
+    crops = {row.id: (row.name_en, row.name_kn or row.name_en) for row in db.query(Crop.id, Crop.name_en, Crop.name_kn)}
     recent = db.query(HubReceipt).filter(HubReceipt.recorded_at >= now - timedelta(days=2), HubReceipt.kg_driver.isnot(None))
     for row in recent.all():
         if not row.kg_driver:
             continue
         gap = 100 * (float(row.kg_hub) - float(row.kg_driver)) / float(row.kg_driver)
         if abs(gap) > tolerance:
-            add("VARIANCE", "high", row.id, f"Weight difference: {crops.get(row.crop_id, 'crop')}",
-                f"Driver recorded {float(row.kg_driver):g} kg, hub weighed {float(row.kg_hub):g} kg ({gap:+.1f}%).",
+            name_en, name_kn = crops.get(row.crop_id, ("crop", "ಬೆಳೆ"))
+            add("VARIANCE", "high", row.id,
+                (f"Weight difference: {name_en}", f"ತೂಕದ ವ್ಯತ್ಯಾಸ: {name_kn}"),
+                (f"Driver recorded {float(row.kg_driver):g} kg, hub weighed {float(row.kg_hub):g} kg ({gap:+.1f}%).",
+                 f"ಚಾಲಕರ ತೂಕ {float(row.kg_driver):g} kg, ಹಬ್ ತೂಕ {float(row.kg_hub):g} kg ({gap:+.1f}%)."),
                 row.recorded_at, "trip", ("Open trip", f"/admin/trips/{row.trip_id}") if row.trip_id else None)
 
     marks = (
@@ -111,15 +127,19 @@ def list_alerts(db: Session, today: date) -> list[AlertOut]:
     )
     for mark, hub_name in marks:
         out = mark.status == StockStatus.OUT
+        name_en, name_kn = crops.get(mark.crop_id, ("Crop", "ಬೆಳೆ"))
         add("STOCK_OUT" if out else "STOCK_LOW", "medium" if out else "low", f"{mark.hub_id}:{mark.crop_id}",
-            f"{crops.get(mark.crop_id, 'Crop')} {'is out' if out else 'is low'} at {hub_name}",
-            "Request a transfer or plan a collection.", mark.set_at, "hub", ("Open transfers", "/admin/transfers"))
+            (f"{name_en} {'is out' if out else 'is low'} at {hub_name}",
+             f"{hub_name}: {name_kn} {'ಖಾಲಿಯಾಗಿದೆ' if out else 'ಕಡಿಮೆ ಇದೆ'}"),
+            ("Request a transfer or plan a collection.", "ವರ್ಗಾವಣೆ ಕೇಳಿ ಅಥವಾ ಸಂಗ್ರಹ ಯೋಜಿಸಿ."), mark.set_at, "hub", ("Open transfers", "/admin/transfers"))
 
     small = db.query(FarmerListing).filter(
         FarmerListing.listing_date >= today, FarmerListing.status == ListingStatus.INELIGIBLE).count()
     if small:
-        add("THRESHOLD_WARNING", "low", "listings", f"{small} listing{'s' if small > 1 else ''} below the minimum weight",
-            "Group them with a nearby pickup, or ask the farmer to bring them to the hub.", None, "farmer",
+        add("THRESHOLD_WARNING", "low", "listings",
+            (f"{small} listing{'s' if small > 1 else ''} below the minimum weight", f"ಕನಿಷ್ಠ ತೂಕಕ್ಕಿಂತ ಕಡಿಮೆ ಇರುವ ಬೆಳೆಗಳು: {small}"),
+            ("Group them with a nearby pickup, or ask the farmer to bring them to the hub.",
+             "ಹತ್ತಿರದ ಪಿಕಪ್ ಜೊತೆ ಸೇರಿಸಿ, ಅಥವಾ ಹಬ್‌ಗೆ ತರಲು ರೈತರಿಗೆ ಹೇಳಿ."), None, "farmer",
             ("Open dispatch", "/admin/dispatch"))
 
     refunds = db.query(Payment).filter(
@@ -127,25 +147,30 @@ def list_alerts(db: Session, today: date) -> list[AlertOut]:
     cancelled = {row.id for row in db.query(Order.id).filter(
         Order.id.in_([refund.order_id for refund in refunds]), Order.status == OrderStatus.CANCELLED)}
     for refund in refunds:
-        why = "it was cancelled after payment" if refund.order_id in cancelled else "the buyer did not accept everything"
-        add("PAYMENT", "high", refund.id, "Refund due",
-            f"Return ₹{refund.amount / 100:,.2f} for order {str(refund.order_id)[:8]}: {why}.",
+        why = (("it was cancelled after payment", "ಪಾವತಿಯ ನಂತರ ಆರ್ಡರ್ ರದ್ದಾಗಿದೆ") if refund.order_id in cancelled
+               else ("the buyer did not accept everything", "ಖರೀದಿದಾರರು ಎಲ್ಲವನ್ನೂ ಸ್ವೀಕರಿಸಿಲ್ಲ"))
+        amount, order_id = f"₹{refund.amount / 100:,.2f}", str(refund.order_id)[:8]
+        add("PAYMENT", "high", refund.id, ("Refund due", "ಹಣ ವಾಪಸ್ ನೀಡಬೇಕು"),
+            (f"Return {amount} for order {order_id}: {why[0]}.", f"ಆರ್ಡರ್ {order_id} ಕ್ಕೆ {amount} ವಾಪಸ್ ನೀಡಿ: {why[1]}."),
             refund.created_at, "order", ("Open payments", "/admin/payments"))
     unpaid = db.query(Settlement).filter(Settlement.status.in_(["DRAFT", "APPROVED"]), Settlement.settle_date < today).count()
     if unpaid:
-        add("PAYMENT", "high", "settlements", f"{unpaid} farmer payout{'s' if unpaid > 1 else ''} pending",
-            "Farmers are promised payment the day after pickup.", None, "farmer", ("Open payments", "/admin/payments"))
+        add("PAYMENT", "high", "settlements",
+            (f"{unpaid} farmer payout{'s' if unpaid > 1 else ''} pending", f"ರೈತರಿಗೆ ಪಾವತಿ ಬಾಕಿ: {unpaid}"),
+            ("Farmers are promised payment the day after pickup.", "ಪಿಕಪ್ ಆದ ಮರುದಿನ ಪಾವತಿಸುವುದಾಗಿ ರೈತರಿಗೆ ಹೇಳಿದ್ದೇವೆ."), None, "farmer", ("Open payments", "/admin/payments"))
 
     never_priced = db.query(Crop.id).filter(
         Crop.active.is_(True), Crop.id.notin_(db.query(PublishedPrice.crop_id))).count()
     if never_priced:
-        add("PRICING", "medium", "new-crops", f"{never_priced} new crop{'s' if never_priced > 1 else ''} without a price",
-            "Buyers cannot order until you set the first price.", None, None, ("Open pricing", "/admin/pricing"))
+        add("PRICING", "medium", "new-crops",
+            (f"{never_priced} new crop{'s' if never_priced > 1 else ''} without a price", f"ಬೆಲೆ ಇಲ್ಲದ ಹೊಸ ಬೆಳೆಗಳು: {never_priced}"),
+            ("Buyers cannot order until you set the first price.", "ನೀವು ಮೊದಲ ಬೆಲೆ ನಿಗದಿಪಡಿಸುವವರೆಗೆ ಆರ್ಡರ್ ಮಾಡಲು ಆಗುವುದಿಲ್ಲ."), None, None, ("Open pricing", "/admin/pricing"))
     active = db.query(Crop.id).filter(Crop.active.is_(True)).count() - never_priced
     current = db.query(PublishedPrice.crop_id).filter(PublishedPrice.date >= today).distinct().count()
     if current < active:
-        add("PRICING", "medium", "prices", f"{active - current} of {active} crops have no current price",
-            "Buyers see an older price until a new one is published.", None, None, ("Open pricing", "/admin/pricing"))
+        add("PRICING", "medium", "prices",
+            (f"{active - current} of {active} crops have no current price", f"{active} ಬೆಳೆಗಳಲ್ಲಿ {active - current} ಕ್ಕೆ ಈಗಿನ ಬೆಲೆ ಇಲ್ಲ"),
+            ("Buyers see an older price until a new one is published.", "ಹೊಸ ಬೆಲೆ ಪ್ರಕಟಿಸುವವರೆಗೆ ಖರೀದಿದಾರರಿಗೆ ಹಳೆಯ ಬೆಲೆ ಕಾಣುತ್ತದೆ."), None, None, ("Open pricing", "/admin/pricing"))
 
     alerts.sort(key=lambda a: (_SEVERITY_ORDER[a.severity], -a.timestamp.timestamp()))
     return alerts

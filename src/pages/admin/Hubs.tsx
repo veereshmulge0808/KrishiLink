@@ -1,6 +1,8 @@
 import React, { useState } from 'react';
+import { useSay } from '../../i18n/say';
 import { clickable } from '../../lib/clickable';
 import { useNavigate } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
 import { useHubs, useStockMatrix, useUpdateStockStatus } from '../../features/hubs/hooks';
 import { useCreateTransfer } from '../../features/transfers/hooks';
 import { HubStockMatrix } from '../../components/stock/HubStockMatrix';
@@ -12,7 +14,9 @@ import { useAuthStore } from '../../stores/authStore';
 import { StockStatus } from '../../types';
 
 export const Hubs: React.FC = () => {
+  const say = useSay();
   const navigate = useNavigate();
+  const { t } = useTranslation();
   const user = useAuthStore((state) => state.user);
   const { data: hubs = [], isLoading: hubsLoading } = useHubs();
   const { data: matrixData, isLoading: matrixLoading } = useStockMatrix();
@@ -28,7 +32,7 @@ export const Hubs: React.FC = () => {
       status,
       setterName: user?.name,
     });
-    setToastMessage(`Stock status updated to ${status} and broadcast to hubs.`);
+    setToastMessage(say('Stock marked as: {status}.', { status: t(`stock.${status}`) }));
     setTimeout(() => setToastMessage(null), 3000);
   };
 
@@ -39,7 +43,7 @@ export const Hubs: React.FC = () => {
     requested_kg: number;
   }) => {
     createTransferMutation.mutate(data);
-    setToastMessage(`Transfer request created for ${data.requested_kg} kg!`);
+    setToastMessage(say('Transfer of {kg} kg requested.', { kg: data.requested_kg }));
     setTimeout(() => setToastMessage(null), 3000);
   };
 
@@ -59,10 +63,10 @@ export const Hubs: React.FC = () => {
 
       <div>
         <h2 className="text-2xl font-black text-slate-900 dark:text-white">
-          Hubs and stock
+          {say('Hubs and stock')}
         </h2>
         <p className="text-xs text-slate-500 mt-1">
-          Village hubs collect from farms. The main hub sorts. City hubs deliver to buyers.
+          {say('Village hubs collect from farms. The main hub sorts. City hubs deliver to buyers.')}
         </p>
       </div>
 
@@ -91,7 +95,7 @@ export const Hubs: React.FC = () => {
                   </h4>
                 </div>
                 <p className="text-xs text-slate-400 mt-0.5 capitalize">
-                  {hub.type} hub · {hub.capacity_kg.toLocaleString()} kg capacity
+                  {say(`${hub.type} hub`)} · {say('{kg} kg capacity', { kg: hub.capacity_kg.toLocaleString() })}
                 </p>
               </div>
 
@@ -110,10 +114,10 @@ export const Hubs: React.FC = () => {
         <div className="flex items-center justify-between">
           <div>
             <h3 className="text-base font-black text-slate-900 dark:text-white">
-              Stock at each hub
+              {say('Stock at each hub')}
             </h3>
             <p className="text-xs text-slate-500">
-              Choose Low or Out to ask another hub for stock.
+              {say('Choose Low or Out to ask another hub for stock.')}
             </p>
           </div>
         </div>

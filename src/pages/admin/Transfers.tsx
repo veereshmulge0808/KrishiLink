@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { useSay } from '../../i18n/say';
 import { useTransfers, useUpdateTransferStatus } from '../../features/transfers/hooks';
 import { TransferRequestCard } from '../../components/admin/TransferRequestCard';
 import { TransferStatus } from '../../types';
@@ -11,6 +12,7 @@ import { getAvailableDrivers } from '../../lib/api';
 import { useAuthStore } from '../../stores/authStore';
 
 export const Transfers: React.FC = () => {
+  const say = useSay();
   const { data: transfers = [] } = useTransfers();
   const updateStatusMutation = useUpdateTransferStatus();
   const queries = useQueryClient();
@@ -34,7 +36,7 @@ export const Transfers: React.FC = () => {
       if (current.kind === 'assign' && input.startsWith('driver:')) {
         const driver = drivers.data?.find(({ user_id }) => user_id === input.slice(7));
         const transfer = transfers.find(({ id }) => id === current.id);
-        if (!driver?.vehicle || !transfer) throw new Error('Select an available driver with a vehicle');
+        if (!driver?.vehicle || !transfer) throw new Error(say('Select an available driver with a vehicle'));
         const trip = await requestApi<{ id: string }>('/admin/assign', 'POST', {
           type: 'TRANSFER', driver_user_id: driver.user_id, vehicle_id: driver.vehicle.id,
           origin_hub_id: transfer.from_hub_id, dest_hub_id: transfer.to_hub_id, stops: [],
@@ -64,11 +66,11 @@ export const Transfers: React.FC = () => {
   };
 
   const columns: { id: TransferStatus; label: string }[] = [
-    { id: 'REQUESTED', label: 'Requested' },
-    { id: 'APPROVED', label: 'Approved' },
-    { id: 'ASSIGNED', label: 'Driver assigned' },
-    { id: 'IN_TRANSIT', label: 'In transit' },
-    { id: 'RECEIVED', label: 'Received at hub' },
+    { id: 'REQUESTED', label: say('Requested') },
+    { id: 'APPROVED', label: say('Approved') },
+    { id: 'ASSIGNED', label: say('Driver assigned') },
+    { id: 'IN_TRANSIT', label: say('In transit') },
+    { id: 'RECEIVED', label: say('Received at hub') },
   ];
 
   const handleApprove = (id: string) => {
@@ -95,10 +97,10 @@ export const Transfers: React.FC = () => {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
           <h2 className="text-2xl font-black text-slate-900 dark:text-white">
-            Transfers between hubs
+            {say('Transfers between hubs')}
           </h2>
           <p className="text-xs text-slate-500 mt-1">
-            Move stock from a hub that has it to one that is running out.
+            {say('Move stock from a hub that has it to one that is running out.')}
           </p>
         </div>
       </div>
@@ -106,16 +108,16 @@ export const Transfers: React.FC = () => {
       {/* Kanban Board Columns */}
       {updateStatusMutation.error && <p role="alert" className="text-sm text-red-600">{updateStatusMutation.error.message}</p>}
       <Dialog open={!!action} onOpenChange={(open) => { if (!open && !recordAction.isPending) setAction(undefined); }}>
-        <DialogTitle>{action?.kind === 'assign' ? 'Assign Transfer Trip' : action?.kind === 'dispatch' ? 'Dispatch Transfer' : 'Confirm Received at Hub'}</DialogTitle>
+        <DialogTitle>{action?.kind === 'assign' ? say('Assign Transfer Trip') : action?.kind === 'dispatch' ? say('Dispatch Transfer') : say('Confirm Received at Hub')}</DialogTitle>
         <form className="space-y-3 mt-4" onSubmit={(event) => { event.preventDefault(); if (action) recordAction.mutate(action); }}>
           <label className="block text-xs font-bold text-slate-500">
-            {action?.kind === 'assign' ? 'Transfer trip' : action?.kind === 'dispatch' ? 'Measured sent weight (kg)' : 'Measured received weight (kg)'}
+            {action?.kind === 'assign' ? say('Transfer trip') : action?.kind === 'dispatch' ? say('Measured sent weight (kg)') : say('Measured received weight (kg)')}
             {action?.kind === 'assign'
               ? <select required className="w-full rounded-xl border border-slate-200 p-2.5 dark:bg-slate-800" value={input} onChange={(event) => setInput(event.target.value)}>
-                  <option value="">Select an assigned trip</option>
+                  <option value="">{say('Select an assigned trip')}</option>
                   {choices.data?.items.map((row) => <option key={row.id} value={row.id}>{row.driver} · {row.vehicle} · {row.id.slice(0, 8)}</option>)}
                   {drivers.data?.filter((driver) => driver.vehicle).map((driver) => (
-                    <option key={driver.user_id} value={`driver:${driver.user_id}`}>New trip · {driver.name} · {driver.vehicle?.reg_no}</option>
+                    <option key={driver.user_id} value={`driver:${driver.user_id}`}>{say('New trip')} · {driver.name} · {driver.vehicle?.reg_no}</option>
                   ))}
                 </select>
               : <input required type="number" min="0.01" step="0.01" className="w-full rounded-xl border border-slate-200 p-2.5 dark:bg-slate-800" value={input} onChange={(event) => setInput(event.target.value)} />}
@@ -123,7 +125,7 @@ export const Transfers: React.FC = () => {
           {choices.error && action?.kind === 'assign' && <p role="alert" className="text-xs text-red-600">{choices.error.message}</p>}
           {action?.kind === 'assign' && drivers.error && <p role="alert" className="text-xs text-red-600">{drivers.error.message}</p>}
           {recordAction.error && <p role="alert" className="text-xs text-red-600">{recordAction.error.message}</p>}
-          <Button type="submit" disabled={!input || recordAction.isPending}>Confirm</Button>
+          <Button type="submit" disabled={!input || recordAction.isPending}>{say('Confirm')}</Button>
         </form>
       </Dialog>
       <div className="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-5 gap-4 overflow-x-auto pb-4">
@@ -147,7 +149,7 @@ export const Transfers: React.FC = () => {
               <div className="space-y-3 flex-1 overflow-y-auto">
                 {colItems.length === 0 ? (
                   <div className="h-28 rounded-xl border-2 border-dashed border-slate-200 dark:border-slate-700 flex items-center justify-center text-xs text-slate-400 font-medium">
-                    No requests
+                    {say('No requests')}
                   </div>
                 ) : (
                   colItems.map((tr) => (

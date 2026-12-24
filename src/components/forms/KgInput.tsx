@@ -1,5 +1,6 @@
 import React from 'react';
 import { Delete, RotateCcw } from 'lucide-react';
+import { useSay } from '../../i18n/say';
 
 interface KgInputProps {
   value: number;
@@ -14,6 +15,7 @@ export const KgInput: React.FC<KgInputProps> = ({
   max = 10000,
   className = '',
 }) => {
+  const say = useSay();
   const handleDigit = (digit: string) => {
     const nextVal = Number(`${value === 0 ? '' : value}${digit}`);
     if (nextVal <= max) onChange(nextVal);
@@ -42,7 +44,7 @@ export const KgInput: React.FC<KgInputProps> = ({
           step="0.1"
           value={value || ''}
           placeholder="0"
-          aria-label="Weight in kg"
+          aria-label={say('Weight in kg')}
           onChange={(event) => onChange(Math.min(max, Math.max(0, Number(event.target.value))))}
           className="w-36 bg-transparent text-right text-5xl font-bold tabular-nums outline-none [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none"
         />
@@ -80,7 +82,7 @@ export const KgInput: React.FC<KgInputProps> = ({
           type="button"
           onClick={handleClear}
           className="flex h-14 items-center justify-center rounded-lg border border-slate-400 hover:border-ink dark:border-slate-600"
-          aria-label="Clear input"
+          aria-label={say('Clear input')}
         >
           <RotateCcw className="h-5 w-5" />
         </button>
@@ -97,7 +99,7 @@ export const KgInput: React.FC<KgInputProps> = ({
           type="button"
           onClick={handleBackspace}
           className="flex h-14 items-center justify-center rounded-lg border border-slate-400 hover:border-ink dark:border-slate-600"
-          aria-label="Backspace"
+          aria-label={say('Backspace')}
         >
           <Delete className="h-6 w-6" />
         </button>

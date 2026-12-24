@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Minus, Plus } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import { useSay } from '../../i18n/say';
 
 interface QuantityStepperProps {
   value: number;
@@ -19,6 +20,7 @@ export const QuantityStepper: React.FC<QuantityStepperProps> = ({
   onChange,
   className = '',
 }) => {
+  const say = useSay();
   const isKn = useTranslation().i18n.language === 'kn';
   const [draft, setDraft] = useState<string | null>(null); // what is being typed, saved when the field is left
   const commit = () => {
@@ -63,7 +65,7 @@ export const QuantityStepper: React.FC<QuantityStepperProps> = ({
       <button
         onClick={handleDecrement}
         className="flex h-10 w-9 shrink-0 items-center justify-center text-primary hover:bg-primary hover:text-white dark:text-primary-300"
-        aria-label="Decrease quantity"
+        aria-label={say('Decrease quantity')}
       >
         <Minus className="h-4 w-4" />
       </button>
@@ -73,7 +75,7 @@ export const QuantityStepper: React.FC<QuantityStepperProps> = ({
           type="number"
           inputMode="decimal"
           min={min}
-          aria-label={`Quantity in ${unit}`}
+          aria-label={say('Quantity in {unit}', { unit })}
           value={draft ?? value}
           onChange={(event) => setDraft(event.target.value)}
           onFocus={(event) => event.target.select()}
@@ -87,7 +89,7 @@ export const QuantityStepper: React.FC<QuantityStepperProps> = ({
       <button
         onClick={handleIncrement}
         className="flex h-10 w-9 shrink-0 items-center justify-center text-primary hover:bg-primary hover:text-white dark:text-primary-300"
-        aria-label="Increase quantity"
+        aria-label={say('Increase quantity')}
       >
         <Plus className="h-4 w-4" />
       </button>

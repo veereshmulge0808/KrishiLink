@@ -78,7 +78,7 @@ export const FarmerThreshold: React.FC = () => {
           onClick={() => setShowOverrides(!showOverrides)}
           className="w-full p-4 text-xs font-bold flex items-center justify-between text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800"
         >
-          <span>{t('farmer.cropOverrides')} (Optional)</span>
+          <span>{t('farmer.cropOverrides')} {isKn ? '(ಬೇಕಿದ್ದರೆ)' : '(Optional)'}</span>
           {showOverrides ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
         </button>
 

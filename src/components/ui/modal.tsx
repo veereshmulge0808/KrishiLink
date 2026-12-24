@@ -1,5 +1,6 @@
 import * as React from 'react';
 import { X } from 'lucide-react';
+import { useSay } from '../../i18n/say';
 import { cn } from './button';
 
 interface ModalProps {
@@ -14,6 +15,7 @@ interface ModalProps {
  * and stays above the rest of the page, maps included.
  */
 export function Modal({ onClose, className, children }: ModalProps) {
+  const say = useSay();
   const ref = React.useRef<HTMLDialogElement>(null);
 
   React.useEffect(() => {
@@ -44,7 +46,7 @@ export function Modal({ onClose, className, children }: ModalProps) {
         <button
           type="button"
           onClick={onClose}
-          aria-label="Close"
+          aria-label={say('Close')}
           className="absolute right-2 top-2 z-10 flex h-11 w-11 items-center justify-center rounded-lg text-slate-600 hover:bg-slate-100 hover:text-ink dark:text-slate-300 dark:hover:bg-slate-800"
         >
           <X className="h-5 w-5" />

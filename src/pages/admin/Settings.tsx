@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { Plus } from 'lucide-react';
+import { type Text, useSay } from '../../i18n/say';
 import { ErrorState } from '../../components/common/ErrorState';
 import { Notice } from '../../components/common/Notice';
 import { TableSkeleton } from '../../components/common/Skeletons';
@@ -14,15 +15,15 @@ import { Crop } from '../../types';
 
 interface Rule {
   key: keyof BusinessSettings;
-  label: string;
-  hint: string;
+  label: Text;
+  hint: Text;
   type: 'time' | 'number' | 'text';
   min?: number;
   max?: number;
   step?: string;
 }
 
-const GROUPS: { title: string; rules: Rule[] }[] = [
+const GROUPS: { title: Text; rules: Rule[] }[] = [
   {
     title: 'Daily deadlines',
     rules: [
@@ -51,9 +52,10 @@ const GROUPS: { title: string; rules: Rule[] }[] = [
   },
 ];
 const ALL_RULES = GROUPS.flatMap((group) => group.rules);
-const CATEGORIES: Record<string, string> = { fruit_veg: 'Fruit vegetables', roots: 'Roots', leafy: 'Leafy greens', gourds: 'Gourds', herbs: 'Herbs' };
+const CATEGORIES: Record<Crop['category'], Text> = { fruit_veg: 'Fruit vegetables', roots: 'Roots', leafy: 'Leafy greens', gourds: 'Gourds', herbs: 'Herbs' };
 
 const RulesForm: React.FC<{ settings: BusinessSettings }> = ({ settings }) => {
+  const say = useSay();
   const save = useUpdateSettings();
   const [form, setForm] = useState(() => Object.fromEntries(ALL_RULES.map(({ key }) => [key, String(settings[key] ?? '')])));
   const changed = ALL_RULES.filter(({ key }) => form[key] !== String(settings[key] ?? ''));
@@ -68,32 +70,33 @@ const RulesForm: React.FC<{ settings: BusinessSettings }> = ({ settings }) => {
       <div className="grid gap-4 lg:grid-cols-2 xl:grid-cols-3 items-start">
         {GROUPS.map((group) => (
           <fieldset key={group.title} className="p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
-            <legend className="float-left font-black mb-3">{group.title}</legend>
+            <legend className="float-left font-black mb-3">{say(group.title)}</legend>
             <div className="clear-both space-y-4">
               {group.rules.map(({ key, ...rule }) => (
-                <TextField key={key} {...rule} required={rule.type !== 'text'} value={form[key]} onChange={(value) => setForm((all) => ({ ...all, [key]: value }))} />
+                <TextField key={key} {...rule} label={say(rule.label)} hint={say(rule.hint)} required={rule.type !== 'text'} value={form[key]} onChange={(value) => setForm((all) => ({ ...all, [key]: value }))} />
               ))}
             </div>
           </fieldset>
         ))}
       </div>
       {save.error && <Notice tone="error">{save.error.message}</Notice>}
-      {save.isSuccess && changed.length === 0 && <Notice tone="success">Rules saved. They apply from now on.</Notice>}
-      <Button type="submit" disabled={changed.length === 0 || save.isPending}>Save rules</Button>
+      {save.isSuccess && changed.length === 0 && <Notice tone="success">{say('Rules saved. They apply from now on.')}</Notice>}
+      <Button type="submit" disabled={changed.length === 0 || save.isPending}>{say('Save rules')}</Button>
     </form>
   );
 };
 
 const CropForm: React.FC<{ onClose: () => void; onSaved: (message: string) => void }> = ({ onClose, onSaved }) => {
+  const say = useSay();
   const create = useCreateCrop();
   const [form, setForm] = useState({ en: '', kn: '', category: 'fruit_veg', minOrder: '5', days: '3', low: '', high: '', organic: false });
   const set = (key: keyof typeof form) => (value: string) => setForm((all) => ({ ...all, [key]: value }));
   const badRange = !!form.low && !!form.high && Number(form.high) < Number(form.low);
   return (
     <FormDialog
-      title="Add a crop"
-      description="Farmers can list it and buyers can order it straight away. The price model does not cover new crops, so set their price yourself."
-      submitLabel="Add crop"
+      title={say('Add a crop')}
+      description={say('Farmers can list it and buyers can order it straight away. The price model does not cover new crops, so set their price yourself.')}
+      submitLabel={say('Add crop')}
       save={create}
       disabled={badRange}
       onSubmit={() => create.mutate(
@@ -101,37 +104,38 @@ const CropForm: React.FC<{ onClose: () => void; onSaved: (message: string) => vo
           name_en: form.en.trim(), name_kn: form.kn.trim(), category: form.category as Crop['category'], is_organic: form.organic,
           min_order_kg: Number(form.minOrder), shelf_life_hours: Math.round(Number(form.days) * 24), price_low: Number(form.low), price_high: Number(form.high),
         },
-        { onSuccess: () => { onSaved(`${form.en.trim()} added.`); onClose(); } },
+        { onSuccess: () => { onSaved(say('{name} added.', { name: form.en.trim() })); onClose(); } },
       )}
       onClose={onClose}
     >
       <div className="grid sm:grid-cols-2 gap-3">
-        <TextField label="Name in English" required minLength={2} maxLength={80} value={form.en} onChange={set('en')} />
-        <TextField label="Name in Kannada" required maxLength={80} value={form.kn} onChange={set('kn')} />
+        <TextField label={say('Name in English')} required minLength={2} maxLength={80} value={form.en} onChange={set('en')} />
+        <TextField label={say('Name in Kannada')} required maxLength={80} value={form.kn} onChange={set('kn')} />
       </div>
       <div className="grid sm:grid-cols-3 gap-3">
-        <Field label="Group">
+        <Field label={say('Group')}>
           <select className={inputClass} value={form.category} onChange={(event) => set('category')(event.target.value)}>
-            {Object.entries(CATEGORIES).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
+            {Object.entries(CATEGORIES).map(([key, label]) => <option key={key} value={key}>{say(label)}</option>)}
           </select>
         </Field>
-        <TextField label="Smallest order (kg)" type="number" required min={1} max={10000} value={form.minOrder} onChange={set('minOrder')} />
-        <TextField label="Stays fresh (days)" type="number" required min={0.5} max={90} step="0.5" value={form.days} onChange={set('days')} />
+        <TextField label={say('Smallest order (kg)')} type="number" required min={1} max={10000} value={form.minOrder} onChange={set('minOrder')} />
+        <TextField label={say('Stays fresh (days)')} type="number" required min={0.5} max={90} step="0.5" value={form.days} onChange={set('days')} />
       </div>
       <div className="grid grid-cols-2 gap-3">
-        <TextField label="Lowest price (₹ per kg)" type="number" required min={0.5} step="0.01" value={form.low} onChange={set('low')} />
-        <TextField label="Highest price (₹ per kg)" type="number" required min={0.5} step="0.01" value={form.high} onChange={set('high')} />
+        <TextField label={say('Lowest price (₹ per kg)')} type="number" required min={0.5} step="0.01" value={form.low} onChange={set('low')} />
+        <TextField label={say('Highest price (₹ per kg)')} type="number" required min={0.5} step="0.01" value={form.high} onChange={set('high')} />
       </div>
-      {badRange && <Notice tone="warning">The highest price must not be below the lowest price.</Notice>}
+      {badRange && <Notice tone="warning">{say('The highest price must not be below the lowest price.')}</Notice>}
       <label className="flex items-center gap-2 text-sm font-semibold">
         <input type="checkbox" checked={form.organic} onChange={(event) => setForm((all) => ({ ...all, organic: event.target.checked }))} className="h-4 w-4 accent-primary" />
-        Grown organically
+        {say('Grown organically')}
       </label>
     </FormDialog>
   );
 };
 
 export const Settings: React.FC = () => {
+  const say = useSay();
   const settings = useSettings();
   const { data: crops = [] } = useCrops();
   const [adding, setAdding] = useState(false);
@@ -140,37 +144,37 @@ export const Settings: React.FC = () => {
   return (
     <div className="space-y-6">
       <div>
-        <h2 className="text-2xl font-black">Settings</h2>
-        <p className="text-sm text-slate-500 mt-1">Business rules for all farmers, buyers and drivers.</p>
+        <h2 className="text-2xl font-black">{say('Settings')}</h2>
+        <p className="text-sm text-slate-500 mt-1">{say('Business rules for all farmers, buyers and drivers.')}</p>
       </div>
 
       {settings.data
         ? <RulesForm settings={settings.data} />
         : settings.error
-          ? <ErrorState title="Could not load the rules" message={settings.error.message} onRetry={() => settings.refetch()} />
+          ? <ErrorState title={say('Could not load the rules')} message={settings.error.message} onRetry={() => settings.refetch()} />
           : <TableSkeleton rows={4} />}
 
       <section className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
         <div className="p-5 flex flex-wrap items-center justify-between gap-3">
-          <h3 className="font-black">Crops ({crops.length})</h3>
-          <Button size="sm" onClick={() => setAdding(true)}><Plus className="h-4 w-4 mr-1.5" />Add crop</Button>
+          <h3 className="font-black">{say('Crops')} ({crops.length})</h3>
+          <Button size="sm" onClick={() => setAdding(true)}><Plus className="h-4 w-4 mr-1.5" />{say('Add crop')}</Button>
         </div>
         {message && <Notice tone="success" className="mx-5 mb-4" onClose={() => setMessage('')}>{message}</Notice>}
         <div className="overflow-x-auto">
           <table className="w-full text-left text-sm">
             <thead className="text-xs text-slate-500 border-y border-slate-200 dark:border-slate-800">
-              <tr>{['Crop', 'Kannada', 'Group', 'Smallest order', 'Stays fresh'].map((label) => <th key={label} className="px-5 py-3 font-bold">{label}</th>)}</tr>
+              <tr>{[say('Crop'), say('Kannada'), say('Group'), say('Smallest order'), say('Stays fresh')].map((label) => <th key={label} className="px-5 py-3 font-bold">{label}</th>)}</tr>
             </thead>
             <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
               {crops.map((crop) => (
                 <tr key={crop.id}>
                   <td className="px-5 py-3 font-bold">
-                    <span className="flex items-center gap-3"><CropIcon name={crop.name_en} size="sm" />{crop.name_en}{crop.is_organic && ' (organic)'}</span>
+                    <span className="flex items-center gap-3"><CropIcon name={crop.name_en} size="sm" />{crop.name_en}{crop.is_organic && ` (${say('organic')})`}</span>
                   </td>
                   <td className="px-5 py-3">{crop.name_kn}</td>
-                  <td className="px-5 py-3">{CATEGORIES[crop.category] ?? crop.category}</td>
+                  <td className="px-5 py-3">{say(CATEGORIES[crop.category])}</td>
                   <td className="px-5 py-3">{crop.min_order_kg} kg</td>
-                  <td className="px-5 py-3">{crop.shelf_life_days} days</td>
+                  <td className="px-5 py-3">{say('{n} days', { n: crop.shelf_life_days })}</td>
                 </tr>
               ))}
             </tbody>

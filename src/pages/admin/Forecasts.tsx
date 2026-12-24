@@ -1,9 +1,11 @@
 import React, { useState } from 'react';
 import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
+import { cropName, useSay } from '../../i18n/say';
 import { ErrorState } from '../../components/common/ErrorState';
 import { Notice } from '../../components/common/Notice';
 import { TableSkeleton } from '../../components/common/Skeletons';
 import { inputClass } from '../../components/forms/Field';
+import { useCrops } from '../../features/catalog/hooks';
 import { useDemandForecasts } from '../../features/pricing/hooks';
 import { API_DEMO_MODE } from '../../lib/api/client';
 import { formatDate } from '../../lib/format';
@@ -11,15 +13,17 @@ import { formatDate } from '../../lib/format';
 const kg = (value: number) => `${Math.round(value).toLocaleString('en-IN')} kg`;
 
 export const Forecasts: React.FC = () => {
+  const say = useSay();
   const { data: demand, isLoading, error, refetch } = useDemandForecasts();
+  const { data: crops = [] } = useCrops();
   const [chosenHub, setChosenHub] = useState('');
 
   if (isLoading) return <TableSkeleton rows={6} />;
 
   const heading = (
     <div>
-      <h2 className="text-2xl font-black">Expected demand{demand?.delivery_date && ` for ${formatDate(demand.delivery_date)}`}</h2>
-      <p className="text-sm text-slate-500 mt-1">How much buyers are likely to order, so you know how much to collect.</p>
+      <h2 className="text-2xl font-black">{demand?.delivery_date ? say('Expected demand for {day}', { day: formatDate(demand.delivery_date) }) : say('Expected demand')}</h2>
+      <p className="text-sm text-slate-500 mt-1">{say('How much buyers are likely to order, so you know how much to collect.')}</p>
     </div>
   );
   if (!demand?.is_available) {
@@ -27,8 +31,8 @@ export const Forecasts: React.FC = () => {
       <div className="space-y-5">
         {heading}
         {API_DEMO_MODE
-          ? <Notice tone="info">Demand forecasts are not part of the demo. They appear when the app runs with the forecast service.</Notice>
-          : <ErrorState title="No demand forecast" message={error?.message ?? 'The forecast service has not produced a forecast yet.'} onRetry={() => refetch()} />}
+          ? <Notice tone="info">{say('Demand forecasts are not part of the demo. They appear when the app runs with the forecast service.')}</Notice>
+          : <ErrorState title={say('No demand forecast')} message={error?.message ?? say('The forecast service has not produced a forecast yet.')} onRetry={() => refetch()} />}
       </div>
     );
   }
@@ -44,17 +48,17 @@ export const Forecasts: React.FC = () => {
     <div className="space-y-5">
       <div className="flex flex-wrap items-end justify-between gap-3">
         {heading}
-        <select aria-label="Hub" value={hub} onChange={(event) => setChosenHub(event.target.value)} className={`${inputClass} sm:!w-72`}>
+        <select aria-label={say('Hub')} value={hub} onChange={(event) => setChosenHub(event.target.value)} className={`${inputClass} sm:!w-72`}>
           {hubs.map(([id, name]) => <option key={id} value={id}>{name}</option>)}
         </select>
       </div>
 
-      <Notice tone="warning">These forecasts were learnt from simulated orders. Treat them as an example until real orders have been collected for a few weeks.</Notice>
+      <Notice tone="warning">{say('These forecasts were learnt from simulated orders. Treat them as an example until real orders have been collected for a few weeks.')}</Notice>
 
       {curve.length > 0 && (
         <section className="p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
-          <h3 className="font-black">Total needed by each hour</h3>
-          <p className="text-sm text-slate-500 mb-4">The line is the expected amount. The band shows the likely range.</p>
+          <h3 className="font-black">{say('Total needed by each hour')}</h3>
+          <p className="text-sm text-slate-500 mb-4">{say('The line is the expected amount. The band shows the likely range.')}</p>
           <div className="h-72">
             <ResponsiveContainer width="100%" height="100%">
               <AreaChart data={curve} margin={{ left: 8, right: 8 }}>
@@ -62,7 +66,7 @@ export const Forecasts: React.FC = () => {
                 <XAxis dataKey="hour" stroke="#64748b" fontSize={12} tickLine={false} />
                 <YAxis stroke="#64748b" fontSize={12} tickLine={false} axisLine={false} tickFormatter={(value) => Number(value).toLocaleString('en-IN')} unit=" kg" width={72} />
                 <Tooltip
-                  formatter={(value, name) => (Array.isArray(value) ? [`${kg(Number(value[0]))} to ${kg(Number(value[1]))}`, 'Likely range'] : [kg(Number(value)), name === 'expected' ? 'Expected' : name])}
+                  formatter={(value, name) => (Array.isArray(value) ? [say('{from} to {to}', { from: kg(Number(value[0])), to: kg(Number(value[1])) }), say('Likely range')] : [kg(Number(value)), name === 'expected' ? say('Expected') : name])}
                   contentStyle={{ borderRadius: 8 }}
                 />
                 <Area type="monotone" dataKey="range" stroke="none" fill="rgb(var(--body-600))" fillOpacity={0.16} />
@@ -76,21 +80,21 @@ export const Forecasts: React.FC = () => {
       <section className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 overflow-x-auto">
         <table className="w-full text-left text-sm">
           <thead className="text-xs text-slate-500 border-b border-slate-200 dark:border-slate-800">
-            <tr>{['Crop', 'Expected', 'Likely range', 'Suggested to collect'].map((label) => <th key={label} className="p-3 font-bold">{label}</th>)}</tr>
+            <tr>{[say('Crop'), say('Expected'), say('Likely range'), say('Suggested to collect')].map((label) => <th key={label} className="p-3 font-bold">{label}</th>)}</tr>
           </thead>
           <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
             {rows.map((row) => (
               <tr key={row.crop_id}>
-                <td className="p-3 font-bold">{row.crop_name_en}{row.is_cold_start && <span className="block text-xs font-normal text-slate-500">Little history, rough estimate</span>}</td>
+                <td className="p-3 font-bold">{cropName(crops.find((crop) => crop.slug === row.crop_id.replace(/_/g, '-')), row.crop_name_en)}{row.is_cold_start && <span className="block text-xs font-normal text-slate-500">{say('Little history, rough estimate')}</span>}</td>
                 <td className="p-3">{kg(row.q50_kg)}</td>
-                <td className="p-3 text-slate-500">{kg(row.q10_kg)} to {kg(row.q90_kg)}</td>
+                <td className="p-3 text-slate-500">{say('{from} to {to}', { from: kg(row.q10_kg), to: kg(row.q90_kg) })}</td>
                 <td className="p-3 font-black">{kg(row.suggested_procurement_kg)}</td>
               </tr>
             ))}
           </tbody>
           <tfoot className="border-t border-slate-200 dark:border-slate-800 font-black">
             <tr>
-              <td className="p-3">Total</td>
+              <td className="p-3">{say('Total')}</td>
               <td className="p-3">{kg(rows.reduce((sum, row) => sum + row.q50_kg, 0))}</td>
               <td />
               <td className="p-3">{kg(rows.reduce((sum, row) => sum + row.suggested_procurement_kg, 0))}</td>

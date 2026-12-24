@@ -12,12 +12,13 @@ import { PhoneInput } from '../../components/forms/PhoneInput';
 import { Button } from '../../components/ui/button';
 import { API_DEMO_MODE, requestApi } from '../../lib/api/client';
 import { BUYER_TYPES } from '../../lib/constants';
+import { buyerType } from '../../lib/buyerType';
 import { useAuthStore, type AuthSession } from '../../stores/authStore';
 import { Role } from '../../types';
 
 const dashboardPath = (role: Role) => (role === 'hub_staff' ? '/admin/hubs' : `/${role}`);
 const MIN_PASSWORD = 8;
-const EMPTY = { name: '', phone: '', password: '', business_type: BUYER_TYPES[0], address: '', village: '', taluk: '' };
+const EMPTY = { name: '', phone: '', password: '', business_type: BUYER_TYPES[0] as string, address: '', village: '', taluk: '' };
 
 const PasswordInput: React.FC<{ value: string; onChange: (value: string) => void; isNew?: boolean; isKn: boolean }> = ({ value, onChange, isNew, isKn }) => {
   const [visible, setVisible] = useState(false);
@@ -215,7 +216,7 @@ export const Login: React.FC = () => {
                 <>
                   <Field label={isKn ? 'ವ್ಯವಹಾರದ ವಿಧ' : 'Business type'}>
                     <select value={form.business_type} onChange={(event) => change({ business_type: event.target.value })} className={inputClass}>
-                      {BUYER_TYPES.map((type) => <option key={type}>{type}</option>)}
+                      {BUYER_TYPES.map((type) => <option key={type} value={type}>{buyerType(type)}</option>)}
                     </select>
                   </Field>
                   <TextField label={isKn ? 'ಡೆಲಿವರಿ ವಿಳಾಸ' : 'Delivery address'} required minLength={5} maxLength={500} value={form.address} onChange={(address) => change({ address })} />

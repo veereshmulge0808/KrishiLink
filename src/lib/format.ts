@@ -1,3 +1,5 @@
+import i18n from '../i18n';
+
 /** Exact amount. Paise appear only when there are any, so whole amounts stay short. */
 export function formatPaiseToRupees(paise: number): string {
   const whole = Math.round(paise);
@@ -60,12 +62,10 @@ export function formatTimeOnly(isoOrTimeString: string): string {
 export function formatDate(isoString: string): string {
   if (!isoString) return '';
   try {
-    return parseTimestamp(isoString).toLocaleDateString('en-IN', {
-      timeZone: 'Asia/Kolkata',
-      day: 'numeric',
-      month: 'short',
-      year: 'numeric',
-    });
+    // Put together here because Kannada dates would otherwise start with the month
+    const part = (options: Intl.DateTimeFormatOptions) =>
+      parseTimestamp(isoString).toLocaleDateString(i18n.language === 'kn' ? 'kn-IN' : 'en-IN', { timeZone: 'Asia/Kolkata', ...options });
+    return `${part({ day: 'numeric' })} ${part({ month: 'short' })} ${part({ year: 'numeric' })}`;
   } catch {
     return isoString;
   }

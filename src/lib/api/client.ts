@@ -7,6 +7,8 @@
  *   - Structured ApiError envelopes matching backend 05_API_SPEC.md
  */
 
+import { say } from '../../i18n/say';
+
 const TOKEN_KEY = 'krishilink_token';
 const REFRESH_KEY = 'krishilink_refresh_token';
 const DEFAULT_TIMEOUT_MS = 15_000;
@@ -126,9 +128,9 @@ export async function requestApi<T>(
       });
     } catch (err) {
       if (err instanceof DOMException && err.name === 'AbortError') {
-        throw new ApiError('TIMEOUT', 'The request timed out. Please check your connection and try again.');
+        throw new ApiError('TIMEOUT', say('The request timed out. Please check your connection and try again.'));
       }
-      throw new ApiError('NETWORK_ERROR', 'Unable to reach the KrishiLink API. Please verify the backend is running.');
+      throw new ApiError('NETWORK_ERROR', say('KrishiLink cannot be reached. Check your network and try again.'));
     } finally {
       clearTimeout(timer);
     }

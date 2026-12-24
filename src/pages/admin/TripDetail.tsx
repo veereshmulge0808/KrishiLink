@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { ArrowLeft } from 'lucide-react';
+import { type Text, useSay } from '../../i18n/say';
 import { CallButton } from '../../components/call/CallButton';
 import { ErrorState } from '../../components/common/ErrorState';
 import { Notice } from '../../components/common/Notice';
@@ -16,11 +17,12 @@ import { useSettings } from '../../features/pricing/hooks';
 import { useAdminTrip, useCancelTrip, useCloseTrip, useConfirmArrival, useReleaseRemainingStops } from '../../features/trips/hooks';
 import { useTripRoad } from '../../features/tracking/hooks';
 import { useChannel } from '../../lib/realtime/useChannel';
-import { Trip } from '../../types';
+import { Trip, TripType } from '../../types';
 
-const TITLES: Record<string, string> = { FIRST_MILE: 'Farm collection', LAST_MILE: 'Buyer deliveries', TRANSFER: 'Hub transfer', MIDDLE_MILE: 'Hub transfer' };
+const TITLES: Record<TripType, Text> = { FIRST_MILE: 'Farm collection', LAST_MILE: 'Buyer deliveries', TRANSFER: 'Hub transfer', MIDDLE_MILE: 'Hub transfer' };
 
 export const TripDetail: React.FC = () => {
+  const say = useSay();
   const { id = '' } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const { data: trip, isLoading, error, refetch } = useAdminTrip(id);
@@ -41,7 +43,7 @@ export const TripDetail: React.FC = () => {
   const { road, isRoad, kmLeft } = useTripRoad(id, demoLocation ?? trip?.current_location, !!trip && ['ASSIGNED', 'ACKNOWLEDGED', 'STARTED'].includes(trip.status));
 
   if (isLoading) return <TableSkeleton rows={4} />;
-  if (!trip) return <ErrorState title="Could not open this trip" message={error?.message ?? ''} onRetry={() => refetch()} />;
+  if (!trip) return <ErrorState title={say('Could not open this trip')} message={error?.message ?? ''} onRetry={() => refetch()} />;
 
   const position = demoLocation ?? trip.current_location;
   const stops = trip.stops.flatMap((stop) => (stop.location ? [{ ...stop, location: stop.location }] : []));
@@ -62,17 +64,17 @@ export const TripDetail: React.FC = () => {
 
   const collecting = trip.type !== 'LAST_MILE';
   const facts: { label: string; value: string; note?: string; alert?: boolean }[] = [
-    { label: 'Driver', value: trip.driver?.name ?? 'Not recorded', note: trip.driver?.phone },
-    { label: 'Vehicle', value: trip.vehicle?.reg_no ?? 'Not recorded', note: trip.vehicle && `${trip.vehicle.type}, ${trip.vehicle.capacity_kg} kg` },
+    { label: say('Driver'), value: trip.driver?.name ?? say('Not recorded'), note: trip.driver?.phone },
+    { label: say('Vehicle'), value: trip.vehicle?.reg_no ?? say('Not recorded'), note: trip.vehicle && `${trip.vehicle.type}, ${trip.vehicle.capacity_kg} kg` },
     {
-      label: collecting ? 'Collected' : 'To deliver',
+      label: collecting ? say('Collected') : say('To deliver'),
       value: `${collecting ? trip.total_actual_kg ?? 0 : trip.total_planned_kg} kg`,
-      note: collecting ? `Planned ${trip.total_planned_kg} kg` : undefined,
+      note: collecting ? say('Planned {kg} kg', { kg: trip.total_planned_kg }) : undefined,
     },
     ...(collecting ? [{
-      label: 'Weighed at hub',
-      value: trip.hub_weighed_kg == null ? 'Not weighed yet' : `${trip.hub_weighed_kg} kg`,
-      note: variance == null ? undefined : `${variance > 0 ? '+' : ''}${variance}% against the driver${tooDifferent ? `, more than the ${tolerance}% allowed` : ''}`,
+      label: say('Weighed at hub'),
+      value: trip.hub_weighed_kg == null ? say('Not weighed yet') : `${trip.hub_weighed_kg} kg`,
+      note: variance == null ? undefined : say(tooDifferent ? '{percent}% against the driver, more than the {allowed}% allowed' : '{percent}% against the driver', { percent: `${variance > 0 ? '+' : ''}${variance}`, allowed: tolerance }),
       alert: tooDifferent,
     }] : []),
   ];
@@ -81,24 +83,24 @@ export const TripDetail: React.FC = () => {
     <div className="space-y-5">
       <button type="button" onClick={() => navigate('/admin/trips')} className="min-h-[40px] flex items-center gap-1.5 text-sm font-bold text-slate-500 hover:text-slate-900">
         <ArrowLeft className="h-4 w-4" />
-        All trips
+        {say('All trips')}
       </button>
 
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <div className="flex items-center gap-3">
-            <h2 className="text-2xl font-black">{TITLES[trip.type] ?? trip.type}</h2>
+            <h2 className="text-2xl font-black">{say(TITLES[trip.type])}</h2>
             <TripStatusPill status={trip.status} />
           </div>
-          <p className="text-sm text-slate-500 mt-1">{[trip.origin_name, trip.destination_name].filter(Boolean).join(' → ')} #{trip.id.slice(0, 13)}{kmLeft != null && trip.status === 'STARTED' && `, ${kmLeft.toFixed(kmLeft < 10 ? 1 : 0)} km of road left`}</p>
+          <p className="text-sm text-slate-500 mt-1">{[trip.origin_name, trip.destination_name].filter(Boolean).join(' → ')} #{trip.id.slice(0, 13)}{kmLeft != null && trip.status === 'STARTED' && `, ${say('{km} km of road left', { km: kmLeft.toFixed(kmLeft < 10 ? 1 : 0) })}`}</p>
         </div>
         <div className="flex flex-wrap gap-2">
-          <CallButton variant="outline" name={trip.driver?.name} phone={trip.driver?.phone} label="Call driver" />
-          {notStarted && <Button variant="destructive" className="h-11" onClick={() => setConfirming('cancel')}>Cancel trip</Button>}
+          <CallButton variant="outline" name={trip.driver?.name} phone={trip.driver?.phone} label={say('Call driver')} />
+          {notStarted && <Button variant="destructive" className="h-11" onClick={() => setConfirming('cancel')}>{say('Cancel trip')}</Button>}
           {trip.status === 'STARTED' && waiting.length > 0 && (
-            <Button variant="destructive" className="h-11" onClick={() => setConfirming('release')}>Move {waiting.length} remaining {waiting.length === 1 ? 'stop' : 'stops'}</Button>
+            <Button variant="destructive" className="h-11" onClick={() => setConfirming('release')}>{say(waiting.length === 1 ? 'Move {n} remaining stop' : 'Move {n} remaining stops', { n: waiting.length })}</Button>
           )}
-          {trip.status === 'RETURNED' && <Button className="h-11" disabled={close.isPending} onClick={() => close.mutate(trip.id)}>Close trip</Button>}
+          {trip.status === 'RETURNED' && <Button className="h-11" disabled={close.isPending} onClick={() => close.mutate(trip.id)}>{say('Close trip')}</Button>}
         </div>
       </div>
 
@@ -128,16 +130,16 @@ export const TripDetail: React.FC = () => {
               className="h-[360px] lg:h-[560px] w-full"
             />
           ) : (
-            <p className="p-10 text-center text-sm text-slate-500">No locations recorded for this trip.</p>
+            <p className="p-10 text-center text-sm text-slate-500">{say('No locations recorded for this trip.')}</p>
           )}
         </div>
         <section className="rounded-2xl p-5 border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 lg:max-h-[562px] overflow-y-auto">
-          <h3 className="font-black mb-4">Stops</h3>
+          <h3 className="font-black mb-4">{say('Stops')}</h3>
           <TripTimeline stops={trip.stops} />
           {next && (
             <div className="mt-4 pt-4 border-t border-slate-100 dark:border-slate-800">
-              <p className="text-sm text-slate-500">If the driver is at {next.name} but the phone has no GPS signal:</p>
-              <Button variant="outline" size="sm" className="mt-2" onClick={() => { setReason(''); setArriving(true); }}>Record the arrival</Button>
+              <p className="text-sm text-slate-500">{say('If the driver is at {place} but the phone has no GPS signal:', { place: next.name })}</p>
+              <Button variant="outline" size="sm" className="mt-2" onClick={() => { setReason(''); setArriving(true); }}>{say('Record the arrival')}</Button>
             </div>
           )}
         </section>
@@ -145,30 +147,30 @@ export const TripDetail: React.FC = () => {
 
       {arriving && next && (
         <FormDialog
-          title={`Arrived at ${next.name}?`}
-          description="Call the driver first. The reason is kept with the trip."
-          submitLabel="Record the arrival"
+          title={say('Arrived at {place}?', { place: next.name })}
+          description={say('Call the driver first. The reason is kept with the trip.')}
+          submitLabel={say('Record the arrival')}
           save={arrive}
           onSubmit={() => arrive.mutate({ tripId: trip.id, stop: next, reason: reason.trim() }, { onSuccess: () => setArriving(false) })}
           onClose={() => setArriving(false)}
         >
-          <TextField label="Reason" required minLength={3} maxLength={200} placeholder="No GPS signal at the farm, confirmed by phone" value={reason} onChange={setReason} />
+          <TextField label={say('Reason')} required minLength={3} maxLength={200} placeholder={say('No GPS signal at the farm, confirmed by phone')} value={reason} onChange={setReason} />
         </FormDialog>
       )}
 
       <Dialog open={confirming !== null} onOpenChange={() => setConfirming(null)}>
         <DialogHeader>
-          <DialogTitle>{confirming === 'cancel' ? 'Cancel this trip?' : 'Move the remaining stops?'}</DialogTitle>
+          <DialogTitle>{confirming === 'cancel' ? say('Cancel this trip?') : say('Move the remaining stops?')}</DialogTitle>
           <DialogDescription>
             {confirming === 'cancel'
-              ? 'All its stops go back to dispatch, ready for another trip.'
-              : 'The stops the driver has not finished go back to dispatch, ready for another driver. Finished stops stay as they are.'}
+              ? say('All its stops go back to dispatch, ready for another trip.')
+              : say('The stops the driver has not finished go back to dispatch, ready for another driver. Finished stops stay as they are.')}
           </DialogDescription>
         </DialogHeader>
         <DialogFooter>
-          <Button variant="outline" onClick={() => setConfirming(null)}>Keep it as it is</Button>
+          <Button variant="outline" onClick={() => setConfirming(null)}>{say('Keep it as it is')}</Button>
           <Button variant="destructive" disabled={cancel.isPending || release.isPending} onClick={confirm}>
-            {confirming === 'cancel' ? 'Cancel trip' : 'Move stops'}
+            {confirming === 'cancel' ? say('Cancel trip') : say('Move stops')}
           </Button>
         </DialogFooter>
       </Dialog>

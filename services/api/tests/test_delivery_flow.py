@@ -149,6 +149,8 @@ def test_skipped_and_cancelled_deliveries_go_back_to_the_pool(api, who, seed_dat
     assert api.post(f"{API}/orders/{order['id']}/cancel", headers=who["buyer"]).status_code == 200
     alerts = api.get(f"{API}/admin/alerts", headers=who["admin"]).json()["items"]
     assert any(alert["title"] == "Refund due" for alert in alerts)
+    # The team can work in Kannada, so every alert has a Kannada text
+    assert all(any("\u0c80" <= letter <= "\u0cff" for letter in alert[key]) for alert in alerts for key in ("title_kn", "message_kn"))
 
 
 def test_farmer_pickup_reports_driver_and_released_listing(api, who, seed_data, db_session):

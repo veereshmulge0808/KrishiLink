@@ -50,4 +50,4 @@ export const DEFAULT_THRESHOLDS = {
   FARMER_WAIT_TIME_MINUTES: 10,
 };
 
-export const BUYER_TYPES = ['Restaurant', 'Caterer', 'Cloud kitchen', 'Hostel or mess', 'Supermarket or shop', 'Wholesaler'];
+export const BUYER_TYPES = ['Restaurant', 'Caterer', 'Cloud kitchen', 'Hostel or mess', 'Supermarket or shop', 'Wholesaler'] as const;

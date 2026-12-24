@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
+import { cropName, type Text, useSay } from '../../i18n/say';
 import { CropIcon } from '../crop/CropIcon';
 import { clickable } from '../../lib/clickable';
-import { Hub, Crop, StockStatus } from '../../types';
+import { Hub, Crop, StockStatus, HubType } from '../../types';
 import { StockStatusButtons } from './StockStatusButtons';
 import { StockSuggestionChip } from './StockSuggestionChip';
 import { Sheet, SheetHeader, SheetTitle, SheetDescription } from '../ui/sheet';
@@ -9,6 +10,8 @@ import { Button } from '../ui/button';
 import { ArrowRight, Send, Filter, CheckCircle2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { calculateDistanceKm } from '../../lib/geo';
+
+const HUB_KINDS: Record<'all' | HubType, Text> = { all: 'All', main: 'Main', village: 'Village', city: 'City' };
 
 interface HubStockMatrixProps {
   hubs: Hub[];
@@ -25,6 +28,7 @@ export const HubStockMatrix: React.FC<HubStockMatrixProps> = ({
   onUpdateStatus,
   onRequestTransfer,
 }) => {
+  const say = useSay();
   const { t, i18n } = useTranslation();
   const isKn = i18n.language === 'kn';
 
@@ -103,7 +107,7 @@ export const HubStockMatrix: React.FC<HubStockMatrixProps> = ({
         <div className="flex items-center gap-2">
           <Filter className="h-4 w-4 text-slate-500" />
           <span className="text-xs font-bold text-slate-600 dark:text-slate-300">
-            Filters:
+            {say('Filters:')}
           </span>
           <div className="flex gap-1">
             {(['all', 'main', 'village', 'city'] as const).map((type) => (
@@ -116,7 +120,7 @@ export const HubStockMatrix: React.FC<HubStockMatrixProps> = ({
                     : 'bg-slate-100 text-slate-600 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-400'
                 }`}
               >
-                {type}
+                {say(HUB_KINDS[type])}
               </button>
             ))}
           </div>
@@ -128,11 +132,11 @@ export const HubStockMatrix: React.FC<HubStockMatrixProps> = ({
             onChange={(e) => setCropCategoryFilter(e.target.value)}
             className="text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3 py-1.5 font-medium text-slate-700 dark:text-slate-200"
           >
-            <option value="all">All Crop Categories</option>
-            <option value="fruit_veg">Fruit Vegetables</option>
-            <option value="roots">Roots & Tubers</option>
-            <option value="leafy">Leafy Greens</option>
-            <option value="herbs">Herbs</option>
+            <option value="all">{say('All Crop Categories')}</option>
+            <option value="fruit_veg">{say('Fruit Vegetables')}</option>
+            <option value="roots">{say('Roots & Tubers')}</option>
+            <option value="leafy">{say('Leafy Greens')}</option>
+            <option value="herbs">{say('Herbs')}</option>
           </select>
         </div>
       </div>
@@ -143,7 +147,7 @@ export const HubStockMatrix: React.FC<HubStockMatrixProps> = ({
           <thead>
             <tr className="border-b border-slate-200 bg-slate-50/80 text-xs font-bold text-slate-600 dark:border-slate-800 dark:bg-slate-800/80 dark:text-slate-300 sticky top-0 z-10 backdrop-blur-sm">
               <th className="p-3.5 min-w-[200px] sticky left-0 bg-slate-50 dark:bg-slate-800 z-20">
-                Logistics Hub
+                {say('Logistics Hub')}
               </th>
               {filteredCrops.map((crop) => (
                 <th key={crop.id} className="p-3 min-w-[150px] text-center">
@@ -175,7 +179,7 @@ export const HubStockMatrix: React.FC<HubStockMatrixProps> = ({
                     <div>
                       <p className="text-sm font-bold leading-tight">{hub.name}</p>
                       <p className="text-xs text-slate-400 capitalize font-normal">
-                        {hub.type} hub · {hub.capacity_kg.toLocaleString()} kg
+                        {say(`${hub.type} hub`)} · {hub.capacity_kg.toLocaleString()} kg
                       </p>
                     </div>
                   </div>
@@ -214,7 +218,7 @@ export const HubStockMatrix: React.FC<HubStockMatrixProps> = ({
                               onClick={() => handleCellClick(hub, crop, cell.status)}
                               className="text-xs font-bold text-blue-600 hover:text-blue-800 hover:underline inline-flex items-center gap-0.5 dark:text-blue-400"
                             >
-                              Request <ArrowRight className="h-2.5 w-2.5" />
+                              {say('Request')} <ArrowRight className="h-2.5 w-2.5" />
                             </button>
                           )}
                         </div>
@@ -243,41 +247,41 @@ export const HubStockMatrix: React.FC<HubStockMatrixProps> = ({
                   <span>{t('stock.requestStockTitle')}</span>
                 </SheetTitle>
                 <SheetDescription>
-                  Request produce for <strong>{selectedCell.hub.name}</strong> from donor hubs with sufficient stock.
+                  {say('Ask a hub that has enough to send stock to')} <strong>{selectedCell.hub.name}</strong>.
                 </SheetDescription>
               </SheetHeader>
 
               {requestSuccess ? (
                 <div className="p-8 text-center flex flex-col items-center justify-center">
                   <CheckCircle2 className="h-16 w-16 text-emerald-600 mb-2 animate-bounce" />
-                  <h4 className="text-lg font-bold text-slate-900 dark:text-white">Transfer Requested!</h4>
+                  <h4 className="text-lg font-bold text-slate-900 dark:text-white">{say('Transfer Requested!')}</h4>
                   <p className="text-sm text-slate-500 mt-1">
-                    Created transfer request for {requestKg} kg {selectedCell.crop.name_en}. Visible on Transfers board.
+                    {say('{kg} kg of {crop}. You can follow it under Transfers.', { kg: requestKg, crop: cropName(selectedCell.crop) })}
                   </p>
                 </div>
               ) : (
                 <div className="space-y-5 mt-4">
                   <div>
                     <label className="text-xs font-bold text-slate-500 block mb-2">
-                      Crop & Destination Hub
+                      {say('Crop & Destination Hub')}
                     </label>
                     <div className="p-3 bg-slate-50 dark:bg-slate-800 rounded-xl flex items-center justify-between">
                       <span className="font-bold text-slate-900 dark:text-white">
                         {isKn ? selectedCell.crop.name_kn : selectedCell.crop.name_en}
                       </span>
                       <span className="text-xs px-2 py-1 rounded bg-amber-100 text-amber-800 font-bold">
-                        Current: {selectedCell.currentStatus}
+                        {say('Now')}: {t(`stock.${selectedCell.currentStatus}`)}
                       </span>
                     </div>
                   </div>
 
                   <div>
                     <label className="text-xs font-bold text-slate-500 block mb-2">
-                      Select Donor Hub (Sorted by Distance)
+                      {say('Select Donor Hub (Sorted by Distance)')}
                     </label>
                     {donorCandidates.length === 0 ? (
                       <p className="text-xs text-red-500 p-3 bg-red-50 rounded-xl">
-                        No other hubs currently report SUFFICIENT stock for this crop.
+                        {say('No other hubs currently report SUFFICIENT stock for this crop.')}
                       </p>
                     ) : (
                       <div className="space-y-2">
@@ -296,11 +300,11 @@ export const HubStockMatrix: React.FC<HubStockMatrixProps> = ({
                                 {donor.name}
                               </p>
                               <p className="text-xs text-slate-500">
-                                {distanceKm} km away · ~{etaHours}h transit
+                                {say('{km} km away, about {n} h on the road', { km: distanceKm, n: etaHours })}
                               </p>
                             </div>
                             <span className="text-xs px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-bold">
-                              Enough
+                              {say('Enough')}
                             </span>
                           </div>
                         ))}
@@ -310,7 +314,7 @@ export const HubStockMatrix: React.FC<HubStockMatrixProps> = ({
 
                   <div>
                     <label className="text-xs font-bold text-slate-500 block mb-2">
-                      Quantity to Request (kg)
+                      {say('Quantity to Request (kg)')}
                     </label>
                     <div className="flex items-center gap-3">
                       <input

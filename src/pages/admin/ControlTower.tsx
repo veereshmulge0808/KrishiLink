@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { AlertTriangle } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import { type Text, useSay } from '../../i18n/say';
 import { AlertsFeed } from '../../components/admin/AlertsFeed';
 import { Figures } from '../../components/admin/Figures';
 import { ErrorState } from '../../components/common/ErrorState';
@@ -12,12 +13,13 @@ import { useAdminOverview, useAlerts } from '../../features/pricing/hooks';
 import { useAdminTrips } from '../../features/trips/hooks';
 import { formatPaiseToRupees } from '../../lib/format';
 import { useChannel } from '../../lib/realtime/useChannel';
-import { LatLng } from '../../types';
+import { LatLng, TripType } from '../../types';
 
 const ACTIVE = ['ASSIGNED', 'ACKNOWLEDGED', 'STARTED', 'AT_HUB', 'INCIDENT'];
-const KINDS: Record<string, string> = { FIRST_MILE: 'Collection', LAST_MILE: 'Delivery', TRANSFER: 'Hub transfer', MIDDLE_MILE: 'Hub transfer' };
+const KINDS: Record<TripType, Text> = { FIRST_MILE: 'Collection', LAST_MILE: 'Delivery', TRANSFER: 'Hub transfer', MIDDLE_MILE: 'Hub transfer' };
 
 export const ControlTower: React.FC = () => {
+  const say = useSay();
   const { t } = useTranslation();
   const overview = useAdminOverview();
   const { data: trips = [] } = useAdminTrips();
@@ -35,7 +37,7 @@ export const ControlTower: React.FC = () => {
 
   const vehicles = active.flatMap((trip) => {
     const location = demoPositions[trip.id] ?? trip.current_location;
-    return location ? [{ id: trip.id, name: `${trip.driver?.name ?? 'Driver'} · ${trip.vehicle?.reg_no ?? ''}`, location }] : [];
+    return location ? [{ id: trip.id, name: `${trip.driver?.name ?? say('Driver')} · ${trip.vehicle?.reg_no ?? ''}`, location }] : [];
   });
   const stops = active.flatMap((trip) =>
     trip.stops.flatMap((stop) => (stop.location && stop.status !== 'COMPLETED' && stop.status !== 'SKIPPED' ? [{ ...stop, location: stop.location }] : [])));
@@ -48,20 +50,20 @@ export const ControlTower: React.FC = () => {
     <div className="space-y-6">
       <div>
         <h2 className="text-2xl font-black">{t('admin.controlTower')}</h2>
-        <p className="text-sm text-slate-500 mt-1">Work in progress and anything that needs attention.</p>
+        <p className="text-sm text-slate-500 mt-1">{say('Work in progress and anything that needs attention.')}</p>
       </div>
 
       {overview.error && !data ? (
-        <ErrorState title="Could not load today's numbers" message={overview.error.message} onRetry={() => overview.refetch()} />
+        <ErrorState title={say("Could not load today's numbers")} message={overview.error.message} onRetry={() => overview.refetch()} />
       ) : (
         <Figures
           items={[
-            { label: 'Due today', value: data?.orders_today ?? loading, note: data && `${data.active_orders} open on all days` },
-            { label: 'Value due today', value: data ? formatPaiseToRupees(data.order_value_today) : loading, note: 'Orders for delivery today' },
-            { label: 'Collected today', value: data ? `${data.kg_collected_today.toLocaleString('en-IN')} kg` : loading, note: 'Weighed at farms' },
-            { label: 'On time', value: percent(data?.on_time_pct), note: data?.deliveries_measured ? `${data.deliveries_measured} deliveries measured` : 'No deliveries measured yet' },
-            { label: 'Rejected at hubs', value: percent(data?.wastage_pct), note: data?.wastage_pct == null ? 'No hub weigh-ins yet' : 'Share of weight at hubs' },
-            { label: 'Active trips', value: data?.active_trips ?? loading, note: `${vehicles.length} sharing a position` },
+            { label: say('Due today'), value: data?.orders_today ?? loading, note: data && say('{n} open on all days', { n: data.active_orders }) },
+            { label: say('Value due today'), value: data ? formatPaiseToRupees(data.order_value_today) : loading, note: say('Orders for delivery today') },
+            { label: say('Collected today'), value: data ? `${data.kg_collected_today.toLocaleString('en-IN')} kg` : loading, note: say('Weighed at farms') },
+            { label: say('On time'), value: percent(data?.on_time_pct), note: data?.deliveries_measured ? say('{n} deliveries measured', { n: data.deliveries_measured }) : say('No deliveries measured yet') },
+            { label: say('Rejected at hubs'), value: percent(data?.wastage_pct), note: data?.wastage_pct == null ? say('No hub weigh-ins yet') : say('Share of weight at hubs') },
+            { label: say('Active trips'), value: data?.active_trips ?? loading, note: say('{n} sharing a position', { n: vehicles.length }) },
           ]}
         />
       )}
@@ -73,20 +75,20 @@ export const ControlTower: React.FC = () => {
           </div>
           <section className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900">
             <div className="p-4 flex justify-between items-center">
-              <h3 className="font-black">Active trips</h3>
-              <Link to="/admin/trips" className="text-sm font-bold text-primary">All trips</Link>
+              <h3 className="font-black">{say('Active trips')}</h3>
+              <Link to="/admin/trips" className="text-sm font-bold text-primary">{say('All trips')}</Link>
             </div>
             {active.length === 0 ? (
-              <p className="px-4 pb-6 text-sm text-slate-500">No trips yet. <Link to="/admin/dispatch" className="font-bold text-primary">Plan routes</Link></p>
+              <p className="px-4 pb-6 text-sm text-slate-500">{say('No trips yet.')} <Link to="/admin/dispatch" className="font-bold text-primary">{say('Plan routes')}</Link></p>
             ) : (
               <ul className="divide-y divide-slate-100 dark:divide-slate-800">
                 {active.map((trip) => (
                   <li key={trip.id}>
                     <Link to={`/admin/trips/${trip.id}`} className="px-4 py-3 flex flex-wrap items-center justify-between gap-2 text-sm hover:bg-slate-50 dark:hover:bg-slate-800/60">
                       <span>
-                        <span className="font-bold block">{trip.driver?.name ?? 'Driver'} · {trip.vehicle?.reg_no}</span>
+                        <span className="font-bold block">{trip.driver?.name ?? say('Driver')} · {trip.vehicle?.reg_no}</span>
                         <span className="text-slate-500">
-                          {KINDS[trip.type] ?? trip.type}, {trip.stops.filter((stop) => stop.status === 'COMPLETED').length} of {trip.stops.length} stops done
+                          {say(KINDS[trip.type])}, {say('{done} of {total} stops done', { done: trip.stops.filter((stop) => stop.status === 'COMPLETED').length, total: trip.stops.length })}
                         </span>
                       </span>
                       <TripStatusPill status={trip.status} />
