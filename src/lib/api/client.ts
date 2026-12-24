@@ -92,7 +92,7 @@ async function tryRefreshToken(): Promise<boolean> {
   return refreshInFlight;
 }
 
-function buildHeaders(body: unknown): Headers {
+function buildHeaders(body: unknown, idempotencyKey?: string): Headers {
   const token = typeof window !== 'undefined' ? localStorage.getItem(TOKEN_KEY) : null;
   const headers = new Headers({ Accept: 'application/json' });
   if (token && !token.startsWith('mock_jwt')) {
@@ -101,6 +101,7 @@ function buildHeaders(body: unknown): Headers {
   if (body !== undefined) {
     headers.set('Content-Type', 'application/json');
   }
+  if (idempotencyKey) headers.set('Idempotency-Key', idempotencyKey);
   return headers;
 }
 
@@ -108,7 +109,7 @@ export async function requestApi<T>(
   path: string,
   method: 'GET' | 'POST' | 'PUT' | 'DELETE' = 'GET',
   body?: unknown,
-  options?: { timeoutMs?: number; skipAuthRefresh?: boolean },
+  options?: { timeoutMs?: number; skipAuthRefresh?: boolean; idempotencyKey?: string },
 ): Promise<T> {
   const timeoutMs = options?.timeoutMs ?? DEFAULT_TIMEOUT_MS;
   const canRefresh = !options?.skipAuthRefresh && !path.startsWith('/auth/');
@@ -119,7 +120,7 @@ export async function requestApi<T>(
     try {
       return await fetch(`${API_BASE_URL}${path}`, {
         method,
-        headers: buildHeaders(body),
+        headers: buildHeaders(body, options?.idempotencyKey),
         body: body === undefined ? undefined : JSON.stringify(body),
         signal: controller.signal,
       });

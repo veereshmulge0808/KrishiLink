@@ -386,6 +386,8 @@ export async function createOrder(data: {
   items: { crop_id: string; qty_kg: number }[];
   address?: string;
   buyer_id?: string;
+  /** The same key again returns the first order, so a repeated tap cannot order twice */
+  key?: string;
 }): Promise<Order> {
   if (!API_DEMO_MODE) {
     const crops = await getCrops();
@@ -394,7 +396,7 @@ export async function createOrder(data: {
       payment_mode: data.payment_mode === 'UPI' ? 'PREPAID' : data.payment_mode,
       items: data.items,
       address: data.address,
-    });
+    }, { idempotencyKey: data.key });
     return presentBuyerOrder(record, crops);
   }
   await delay(350);

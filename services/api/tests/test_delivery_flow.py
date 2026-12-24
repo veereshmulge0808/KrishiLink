@@ -349,3 +349,13 @@ def test_delivery_code_locks_after_five_wrong_tries(api, who, seed_data, db_sess
 
     code = api.post(f"{API}/orders/{order['id']}/delivery-code", headers=who["buyer"]).json()["delivery_code"]
     assert deliver(code).json()["status"] == "COMPLETED"
+
+
+def test_checkout_is_the_only_way_to_order_and_never_orders_twice(api, who, seed_data, db_session):
+    line = {"crop_id": str(seed_data["tomato"].id), "qty_kg": 20}
+    old = {"delivery_date": "2020-01-01", "delivery_hub_id": str(seed_data["main_hub"].id), "payment_mode": "CREDIT", "items": [line]}
+    assert api.post(f"{API}/orders", headers=who["buyer"], json=old).status_code == 405
+    body = {"slot": "07:00-09:00", "payment_mode": "PREPAID", "address": "12 Main Road", "items": [line]}
+    sent_twice = [api.post(f"{API}/orders/checkout", headers={**who["buyer"], "Idempotency-Key": "same-order"}, json=body).json() for _ in range(2)]
+    assert sent_twice[0]["id"] == sent_twice[1]["id"]
+    assert db_session.query(Payment).count() == 1

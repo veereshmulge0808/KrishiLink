@@ -5,7 +5,8 @@ from app.core.clock import ist_today
 from app.schemas.buyer import BuyerProfileUpdate
 from app.schemas.order import OrderCreate, OrderItemCreate
 from app.routers.buyers import update_buyer_profile, get_buyer_profile
-from app.routers.orders import api_create_order, api_get_order, api_cancel_order
+from app.routers.orders import api_get_order, api_cancel_order
+from app.services.order_service import create_buyer_order
 from app.models.enums import OrderStatus, PaymentMode
 from app.core.exceptions import KrishiLinkException
 
@@ -45,14 +46,14 @@ def test_buyer_profile_and_orders(db_session, seed_data):
 
     # 2. Try placing order with quantity below crop minimum (Tomato min is 10 kg, requesting 5 kg) -> raises exception
     with pytest.raises(KrishiLinkException) as exc_info:
-        api_create_order(
+        create_buyer_order(
             data=OrderCreate(
                 delivery_date=target_date,
                 delivery_hub_id=main_hub_id,
                 payment_mode=PaymentMode.PREPAID,
                 items=[OrderItemCreate(crop_id=tomato_id, qty_kg=5.0)]
             ),
-            current_user=buyer_user,
+            buyer_id=buyer_user.id,
             db=db_session
         )
     assert exc_info.value.status_code == 400
@@ -60,7 +61,7 @@ def test_buyer_profile_and_orders(db_session, seed_data):
 
     # 3. Create valid order with idempotency key
     idempotency_key = f"key_{uuid.uuid4().hex}"
-    order = api_create_order(
+    order = create_buyer_order(
         data=OrderCreate(
             delivery_date=target_date,
             delivery_hub_id=main_hub_id,
@@ -68,14 +69,14 @@ def test_buyer_profile_and_orders(db_session, seed_data):
             items=[OrderItemCreate(crop_id=tomato_id, qty_kg=20.0)]
         ),
         idempotency_key=idempotency_key,
-        current_user=buyer_user,
+        buyer_id=buyer_user.id,
         db=db_session
     )
     assert order.status == OrderStatus.PLACED
     assert order.items[0].price_per_kg_locked == 2600
 
     # 4. Replay order with same idempotency key -> returns same order
-    replay = api_create_order(
+    replay = create_buyer_order(
         data=OrderCreate(
             delivery_date=target_date,
             delivery_hub_id=main_hub_id,
@@ -83,7 +84,7 @@ def test_buyer_profile_and_orders(db_session, seed_data):
             items=[OrderItemCreate(crop_id=tomato_id, qty_kg=20.0)]
         ),
         idempotency_key=idempotency_key,
-        current_user=buyer_user,
+        buyer_id=buyer_user.id,
         db=db_session
     )
     assert replay.id == order.id

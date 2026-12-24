@@ -22,6 +22,7 @@ export const Checkout: React.FC = () => {
   const { t, i18n } = useTranslation();
   const isKn = i18n.language === 'kn';
   const [order, setOrder] = useState<Order | null>(null);
+  const [key] = useState(() => `${Date.now()}-${Math.random().toString(36).slice(2)}`);
 
   if (order) {
     return (
@@ -73,6 +74,7 @@ export const Checkout: React.FC = () => {
         payment_mode: 'PREPAID',
         items: lines.map(({ crop, qty_kg }) => ({ crop_id: crop.id, qty_kg })),
         address,
+        key,
       },
       {
         onSuccess: (created) => {
