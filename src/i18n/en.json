@@ -51,7 +51,6 @@
   "buyer": {
     "deliveryTo": "Delivery: Bengaluru",
     "searchPlaceholder": "Search fresh vegetables & fruits...",
-    "cutoffBanner": "Order before 8:00 PM for tomorrow morning delivery (by 9 AM)",
     "categories": {
       "all": "Everything",
       "leafy": "Leafy greens",
@@ -126,7 +125,7 @@
     "cropOverrides": "Per-crop minimum overrides",
     "thresholdExplanation": "If you have less, we first look for farms nearby to share the trip with.",
     "noPickupToday": "No lorry planned yet",
-    "noPickupDesc": "Routes are planned after 9 pm for the next morning. Yours will show up here.",
+    "noPickupDesc": "Routes for the next morning are ready by 10 pm. Yours will show up here.",
     "driverApproaching": "Driver is on the way to your farm",
     "callDriver": "Call Driver",
     "farmerConfirmed": "Confirm Handover to Driver",

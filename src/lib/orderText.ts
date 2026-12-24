@@ -1,13 +1,10 @@
 import { Crop, Order, OrderStatus } from '../types';
 
+/** When the lorry can really be at a kitchen: it sets out at 4:30 am and leaves the hub about 7:45. Wide slots, so one lorry can serve several. */
 export const DELIVERY_SLOTS = [
-  { id: '05:30-06:30', label: '5:30 – 6:30 AM' },
-  { id: '06:30-07:30', label: '6:30 – 7:30 AM' },
-  { id: '07:00-08:00', label: '7:00 – 8:00 AM' },
-  { id: '08:00-09:00', label: '8:00 – 9:00 AM' },
-  { id: '09:00-10:00', label: '9:00 – 10:00 AM' },
-  { id: '11:00-12:30', label: '11:00 AM – 12:30 PM' },
-  { id: '16:00-17:30', label: '4:00 – 5:30 PM' },
+  { id: '08:30-11:30', label: '8:30 – 11:30 AM' },
+  { id: '08:30-10:30', label: '8:30 – 10:30 AM' },
+  { id: '09:30-11:30', label: '9:30 – 11:30 AM' },
 ];
 
 /** "07:00-09:00" as "7:00 – 9:00 AM" */

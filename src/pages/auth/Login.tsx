@@ -131,7 +131,7 @@ export const Login: React.FC = () => {
         <div className="hidden border-t-8 border-trim px-8 py-8 text-white lg:block">
           <h2 className="text-4xl">{isKn ? 'ಹೊಲದಿಂದ ಅಡುಗೆಮನೆಗೆ, ಒಂದೇ ರಾತ್ರಿಯಲ್ಲಿ' : 'From the farm to the kitchen overnight'}</h2>
           <p className="mt-2 max-w-md text-lg text-blue-100">
-            {isKn ? 'ರಾತ್ರಿ 8ರೊಳಗೆ ಆರ್ಡರ್ ಮಾಡಿ, ಬೆಳಿಗ್ಗೆ 10ರೊಳಗೆ ಪಡೆಯಿರಿ.' : 'Farmers list by 6 pm, kitchens order by 8 pm, and the lorry is there by 10 am.'}
+            {isKn ? 'ರಾತ್ರಿ 8ರೊಳಗೆ ಆರ್ಡರ್ ಮಾಡಿ, ಬೆಳಿಗ್ಗೆ 11:30ರೊಳಗೆ ಪಡೆಯಿರಿ.' : 'Farmers list by 6 pm, kitchens order by 8 pm, and the lorry is there by 11:30 am.'}
           </p>
         </div>
       </section>

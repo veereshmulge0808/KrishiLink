@@ -10,7 +10,8 @@ import { Sheet, SheetTitle } from '../../components/ui/sheet';
 import { Crop, FarmerListing } from '../../types';
 import { choice, dayLabel } from './harvest';
 
-const READY_TIMES = ['05:00 AM', '05:30 AM', '06:00 AM', '06:30 AM', '07:00 AM'];
+/** The lorry sets out at 4:30 am. A farm ready after 6 would make the kitchens wait past 11:30. */
+const READY_TIMES = ['05:00 AM', '05:30 AM', '06:00 AM'];
 
 interface HarvestSheetProps {
   crop: Crop;
@@ -31,7 +32,7 @@ export const HarvestSheet: React.FC<HarvestSheetProps> = ({ crop, editing, minim
   const isKn = useTranslation().i18n.language === 'kn';
   const [kg, setKg] = useState(editing?.est_kg ?? Math.max(CRATE_KG * 2, minimum));
   const [date, setDate] = useState(editing?.listing_date ?? days[0]);
-  const [time, setTime] = useState(editing?.ready_by || '06:00 AM');
+  const [time, setTime] = useState((editing?.ready_by || '05:00 AM').toUpperCase());
   const [otherDay, setOtherDay] = useState(false);
   const crates = Math.ceil(kg / CRATE_KG);
   const step = (by: number) => setKg(Math.max(0, (by > 0 ? Math.floor(kg / CRATE_KG) : crates) * CRATE_KG + by * CRATE_KG));
@@ -91,6 +92,9 @@ export const HarvestSheet: React.FC<HarvestSheetProps> = ({ crop, editing, minim
             {[...new Set([...READY_TIMES, time])].sort().map((option) => <option key={option}>{option}</option>)}
           </select>
         </label>
+        <p className="!mt-1.5 text-sm text-slate-600 dark:text-slate-300">
+          {isKn ? 'ಲಾರಿ ಬೆಳಗಿನ ಜಾವ 4:30ಕ್ಕೆ ಹೊರಡುತ್ತದೆ. ಸಾಧ್ಯವಾದರೆ ಹಿಂದಿನ ಸಂಜೆಯೇ ಕ್ರೇಟ್ ತುಂಬಿಡಿ.' : 'The lorry sets out at 4:30 am. If you can, fill the crates the evening before.'}
+        </p>
 
         {kg > 0 && kg < minimum && (
           <Notice tone="warning">

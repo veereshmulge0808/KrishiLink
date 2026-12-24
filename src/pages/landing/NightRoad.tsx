@@ -41,7 +41,7 @@ const CHAPTERS: Chapter[] = [
   },
   {
     hour: 31.4,
-    time: { en: '7 am', kn: 'ಬೆಳಿಗ್ಗೆ 7' },
+    time: { en: '7:30 am', kn: 'ಬೆಳಿಗ್ಗೆ 7:30' },
     title: { en: 'Checked again at the hub', kn: 'ಹಬ್‌ನಲ್ಲಿ ಮತ್ತೊಮ್ಮೆ ಪರಿಶೀಲನೆ' },
     text: {
       en: 'Every load is weighed and graded a second time, then packed for each kitchen.',
@@ -50,7 +50,7 @@ const CHAPTERS: Chapter[] = [
   },
   {
     hour: 33.5,
-    time: { en: 'By 10 am', kn: 'ಬೆಳಿಗ್ಗೆ 10ರೊಳಗೆ' },
+    time: { en: 'By 11:30 am', kn: 'ಬೆಳಿಗ್ಗೆ 11:30ರೊಳಗೆ' },
     title: { en: 'At the kitchen door', kn: 'ಅಡುಗೆಮನೆಯ ಬಾಗಿಲಲ್ಲಿ' },
     text: {
       en: 'The buyer checks the goods and gives the driver a four-digit code. Farmers are paid for the accepted weight.',
@@ -215,7 +215,7 @@ export const NightRoad: React.FC<NightRoadProps> = ({ isKn, header, children }) 
               aria-current={chapter === index ? 'step' : undefined}
               className={`min-h-[44px] flex-1 rounded-md px-1 transition-colors text-[.9375rem] font-semibold leading-tight ${chapter === index ? 'bg-sign-400 text-ink' : 'bg-black/45 text-white hover:bg-black/70'}`}
             >
-              {time[language].replace(isKn ? 'ಬೆಳಿಗ್ಗೆ 10ರೊಳಗೆ' : 'By 10 am', isKn ? 'ಬೆಳಿಗ್ಗೆ 10' : '10 am')}
+              {time[language].replace(isKn ? 'ಬೆಳಿಗ್ಗೆ 11:30ರೊಳಗೆ' : 'By 11:30 am', isKn ? 'ಬೆಳಿಗ್ಗೆ 11:30' : '11:30 am')}
             </button>
           ))}
           <span ref={clock} className="sr-only" />

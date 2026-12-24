@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
+import { DELIVERY_SLOTS } from '../lib/orderText';
 import { Crop } from '../types';
 
 export interface CartItem {
@@ -22,7 +23,7 @@ interface CartState {
 /** Kept in the browser, so a refresh does not empty the basket. Logging out clears it. */
 export const useCartStore = create<CartState>()(persist((set, get) => ({
   items: {},
-  deliverySlot: '07:00-08:00',
+  deliverySlot: DELIVERY_SLOTS[0].id,
 
   addItem: (crop: Crop, qty?: number) => {
     const existing = get().items[crop.id];
@@ -88,4 +89,11 @@ export const useCartStore = create<CartState>()(persist((set, get) => ({
   getTotalKg: () => {
     return Object.values(get().items).reduce((sum, item) => sum + item.qty_kg, 0);
   },
-}), { name: 'krishilink_cart' }));
+}), {
+  name: 'krishilink_cart',
+  // A basket kept from before may hold a slot that is no longer offered
+  merge: (kept, fresh) => {
+    const cart = { ...fresh, ...(kept as Partial<CartState>) };
+    return DELIVERY_SLOTS.some(({ id }) => id === cart.deliverySlot) ? cart : { ...cart, deliverySlot: fresh.deliverySlot };
+  },
+}));

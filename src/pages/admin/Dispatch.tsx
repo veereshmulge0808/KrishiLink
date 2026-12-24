@@ -37,7 +37,9 @@ const addHours = (clock: string, hours: number) => {
   const hour = Number(clock.slice(0, 2)) + hours;
   return hour > 23 ? '23:59' : `${String(hour).padStart(2, '0')}${clock.slice(2)}`;
 };
-const DEPARTURE: Record<TripKind, string> = { FIRST_MILE: '05:00', LAST_MILE: '06:00' };
+const DEPARTURE: Record<TripKind, string> = { FIRST_MILE: '04:30', LAST_MILE: '07:30' };
+/** A lorry that reaches its last farm later than this is not back in time for the kitchens. */
+const LAST_PICKUP = '07:15';
 
 /** The area whose traffic pattern the travel-time model should use. */
 function trafficZone({ lat, lng }: LatLng): string {
@@ -74,12 +76,12 @@ export const Dispatch: React.FC = () => {
         return {
           id: listing.id, day: listing.listing_date, name: listing.farmer_name ?? 'Farmer', kg: listing.est_kg,
           detail: [listing.crop?.name_en ?? listing.crop_name, listing.village, listing.ready_by && `ready ${listing.ready_by}`].filter(Boolean).join(' · '),
-          location: listing.location ?? null, hubId: listing.nearest_hub_id, from, to: addHours(from, 4),
+          location: listing.location ?? null, hubId: listing.nearest_hub_id, from, to: from < '06:30' ? LAST_PICKUP : addHours(from, 1),
         };
       });
     }
     return pool.buyer_deliveries.map((order) => {
-      const [from = '07:00', to = '10:00'] = order.slot.split('-');
+      const [from = '08:30', to = '11:30'] = order.slot.split('-');
       return {
         id: order.id, day: order.delivery_date, name: order.buyer_name ?? 'Buyer', from, to,
         kg: order.items.reduce((sum, item) => sum + (item.confirmed_kg ?? item.qty_kg), 0),
