@@ -100,7 +100,7 @@ The full path from a farmer's listing to the farmer's payout works and is tested
 
 ## Start it on your computer
 
-You need Python 3.11 or newer and Node.js 22.12 or newer. No database setup is needed: sample data goes into a local SQLite file.
+You need Python 3.11 or newer and Node.js 22.12 or newer. If you use nvm, run `nvm install` in this folder once; `start_all.sh` then picks that version. No database setup is needed: sample data goes into a local SQLite file.
 
 **Linux or macOS**
 ```bash
