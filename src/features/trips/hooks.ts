@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { Trip } from '../../types';
+import { StopStatus, Trip } from '../../types';
 import { offlineQueue } from '../../lib/offlineQueue';
 import {
   getDriverTrips,
@@ -38,7 +38,9 @@ export function useOfflineQueue() {
   return state;
 }
 
-/** One trip. Stops show actions saved on the phone even before the server has them. */
+const PROGRESS: Record<StopStatus, number> = { PLANNED: 0, EN_ROUTE: 1, ARRIVED: 2, IN_PROGRESS: 3, COMPLETED: 4, SKIPPED: 4 };
+
+/** One trip. Stops show actions saved on the phone even before the server has them, and until its trip shows them too. */
 export function useDriverTrip(id: string) {
   const query = useQuery({
     queryKey: ['driver_trip', id],
@@ -46,13 +48,17 @@ export function useDriverTrip(id: string) {
     enabled: !!id,
     refetchInterval: 5000,
   });
-  const saved = useOfflineQueue().stops;
+  const { stops: saved, sentStops } = useOfflineQueue();
   const data = useMemo<Trip | undefined>(
     () => query.data && {
       ...query.data,
-      stops: query.data.stops.map((stop) => (saved[stop.id] ? { ...stop, status: saved[stop.id] } : stop)),
+      stops: query.data.stops.map((stop) => {
+        const sent = sentStops[stop.id];
+        const status = saved[stop.id] ?? (sent && PROGRESS[sent] > PROGRESS[stop.status] ? sent : stop.status);
+        return status === stop.status ? stop : { ...stop, status };
+      }),
     },
-    [query.data, saved],
+    [query.data, saved, sentStops],
   );
   return { ...query, data };
 }
