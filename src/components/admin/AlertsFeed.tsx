@@ -1,8 +1,12 @@
 import React from 'react';
+import { type Text, useSay } from '../../i18n/say';
 import { AlertItem } from '../../types';
 import { AlertTriangle, Clock, TrendingDown, ArrowRight } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
 import { formatTimeOnly } from '../../lib/format';
+
+const SEVERITY: Record<AlertItem['severity'], Text> = { critical: 'critical', high: 'high', medium: 'medium', low: 'low' };
 
 interface AlertsFeedProps {
   alerts: AlertItem[];
@@ -10,7 +14,9 @@ interface AlertsFeedProps {
 }
 
 export const AlertsFeed: React.FC<AlertsFeedProps> = ({ alerts, className = '' }) => {
+  const say = useSay();
   const navigate = useNavigate();
+  const isKn = useTranslation().i18n.language === 'kn';
 
   const getAlertIcon = (type: string) => {
     switch (type) {
@@ -41,7 +47,7 @@ export const AlertsFeed: React.FC<AlertsFeedProps> = ({ alerts, className = '' }
     <div className={`space-y-3 ${className}`}>
       {alerts.length === 0 && (
         <p className="rounded-2xl border border-slate-200 bg-white p-6 text-center text-sm text-slate-500 dark:border-slate-800 dark:bg-slate-900">
-          Nothing needs attention right now.
+          {say('Nothing needs attention right now.')}
         </p>
       )}
       {alerts.map((alert) => (
@@ -59,7 +65,7 @@ export const AlertsFeed: React.FC<AlertsFeedProps> = ({ alerts, className = '' }
                   alert.severity
                 )}`}
               >
-                {alert.severity}
+                {say(SEVERITY[alert.severity])}
               </span>
             </div>
             <span className="text-xs font-mono text-slate-400">
@@ -68,10 +74,10 @@ export const AlertsFeed: React.FC<AlertsFeedProps> = ({ alerts, className = '' }
           </div>
 
           <h5 className="mt-2 text-sm font-bold text-slate-900 dark:text-white">
-            {alert.title}
+            {(isKn && alert.title_kn) || alert.title}
           </h5>
           <p className="mt-1 text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
-            {alert.message}
+            {(isKn && alert.message_kn) || alert.message}
           </p>
 
           {alert.action_label && (
@@ -80,7 +86,7 @@ export const AlertsFeed: React.FC<AlertsFeedProps> = ({ alerts, className = '' }
                 onClick={() => alert.action_route && navigate(alert.action_route)}
                 className="text-xs font-bold text-primary hover:text-primary-700 flex items-center gap-1"
               >
-                <span>{alert.action_label}</span>
+                <span>{(isKn && alert.action_label_kn) || alert.action_label}</span>
                 <ArrowRight className="h-3.5 w-3.5" />
               </button>
             </div>

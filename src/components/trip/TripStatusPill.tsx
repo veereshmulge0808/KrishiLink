@@ -1,4 +1,5 @@
 import React from 'react';
+import { useSay } from '../../i18n/say';
 import { TripStatus } from '../../types';
 import { TRIP_STATUS_LABELS } from '../../lib/constants';
 
@@ -8,6 +9,7 @@ interface TripStatusPillProps {
 }
 
 export const TripStatusPill: React.FC<TripStatusPillProps> = ({ status, className = '' }) => {
+  const say = useSay();
   const styles: Record<TripStatus, string> = {
     ASSIGNED: 'bg-blue-50 text-blue-700 border-blue-200 dark:bg-blue-950 dark:text-blue-300',
     ACKNOWLEDGED: 'bg-blue-50 text-blue-700 border-blue-200 dark:bg-blue-950 dark:text-blue-300',
@@ -25,7 +27,7 @@ export const TripStatusPill: React.FC<TripStatusPillProps> = ({ status, classNam
         styles[status] || styles.ASSIGNED
       } ${className}`}
     >
-      {TRIP_STATUS_LABELS[status] || status}
+      {TRIP_STATUS_LABELS[status] ? say(TRIP_STATUS_LABELS[status]) : status}
     </span>
   );
 };

@@ -1,6 +1,7 @@
 import React from 'react';
 import { Phone } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import { useSay } from '../../i18n/say';
 import { API_DEMO_MODE } from '../../lib/api/client';
 import { Button } from '../ui/button';
 
@@ -17,6 +18,7 @@ interface CallButtonProps {
 export const CallButton: React.FC<CallButtonProps> = ({
   name, phone, label, variant = 'default', size = 'default', className = '',
 }) => {
+  const say = useSay();
   const { t } = useTranslation();
   if (!phone) return null;
   return (
@@ -24,7 +26,7 @@ export const CallButton: React.FC<CallButtonProps> = ({
       variant={variant}
       size={size}
       disabled={API_DEMO_MODE}
-      title={API_DEMO_MODE ? 'Calls are switched off in the demo' : phone}
+      title={API_DEMO_MODE ? say('Calls are switched off in the demo') : phone}
       onClick={(event) => {
         event.stopPropagation();
         window.location.href = `tel:${phone}`;

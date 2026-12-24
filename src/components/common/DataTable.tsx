@@ -1,5 +1,6 @@
 import React, { useState, useMemo } from 'react';
 import { Download, Search, ChevronLeft, ChevronRight, ArrowUpDown } from 'lucide-react';
+import { useSay } from '../../i18n/say';
 import { Button } from '../ui/button';
 import { TableSkeleton } from './Skeletons';
 import { EmptyState } from './EmptyState';
@@ -27,7 +28,7 @@ interface DataTableProps<T> {
 export function DataTable<T extends Record<string, any>>({
   data,
   columns,
-  searchPlaceholder = 'Search...',
+  searchPlaceholder,
   searchKey,
   searchText,
   isLoading = false,
@@ -35,6 +36,7 @@ export function DataTable<T extends Record<string, any>>({
   pageSize = 10,
   className = '',
 }: DataTableProps<T>) {
+  const say = useSay();
   const [search, setSearch] = useState('');
   const [sortKey, setSortKey] = useState<keyof T | null>(null);
   const [sortOrder, setSortOrder] = useState<'asc' | 'desc'>('asc');
@@ -109,7 +111,7 @@ export function DataTable<T extends Record<string, any>>({
                 setSearch(e.target.value);
                 setCurrentPage(1);
               }}
-              placeholder={searchPlaceholder}
+              placeholder={searchPlaceholder ?? say('Search...')}
               className="w-full rounded-xl border border-slate-200 bg-white pl-9 pr-4 py-2 text-sm text-slate-900 outline-none focus:border-primary dark:border-slate-800 dark:bg-slate-900 dark:text-white"
             />
           </div>
@@ -122,13 +124,13 @@ export function DataTable<T extends Record<string, any>>({
           className="ml-auto text-xs font-bold flex items-center gap-1.5"
         >
           <Download className="h-3.5 w-3.5 text-slate-600 dark:text-slate-300" />
-          <span>Export CSV</span>
+          <span>{say('Export CSV')}</span>
         </Button>
       </div>
 
       {/* Table view */}
       {paginatedData.length === 0 ? (
-        <EmptyState title={search ? 'Nothing matches your search' : 'Nothing here yet'} />
+        <EmptyState title={search ? say('Nothing matches your search') : say('Nothing here yet')} />
       ) : (
         <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900">
           <table className="w-full text-left border-collapse text-sm max-md:block">
@@ -168,7 +170,7 @@ export function DataTable<T extends Record<string, any>>({
           {/* Pagination Footer */}
           <div className="flex items-center justify-between border-t border-slate-200 px-4 py-3 dark:border-slate-800 text-xs text-slate-500">
             <span>
-              Showing {paginatedData.length} of {sortedData.length} entries
+              {say('Showing {shown} of {total}', { shown: paginatedData.length, total: sortedData.length })}
             </span>
             <div className="flex items-center gap-2">
               <Button

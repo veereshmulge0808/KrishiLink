@@ -1,7 +1,10 @@
 import React from 'react';
+import { type Text, useSay } from '../../i18n/say';
 import { TripStop } from '../../types';
 import { CheckCircle2, Clock, MapPin } from 'lucide-react';
 import { formatTimeOnly } from '../../lib/format';
+
+const STOP_KINDS: Record<TripStop['type'], Text> = { PICKUP: 'Farm', DELIVERY: 'Kitchen', HUB: 'Hub' };
 
 interface TripTimelineProps {
   stops: TripStop[];
@@ -9,6 +12,7 @@ interface TripTimelineProps {
 }
 
 export const TripTimeline: React.FC<TripTimelineProps> = ({ stops, className = '' }) => {
+  const say = useSay();
   return (
     <div className={`relative pl-6 space-y-6 before:absolute before:left-2.5 before:top-3 before:bottom-3 before:w-0.5 before:bg-slate-200 dark:before:bg-slate-700 ${className}`}>
       {stops.map((stop, idx) => {
@@ -41,10 +45,10 @@ export const TripTimeline: React.FC<TripTimelineProps> = ({ stops, className = '
             <div className="flex-1 rounded-xl bg-slate-50 p-3.5 border border-slate-200 dark:bg-slate-800/80 dark:border-slate-700">
               <div className="flex items-center justify-between">
                 <span className="text-xs font-bold text-slate-500">
-                  {stop.type}
+                  {say(STOP_KINDS[stop.type])}
                 </span>
                 <span className="text-xs font-mono font-semibold text-slate-600 dark:text-slate-400">
-                  {stop.completed_at ? formatTimeOnly(stop.completed_at) : stop.eta ? `ETA ${stop.eta}` : ''}
+                  {stop.completed_at ? formatTimeOnly(stop.completed_at) : stop.eta ? say('Expected at {time}', { time: stop.eta }) : ''}
                 </span>
               </div>
 

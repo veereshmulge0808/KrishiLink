@@ -14,11 +14,14 @@ class AlertOut(BaseModel):
     type: str
     severity: str  # low, medium, high, critical
     title: str
+    title_kn: str
     message: str
+    message_kn: str
     timestamp: datetime
     entity_id: Optional[str] = None
     entity_type: Optional[str] = None
     action_label: Optional[str] = None
+    action_label_kn: Optional[str] = None
     action_route: Optional[str] = None
 
 

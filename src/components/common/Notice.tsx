@@ -1,5 +1,6 @@
 import React from 'react';
 import { AlertTriangle, CheckCircle2, Info, X } from 'lucide-react';
+import { useSay } from '../../i18n/say';
 
 const TONES = {
   success: { box: 'bg-green-50 border-green-200 text-green-900 dark:bg-green-950/50 dark:border-green-800 dark:text-green-200', Icon: CheckCircle2 },
@@ -17,6 +18,7 @@ interface NoticeProps {
 
 /** A message shown inside the page. */
 export const Notice: React.FC<NoticeProps> = ({ tone, children, onClose, className = '' }) => {
+  const say = useSay();
   const { box, Icon } = TONES[tone];
   return (
     <div
@@ -26,7 +28,7 @@ export const Notice: React.FC<NoticeProps> = ({ tone, children, onClose, classNa
       <Icon className="h-4 w-4 shrink-0 mt-0.5" />
       <div className="flex-1 min-w-0">{children}</div>
       {onClose && (
-        <button type="button" onClick={onClose} aria-label="Close" className="shrink-0 opacity-70 hover:opacity-100">
+        <button type="button" onClick={onClose} aria-label={say('Close')} className="shrink-0 opacity-70 hover:opacity-100">
           <X className="h-4 w-4" />
         </button>
       )}

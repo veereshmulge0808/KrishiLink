@@ -1,9 +1,12 @@
 import React from 'react';
+import { type Text, useSay } from '../../i18n/say';
 import { TransferRequest } from '../../types';
 import { ArrowRight, Check, X, Truck } from 'lucide-react';
 import { Button } from '../ui/button';
 import { CropIcon } from '../crop/CropIcon';
 import { useTranslation } from 'react-i18next';
+
+const URGENCY: Record<TransferRequest['urgency'], Text> = { CRITICAL: 'critical', HIGH: 'high', NORMAL: 'normal', LOW: 'low' };
 
 interface TransferRequestCardProps {
   transfer: TransferRequest;
@@ -22,6 +25,7 @@ export const TransferRequestCard: React.FC<TransferRequestCardProps> = ({
   onReceive,
   className = '',
 }) => {
+  const say = useSay();
   const { i18n } = useTranslation();
   const isKn = i18n.language === 'kn';
 
@@ -52,7 +56,7 @@ export const TransferRequestCard: React.FC<TransferRequestCardProps> = ({
         <span
           className={`text-xs font-black uppercase px-2 py-0.5 rounded-full border ${urgencyStyles}`}
         >
-          {transfer.urgency}
+          {say(URGENCY[transfer.urgency])}
         </span>
       </div>
 
@@ -67,7 +71,7 @@ export const TransferRequestCard: React.FC<TransferRequestCardProps> = ({
         </div>
         <div className="flex items-center justify-between text-xs text-slate-400">
           <span>{transfer.distance_km} km</span>
-          <span>~{transfer.eta_hours}h transit</span>
+          <span>{say('about {n} h on the road', { n: transfer.eta_hours })}</span>
         </div>
       </div>
 
@@ -83,7 +87,7 @@ export const TransferRequestCard: React.FC<TransferRequestCardProps> = ({
                 className="text-xs h-8 text-red-600 hover:bg-red-50"
               >
                 <X className="h-3.5 w-3.5 mr-1" />
-                Reject
+                {say('Reject')}
               </Button>
             )}
             {onApprove && (
@@ -93,7 +97,7 @@ export const TransferRequestCard: React.FC<TransferRequestCardProps> = ({
                 className="text-xs h-8 bg-emerald-600 hover:bg-emerald-700 text-white font-bold"
               >
                 <Check className="h-3.5 w-3.5 mr-1" />
-                Approve
+                {say('Approve')}
               </Button>
             )}
           </>
@@ -106,7 +110,7 @@ export const TransferRequestCard: React.FC<TransferRequestCardProps> = ({
             className="w-full text-xs h-8 bg-blue-600 hover:bg-blue-700 text-white font-bold flex items-center justify-center gap-1"
           >
             <Truck className="h-3.5 w-3.5" />
-            {transfer.status === 'ASSIGNED' ? 'Dispatch Transfer' : 'Assign Transfer Trip'}
+            {transfer.status === 'ASSIGNED' ? say('Dispatch Transfer') : say('Assign Transfer Trip')}
           </Button>
         )}
 
@@ -116,7 +120,7 @@ export const TransferRequestCard: React.FC<TransferRequestCardProps> = ({
             onClick={() => onReceive(transfer.id)}
             className="w-full text-xs h-8 bg-primary hover:bg-primary-700 text-white font-bold"
           >
-            Confirm Received at Hub
+            {say('Confirm Received at Hub')}
           </Button>
         )}
       </div>

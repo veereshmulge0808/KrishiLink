@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { MapContainer, TileLayer, Marker, Popup, Polyline, useMap } from 'react-leaflet';
 import L from 'leaflet';
 import { LocateFixed, Minus, Plus } from 'lucide-react';
+import { say, useSay } from '../../i18n/say';
 import { LatLng, StopType, Hub } from '../../types';
 import { BENGALURU_COORDS } from '../../lib/constants';
 import type { OptimizedRoute } from '../../features/pricing/hooks';
@@ -26,6 +27,7 @@ interface LiveMapProps {
   showLayerControls?: boolean;
 }
 
+const LAYERS = { route: 'Route', stops: 'Stops', hubs: 'Hubs', vehicles: 'Vehicles' } as const;
 export const ROUTE_COLORS = ['rgb(var(--body-600))', '#c51d1a', '#2b7f31', '#b06f00', '#6b3f7d'];
 
 const pins = new Map<string, L.DivIcon>();
@@ -129,15 +131,16 @@ function FitRouteBounds({
 }
 
 function CustomZoomControls({ initialCenter, initialZoom }: { initialCenter: [number, number]; initialZoom: number }) {
+  const say = useSay();
   const map = useMap();
 
   const button = 'h-11 w-11 flex items-center justify-center text-ink hover:bg-sign-400 active:bg-sign-500';
   return (
     <div className="leaflet-top leaflet-right !mr-3 !mt-3" style={{ pointerEvents: 'auto', zIndex: 1000 }}>
       <div className="flex flex-col divide-y divide-slate-200 overflow-hidden rounded-lg bg-white shadow-md">
-        <button type="button" onClick={() => map.zoomIn()} className={button} aria-label="Zoom in"><Plus className="h-5 w-5" /></button>
-        <button type="button" onClick={() => map.zoomOut()} className={button} aria-label="Zoom out"><Minus className="h-5 w-5" /></button>
-        <button type="button" onClick={() => map.setView(initialCenter, initialZoom)} className={button} aria-label="Back to the first view"><LocateFixed className="h-5 w-5" /></button>
+        <button type="button" onClick={() => map.zoomIn()} className={button} aria-label={say('Zoom in')}><Plus className="h-5 w-5" /></button>
+        <button type="button" onClick={() => map.zoomOut()} className={button} aria-label={say('Zoom out')}><Minus className="h-5 w-5" /></button>
+        <button type="button" onClick={() => map.setView(initialCenter, initialZoom)} className={button} aria-label={say('Back to the first view')}><LocateFixed className="h-5 w-5" /></button>
       </div>
     </div>
   );
@@ -179,6 +182,7 @@ export const LiveMap: React.FC<LiveMapProps> = ({
   followVehicle = false,
   showLayerControls = false,
 }) => {
+  const say = useSay();
   const [layers, setLayers] = useState({
     vehicles: true,
     stops: true,
@@ -214,7 +218,7 @@ export const LiveMap: React.FC<LiveMapProps> = ({
               aria-pressed={layers[key]}
               className={`min-h-[36px] px-3 rounded-lg text-sm font-semibold shadow-md ${layers[key] ? 'bg-primary text-white' : 'bg-white text-slate-600'}`}
             >
-              {key.charAt(0).toUpperCase() + key.slice(1)}
+              {say(LAYERS[key])}
             </button>
           ))}
         </div>
@@ -254,7 +258,7 @@ export const LiveMap: React.FC<LiveMapProps> = ({
                     <Popup>
                       <div className="p-1 text-xs">
                         <p className="font-bold text-sm text-slate-900">{stop.sequence}. {stop.name}</p>
-                        <p className="text-slate-600">{stop.demand_kg} kg, expected at {stop.eta}</p>
+                        <p className="text-slate-600">{stop.demand_kg} kg, {say('expected at {time}', { time: stop.eta })}</p>
                       </div>
                     </Popup>
                   </Marker>
@@ -278,9 +282,9 @@ export const LiveMap: React.FC<LiveMapProps> = ({
                 <Popup>
                   <div className="p-1 text-xs">
                     <p className="font-bold text-sm text-slate-900">{stop.name}</p>
-                    <p className="text-slate-600">{{ PICKUP: 'Farm', DELIVERY: 'Kitchen', HUB: 'Hub' }[stop.type]}</p>
-                    {stop.expected_kg && <p className="text-slate-600">Expected: {stop.expected_kg} kg</p>}
-                    {stop.eta && <p className="text-primary font-semibold">ETA: {stop.eta}</p>}
+                    <p className="text-slate-600">{say(stop.type === 'PICKUP' ? 'Farm' : stop.type === 'DELIVERY' ? 'Kitchen' : 'Hub')}</p>
+                    {stop.expected_kg && <p className="text-slate-600">{say('Expected')}: {stop.expected_kg} kg</p>}
+                    {stop.eta && <p className="text-primary font-semibold">{say('Expected at {time}', { time: stop.eta })}</p>}
                   </div>
                 </Popup>
               </Marker>
@@ -298,8 +302,8 @@ export const LiveMap: React.FC<LiveMapProps> = ({
               <Popup>
                 <div className="p-1 text-xs">
                   <p className="font-bold text-slate-900">{hub.name}</p>
-                  <p className="text-slate-600 capitalize">Type: {hub.type} hub</p>
-                  <p className="text-slate-600">Capacity: {hub.capacity_kg} kg</p>
+                  <p className="text-slate-600 capitalize">{say(`${hub.type} hub`)}</p>
+                  <p className="text-slate-600">{say('Capacity')}: {hub.capacity_kg} kg</p>
                 </div>
               </Popup>
             </Marker>
@@ -315,7 +319,7 @@ export const LiveMap: React.FC<LiveMapProps> = ({
             name={vehicle.name}
             detail={[
               vehicle.speed_kmh ? `${Math.round(vehicle.speed_kmh)} km/h` : '',
-              vehicle.eta_minutes !== undefined && vehicle.eta_minutes <= 90 ? `about ${vehicle.eta_minutes} min away` : '',
+              vehicle.eta_minutes !== undefined && vehicle.eta_minutes <= 90 ? say('about {n} min away', { n: vehicle.eta_minutes }) : '',
             ].filter(Boolean).join(', ')}
             road={index === 0 ? road : undefined}
             roadIsReal={routeIsRoad}

@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { CheckCircle2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import { useCropNames } from '../../features/catalog/hooks';
 import { DeliveryItem } from '../../types';
 import { inputClass, TextField } from '../forms/Field';
 import { OtpInput } from '../forms/OtpInput';
@@ -27,6 +28,7 @@ const round = (kg: number) => Math.round(kg * 100) / 100;
 export const DeliveryForm: React.FC<DeliveryFormProps> = ({ items, wrongCode = false, saving = false, onSubmit, onSkip }) => {
   const { i18n, t } = useTranslation();
   const isKn = i18n.language === 'kn';
+  const nameOf = useCropNames();
   const [returned, setReturned] = useState<Record<string, { kg: number; reason: string }>>({});
   const [otp, setOtp] = useState('');
   const [skipping, setSkipping] = useState(false);
@@ -59,7 +61,7 @@ export const DeliveryForm: React.FC<DeliveryFormProps> = ({ items, wrongCode = f
               <li key={item.crop_id} className="py-3 space-y-2">
                 <div className="flex items-center justify-between gap-3">
                   <div>
-                    <p className="font-bold">{item.crop_name}</p>
+                    <p className="font-bold">{nameOf(item)}</p>
                     <p className="text-sm text-slate-500">{isKn ? 'ಸ್ವೀಕಾರ' : 'Accepted'}: {report[index].received_kg} / {loaded(item)} kg</p>
                   </div>
                   <label className="flex items-center gap-2 text-sm font-bold text-slate-600 dark:text-slate-300">

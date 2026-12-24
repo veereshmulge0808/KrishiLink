@@ -1,5 +1,6 @@
 import type { Crop } from '../../types';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { cropName, useSay } from '../../i18n/say';
 import {
   getCrops,
   createCrop,
@@ -84,4 +85,11 @@ export function useTodayPrices() {
     queryFn: getTodayPrices,
     staleTime: 1000 * 60 * 5,
   });
+}
+
+/** Crop names in the chosen language, for records that hold only the crop's number and its English name. */
+export function useCropNames() {
+  useSay(); // follows a change of language
+  const { data: crops = [] } = useCrops();
+  return (item: { crop_id: string; crop_name?: string | null }) => cropName(crops.find((crop) => crop.id === item.crop_id), item.crop_name ?? '');
 }

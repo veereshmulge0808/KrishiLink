@@ -134,6 +134,7 @@ export interface Hub {
 
 export interface Crop {
   id: string;
+  slug?: string; // crop key with dashes, such as "french-beans"
   name_en: string;
   name_kn: string;
   category: 'leafy' | 'roots' | 'fruit_veg' | 'gourds' | 'herbs';
@@ -416,5 +417,6 @@ export interface AlertItem {
   entity_id?: string;
   entity_type?: string;
   action_label?: string;
+  action_label_kn?: string;
   action_route?: string;
 }
