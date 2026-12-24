@@ -41,8 +41,8 @@ class StockLedger(Base):
     __table_args__ = (Index("ix_stock_ledger_hub_crop_date", "hub_id", "crop_id", "created_at"),)
 
     id: Mapped[int] = mapped_column(Integer().with_variant(BigInteger, "postgresql"), primary_key=True, autoincrement=True)
-    hub_id: Mapped[uuid.UUID] = mapped_column(Uuid, ForeignKey("hubs.id", ondelete="CASCADE"), nullable=False, index=True)
-    crop_id: Mapped[uuid.UUID] = mapped_column(Uuid, ForeignKey("crops.id", ondelete="CASCADE"), nullable=False, index=True)
+    hub_id: Mapped[uuid.UUID] = mapped_column(Uuid, ForeignKey("hubs.id", ondelete="RESTRICT"), nullable=False, index=True)
+    crop_id: Mapped[uuid.UUID] = mapped_column(Uuid, ForeignKey("crops.id", ondelete="RESTRICT"), nullable=False, index=True)
     delta_kg: Mapped[float] = mapped_column(Numeric(12, 3), nullable=False)  # + in, - out
     reason: Mapped[LedgerReason] = mapped_column(database_enum(LedgerReason, "ledger_reason"), nullable=False)
     ref_type: Mapped[Optional[str]] = mapped_column(String(30), nullable=True)  # receipt, order, transfer...

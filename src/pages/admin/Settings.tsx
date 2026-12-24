@@ -43,7 +43,7 @@ const GROUPS: { title: string; rules: Rule[] }[] = [
     title: 'Collection and weighing',
     rules: [
       { key: 'default_farmer_threshold_kg', label: 'Minimum pickup for new farmers (kg)', hint: 'Farmers can change it for themselves', type: 'number', min: 1, max: 10000 },
-      { key: 'min_route_payload_kg', label: 'Smallest useful load (kg)', hint: 'Dispatch warns about lighter routes', type: 'number', min: 0, max: 20000 },
+      { key: 'min_route_payload_kg', label: 'Smallest useful load (kg)', hint: 'Plan routes warns about lighter loads', type: 'number', min: 0, max: 20000 },
       { key: 'variance_tolerance_pct', label: 'Weight difference allowed (%)', hint: 'Between the driver’s scale and the hub’s scale', type: 'number', min: 0, max: 50, step: '0.1' },
       { key: 'farmer_wait_minutes', label: 'Waiting time at a farm (minutes)', hint: 'Shown to drivers', type: 'number', min: 0, max: 120 },
       { key: 'arrival_geofence_m', label: 'Arrival distance (metres)', hint: 'How close a driver must be to count as arrived', type: 'number', min: 20, max: 5000 },
@@ -140,7 +140,7 @@ export const Settings: React.FC = () => {
   return (
     <div className="space-y-6">
       <div>
-        <h2 className="text-2xl font-black tracking-tight">Settings</h2>
+        <h2 className="text-2xl font-black">Settings</h2>
         <p className="text-sm text-slate-500 mt-1">Business rules for all farmers, buyers and drivers.</p>
       </div>
 
@@ -165,7 +165,7 @@ export const Settings: React.FC = () => {
               {crops.map((crop) => (
                 <tr key={crop.id}>
                   <td className="px-5 py-3 font-bold">
-                    <span className="flex items-center gap-3"><CropIcon emoji={crop.image_emoji} name={crop.name_en} size="sm" />{crop.name_en}{crop.is_organic && ' (organic)'}</span>
+                    <span className="flex items-center gap-3"><CropIcon name={crop.name_en} size="sm" />{crop.name_en}{crop.is_organic && ' (organic)'}</span>
                   </td>
                   <td className="px-5 py-3">{crop.name_kn}</td>
                   <td className="px-5 py-3">{CATEGORIES[crop.category] ?? crop.category}</td>

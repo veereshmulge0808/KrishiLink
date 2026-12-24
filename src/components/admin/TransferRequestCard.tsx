@@ -39,7 +39,7 @@ export const TransferRequestCard: React.FC<TransferRequestCardProps> = ({
       {/* Top Header */}
       <div className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-2">
-          <CropIcon emoji={transfer.crop?.image_emoji} size="sm" />
+          <CropIcon size="sm" />
           <div>
             <h4 className="font-bold text-sm text-slate-900 dark:text-white leading-tight">
               {isKn ? transfer.crop?.name_kn : transfer.crop?.name_en}
@@ -50,7 +50,7 @@ export const TransferRequestCard: React.FC<TransferRequestCardProps> = ({
           </div>
         </div>
         <span
-          className={`text-[10px] font-black uppercase px-2 py-0.5 rounded-full border ${urgencyStyles}`}
+          className={`text-xs font-black uppercase px-2 py-0.5 rounded-full border ${urgencyStyles}`}
         >
           {transfer.urgency}
         </span>
@@ -65,7 +65,7 @@ export const TransferRequestCard: React.FC<TransferRequestCardProps> = ({
             {transfer.to_hub?.name}
           </span>
         </div>
-        <div className="flex items-center justify-between text-[11px] text-slate-400">
+        <div className="flex items-center justify-between text-xs text-slate-400">
           <span>{transfer.distance_km} km</span>
           <span>~{transfer.eta_hours}h transit</span>
         </div>
@@ -114,7 +114,7 @@ export const TransferRequestCard: React.FC<TransferRequestCardProps> = ({
           <Button
             size="sm"
             onClick={() => onReceive(transfer.id)}
-            className="w-full text-xs h-8 bg-purple-600 hover:bg-purple-700 text-white font-bold"
+            className="w-full text-xs h-8 bg-primary hover:bg-primary-700 text-white font-bold"
           >
             Confirm Received at Hub
           </Button>

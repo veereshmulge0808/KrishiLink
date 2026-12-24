@@ -5,6 +5,8 @@ import {
   getAdminSettlements,
   getFarmerPayments,
   getReceivables,
+  getRefunds,
+  markRefundSent,
   markSettlementPaid,
 } from '../../lib/api';
 
@@ -33,6 +35,18 @@ export const useCalculateSettlements = () => useSettlementAction(calculateSettle
 
 export const useMarkSettlementPaid = () =>
   useSettlementAction(({ id, reference }: { id: string; reference: string }) => markSettlementPaid(id, reference));
+
+export function useRefunds() {
+  return useQuery({ queryKey: ['refunds'], queryFn: getRefunds });
+}
+
+export function useMarkRefundSent() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, reference }: { id: string; reference: string }) => markRefundSent(id, reference),
+    onSuccess: () => Promise.all(['refunds', 'alerts', 'admin_orders'].map((key) => qc.invalidateQueries({ queryKey: [key] }))),
+  });
+}
 
 export function useReceivables() {
   return useQuery({ queryKey: ['receivables'], queryFn: getReceivables });

@@ -73,21 +73,32 @@ def _get_osrm_matrices(coords: list[tuple[float, float]]) -> tuple[Matrix, Matri
     return dist_km, dur_min, "haversine_fallback"
 
 
-def _get_route_geometry(coords: list[tuple[float, float]]) -> list[list[float]]:
-    """Fetch GeoJSON [lon, lat] road polyline from OSRM for map rendering."""
+def road_line(coords: list[tuple[float, float]], timeout: float = 10) -> dict[str, Any] | None:
+    """The road through these (lat, lon) points in order: geometry [[lon, lat], ...], km and minutes. None if OSRM gives none."""
     if len(coords) < 2:
-        return [[lon, lat] for lat, lon in coords]
+        return None
     coord_str = ";".join(f"{lon:.6f},{lat:.6f}" for lat, lon in coords)
     url = f"{OSRM_BASE_URL}/route/v1/driving/{coord_str}"
     try:
-        resp = requests.get(url, params={"overview": "full", "geometries": "geojson"}, timeout=10)
+        resp = requests.get(url, params={"overview": "full", "geometries": "geojson"}, timeout=timeout)
         if resp.status_code == 200:
             data = resp.json()
             if data.get("code") == "Ok" and data.get("routes"):
-                return data["routes"][0]["geometry"]["coordinates"]
-    except Exception:
+                route = data["routes"][0]
+                return {
+                    "geometry": route["geometry"]["coordinates"],
+                    "distance_km": round(route["distance"] / 1000.0, 2),
+                    "minutes": round(route["duration"] / 60.0, 1),
+                }
+    except (OSError, ValueError, KeyError):  # requests raises OSError kinds
         pass
-    return [[lon, lat] for lat, lon in coords]
+    return None
+
+
+def _get_route_geometry(coords: list[tuple[float, float]]) -> list[list[float]]:
+    """[lon, lat] road line for the map, or straight lines between the stops when the road service does not answer."""
+    road = road_line(coords)
+    return road["geometry"] if road else [[lon, lat] for lat, lon in coords]
 
 
 def solve_vrptw(

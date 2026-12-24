@@ -1,10 +1,11 @@
 import React, { useEffect, useState } from 'react';
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
-import { Eye, EyeOff, Scale, ShoppingBag, Sprout, Truck, Shield, IndianRupee } from 'lucide-react';
+import { Eye, EyeOff, ShoppingBag, Sprout, Truck, Shield } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { LanguageSwitch } from '../../components/common/LanguageSwitch';
 import { Logo } from '../../components/common/Logo';
+import { TripScene } from '../../components/road/TripScene';
 import { Notice } from '../../components/common/Notice';
 import { Field, inputClass, TextField } from '../../components/forms/Field';
 import { PhoneInput } from '../../components/forms/PhoneInput';
@@ -119,33 +120,24 @@ export const Login: React.FC = () => {
     { id: 'admin', label: isKn ? 'ತಂಡ' : 'Operations', Icon: Shield },
   ] as const;
 
-  const points = [
-    { Icon: Scale, title: 'Weighed in front of the farmer', text: 'Every kilogram is recorded at pickup and again at the hub.' },
-    { Icon: Truck, title: 'One planned vehicle, many farms', text: 'Small harvests share a route, so a small farm can still sell.' },
-    { Icon: IndianRupee, title: 'Clear statements', text: 'Farmers see the price, commission and transport share for each day.' },
-  ];
-
   return (
-    <div className="min-h-screen bg-slate-50 dark:bg-slate-950 flex flex-col p-4 sm:p-6 lg:p-8">
-      <header className="max-w-6xl w-full mx-auto flex items-center justify-between pb-4">
-        <button type="button" onClick={() => navigate('/')} aria-label="KrishiLink home"><Logo size="sm" /></button>
-        <LanguageSwitch />
-      </header>
+    <div className="portal flex min-h-screen flex-col bg-white dark:bg-slate-950 lg:grid lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]">
+      <section className="relative flex flex-col bg-primary lg:min-h-screen">
+        <TripScene moving km={67} maxLorry={440} lorryShare={0.6} sunAt={0.64} className="h-52 sm:h-[21rem] lg:h-auto lg:flex-1" />
+        <header className="absolute inset-x-0 top-0 flex items-center justify-between p-4 sm:p-6">
+          <button type="button" onClick={() => navigate('/')} aria-label="KrishiLink home"><Logo size="sm" textColor="text-white" /></button>
+          <LanguageSwitch className="!bg-ink/50" />
+        </header>
+        <div className="hidden border-t-8 border-trim px-8 py-8 text-white lg:block">
+          <h2 className="text-4xl">{isKn ? 'ಹೊಲದಿಂದ ಅಡುಗೆಮನೆಗೆ, ಒಂದೇ ರಾತ್ರಿಯಲ್ಲಿ' : 'From the farm to the kitchen overnight'}</h2>
+          <p className="mt-2 max-w-md text-lg text-blue-100">
+            {isKn ? 'ರಾತ್ರಿ 8ರೊಳಗೆ ಆರ್ಡರ್ ಮಾಡಿ, ಬೆಳಿಗ್ಗೆ 10ರೊಳಗೆ ಪಡೆಯಿರಿ.' : 'Farmers list by 6 pm, kitchens order by 8 pm, and the lorry is there by 10 am.'}
+          </p>
+        </div>
+      </section>
 
-      <main className="max-w-6xl w-full mx-auto my-auto bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-xl overflow-hidden grid lg:grid-cols-12">
-        <section className="hidden lg:flex lg:col-span-5 bg-emerald-900 text-white p-10 flex-col justify-center gap-8">
-          <h2 className="text-3xl font-black leading-tight">From the farm to the kitchen, with every step recorded.</h2>
-          <ul className="space-y-5">
-            {points.map(({ Icon, title, text }) => (
-              <li key={title} className="flex gap-3">
-                <Icon className="h-6 w-6 text-emerald-300 shrink-0" />
-                <div><p className="font-bold">{title}</p><p className="text-sm text-emerald-100/80">{text}</p></div>
-              </li>
-            ))}
-          </ul>
-        </section>
-
-        <section className="lg:col-span-7 p-6 sm:p-10">
+      <main className="flex flex-1 flex-col lg:justify-center">
+        <section className="mx-auto w-full max-w-lg px-4 py-8 sm:px-8">
           {API_DEMO_MODE ? (
             <div className="space-y-5">
               <div>
@@ -160,17 +152,17 @@ export const Login: React.FC = () => {
                     key={id}
                     type="button"
                     onClick={() => openDemo(id)}
-                    className="p-5 rounded-2xl border border-slate-200 dark:border-slate-700 hover:border-emerald-600 hover:bg-emerald-50 dark:hover:bg-emerald-950/40 flex flex-col items-center gap-2 font-bold"
+                    className="p-5 rounded-2xl border-2 border-slate-300 dark:border-slate-700 hover:border-ink hover:bg-sign-400 hover:text-ink flex flex-col items-center gap-2 font-bold"
                   >
-                    <Icon className="h-7 w-7 text-emerald-700 dark:text-emerald-400" />
+                    <Icon className="h-7 w-7 " />
                     {label}
                   </button>
                 ))}
               </div>
             </div>
           ) : (
-            <form onSubmit={submit} className="space-y-4 max-w-lg mx-auto">
-              <div className="flex p-1 bg-slate-100 dark:bg-slate-800 rounded-2xl" role="tablist">
+            <form onSubmit={submit} className="space-y-4">
+              <div className="flex border-b-2 border-ink dark:border-slate-300" role="tablist">
                 {(['login', 'register'] as const).map((tab) => (
                   <button
                     key={tab}
@@ -178,7 +170,7 @@ export const Login: React.FC = () => {
                     role="tab"
                     aria-selected={mode === tab}
                     onClick={() => { setMode(tab); setError(''); }}
-                    className={`flex-1 min-h-[44px] rounded-xl font-bold text-sm ${mode === tab ? 'bg-white dark:bg-slate-900 shadow-sm' : 'text-slate-500'}`}
+                    className={`flex-1 min-h-[48px] rounded-t-lg text-lg font-semibold ${mode === tab ? 'bg-ink text-white dark:bg-white dark:text-ink' : 'text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800'}`}
                   >
                     {tab === 'login' ? (isKn ? 'ಲಾಗಿನ್' : 'Log in') : isKn ? 'ಹೊಸ ಖಾತೆ' : 'Create account'}
                   </button>
@@ -196,7 +188,7 @@ export const Login: React.FC = () => {
                         aria-checked={role === id}
                         onClick={() => setRole(id as 'buyer' | 'farmer')}
                         className={`p-4 rounded-2xl border font-bold flex items-center justify-center gap-2 ${
-                          role === id ? 'border-emerald-600 bg-emerald-50 dark:bg-emerald-950/40' : 'border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300'
+                          role === id ? 'border-ink bg-sign-400 text-ink' : 'border-slate-400 dark:border-slate-600'
                         }`}
                       >
                         <Icon className="h-5 w-5" />
@@ -215,7 +207,7 @@ export const Login: React.FC = () => {
               )}
 
               <div>
-                <p className="text-xs font-bold text-slate-600 dark:text-slate-300 mb-1">{isKn ? 'ಮೊಬೈಲ್ ಸಂಖ್ಯೆ' : 'Mobile number'}</p>
+                <p className="mb-1 text-[.9375rem] font-medium">{isKn ? 'ಮೊಬೈಲ್ ಸಂಖ್ಯೆ' : 'Mobile number'}</p>
                 <PhoneInput value={form.phone} onChange={(phone) => change({ phone })} placeholder="" />
               </div>
 

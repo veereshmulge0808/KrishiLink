@@ -282,6 +282,8 @@ def api_stock_adjust(
     hub = db.query(Hub).filter(Hub.id == id).first()
     if not hub:
         raise NotFoundException("Hub", id)
+    if current_user.role == UserRole.HUB_STAFF and not db.get(HubStaff, (current_user.id, id)):
+        raise ForbiddenException("Hub staff may only change stock at an assigned hub")
 
     lock_hub_inventory(db, id)
     available = get_hub_physical_stock(db, id, data.crop_id)

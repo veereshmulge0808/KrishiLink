@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { Minus, Plus } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
 
 interface QuantityStepperProps {
   value: number;
@@ -8,7 +9,6 @@ interface QuantityStepperProps {
   unit?: string;
   onChange: (value: number) => void;
   className?: string;
-  size?: 'default' | 'sm' | 'lg';
 }
 
 export const QuantityStepper: React.FC<QuantityStepperProps> = ({
@@ -18,8 +18,8 @@ export const QuantityStepper: React.FC<QuantityStepperProps> = ({
   unit = 'kg',
   onChange,
   className = '',
-  size = 'default',
 }) => {
+  const isKn = useTranslation().i18n.language === 'kn';
   const [draft, setDraft] = useState<string | null>(null); // what is being typed, saved when the field is left
   const commit = () => {
     if (draft) onChange(Math.max(min, Math.round(Number(draft) * 10) / 10 || min));
@@ -48,27 +48,27 @@ export const QuantityStepper: React.FC<QuantityStepperProps> = ({
     return (
       <button
         onClick={handleIncrement}
-        className={`w-full py-2 px-4 rounded-xl bg-primary text-white font-bold text-sm hover:bg-primary-700 active:scale-95 transition-all shadow-sm flex items-center justify-center gap-1.5 min-h-[44px] ${className}`}
+        className={`flex min-h-[44px] w-full items-center justify-center gap-1.5 board rounded-lg bg-primary px-3 font-semibold text-white hover:bg-primary-700 ${className}`}
       >
         <Plus className="h-4 w-4" />
-        <span>ADD</span>
+        <span>{isKn ? 'ಸೇರಿಸಿ' : 'Add'}</span>
       </button>
     );
   }
 
   return (
     <div
-      className={`inline-flex items-center justify-between border-2 border-primary bg-primary-50 dark:bg-emerald-950/40 rounded-xl overflow-hidden p-0.5 w-full min-h-[44px] ${className}`}
+      className={`inline-flex min-h-[44px] w-full items-center justify-between overflow-hidden rounded-lg border-2 border-primary bg-white dark:bg-slate-900 ${className}`}
     >
       <button
         onClick={handleDecrement}
-        className="p-2 text-primary hover:bg-primary hover:text-white rounded-lg transition-colors flex items-center justify-center min-w-[36px] min-h-[36px]"
+        className="flex h-10 w-9 shrink-0 items-center justify-center text-primary hover:bg-primary hover:text-white dark:text-primary-300"
         aria-label="Decrease quantity"
       >
         <Minus className="h-4 w-4" />
       </button>
 
-      <label className="flex min-w-0 items-center justify-center gap-0.5 font-bold text-sm sm:text-base text-primary-700 dark:text-primary-300" onClick={(event) => event.stopPropagation()}>
+      <label className="flex min-w-0 items-center justify-center gap-0.5 font-bold tabular-nums" onClick={(event) => event.stopPropagation()}>
         <input
           type="number"
           inputMode="decimal"
@@ -79,14 +79,14 @@ export const QuantityStepper: React.FC<QuantityStepperProps> = ({
           onFocus={(event) => event.target.select()}
           onBlur={commit}
           onKeyDown={(event) => event.key === 'Enter' && event.currentTarget.blur()}
-          className="w-12 bg-transparent text-right outline-none [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none"
+          className="w-10 bg-transparent text-right outline-none [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none"
         />
-        <span className="text-xs font-medium">{unit}</span>
+        <span className="text-sm font-medium">{unit}</span>
       </label>
 
       <button
         onClick={handleIncrement}
-        className="p-2 text-primary hover:bg-primary hover:text-white rounded-lg transition-colors flex items-center justify-center min-w-[36px] min-h-[36px]"
+        className="flex h-10 w-9 shrink-0 items-center justify-center text-primary hover:bg-primary hover:text-white dark:text-primary-300"
         aria-label="Increase quantity"
       >
         <Plus className="h-4 w-4" />

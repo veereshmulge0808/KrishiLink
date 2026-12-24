@@ -3,7 +3,9 @@ import { Link, useNavigate } from 'react-router-dom';
 import { ArrowLeft, ArrowRight, Clock, Edit3, MapPin, Trash2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { EmptyState } from '../../components/common/EmptyState';
-import { CropIcon } from '../../components/crop/CropIcon';
+import { Odometer } from '../../components/common/Odometer';
+import { TripScene } from '../../components/road/TripScene';
+import { cropArt, CropIcon } from '../../components/crop/CropIcon';
 import { QuantityStepper } from '../../components/crop/QuantityStepper';
 import { UnitPrice } from '../../components/crop/UnitPrice';
 import { Button } from '../../components/ui/button';
@@ -23,11 +25,11 @@ export const Cart: React.FC = () => {
 
   if (cart.lines.length === 0) {
     return (
-      <div className="p-4 sm:p-6 max-w-xl mx-auto">
+      <div className="w-full max-w-xl mx-auto">
         <EmptyState
           title={t('buyer.emptyCartTitle')}
           description={t('buyer.emptyCartDesc')}
-          actionLabel="Browse produce"
+          actionLabel={isKn ? 'ಮಾರುಕಟ್ಟೆಗೆ ಹೋಗಿ' : 'Go to the market'}
           onAction={() => navigate('/buyer')}
         />
       </div>
@@ -35,26 +37,32 @@ export const Cart: React.FC = () => {
   }
 
   return (
-    <div className="p-4 sm:p-6 max-w-6xl mx-auto flex flex-col gap-5">
+    <div className="w-full max-w-6xl mx-auto flex flex-col gap-5">
       <div className="flex items-center justify-between">
         <button type="button" onClick={() => navigate('/buyer')} className="min-h-[44px] flex items-center gap-1.5 text-sm font-bold text-slate-600 dark:text-slate-300 hover:text-slate-900">
           <ArrowLeft className="h-4 w-4" />
-          Continue shopping
+          {isKn ? 'ಇನ್ನಷ್ಟು ಸೇರಿಸಿ' : 'Add more'}
         </button>
         <button type="button" onClick={clearCart} className="min-h-[44px] flex items-center gap-1.5 text-sm font-bold text-red-600 hover:text-red-700">
           <Trash2 className="h-4 w-4" />
-          Empty basket
+          {isKn ? 'ಬುಟ್ಟಿ ಖಾಲಿ ಮಾಡಿ' : 'Empty basket'}
         </button>
       </div>
 
-      <h2 className="text-xl sm:text-2xl font-black">{t('buyer.cartTitle')} ({cart.lines.length})</h2>
+      <div className="overflow-hidden rounded-2xl bg-primary text-white">
+        <TripScene moving={false} city={0} load={cart.lines.map(({ crop }) => cropArt(crop.name_en, crop.id)).filter((art, i, all) => all.indexOf(art) === i)} maxLorry={230} lorryShare={0.55} className="h-32 sm:h-40" />
+        <h2 className="flex items-baseline justify-between gap-3 border-t-8 border-trim px-4 py-3 sm:px-6">
+          {t('buyer.cartTitle')}
+          <Odometer className="text-2xl">{`${cart.kg} kg`}</Odometer>
+        </h2>
+      </div>
 
       <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_400px] lg:items-start">
-        <ul className="space-y-3">
-          {cart.lines.map(({ crop, qty_kg, total }) => (
-            <li key={crop.id} className="p-4 rounded-2xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900 flex items-center justify-between gap-3">
+        <ul className="rise space-y-3">
+          {cart.lines.map(({ crop, qty_kg, total }, index) => (
+            <li key={crop.id} style={{ '--i': index } as React.CSSProperties} className="p-4 rounded-2xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900 flex items-center justify-between gap-3">
               <div className="flex items-center gap-3 min-w-0">
-                <CropIcon emoji={crop.image_emoji} cropId={crop.id} name={crop.name_en} size="md" />
+                <CropIcon cropId={crop.id} name={crop.name_en} size="md" />
                 <div className="min-w-0">
                   <h4 className="font-bold truncate">{isKn ? crop.name_kn : crop.name_en}</h4>
                   <UnitPrice crop={crop} className="text-sm" />
@@ -98,25 +106,25 @@ export const Cart: React.FC = () => {
               </p>
               <Link to="/buyer/account" className="text-sm font-bold text-primary flex items-center gap-1">
                 <Edit3 className="h-3.5 w-3.5" />
-                {address ? 'Change' : 'Add'}
+                {address ? (isKn ? 'ಬದಲಿಸಿ' : 'Change') : isKn ? 'ಸೇರಿಸಿ' : 'Add'}
               </Link>
             </div>
             <p className={`text-sm ${address ? 'font-semibold' : 'text-amber-700 dark:text-amber-400'}`}>
-              {address || 'Add the address where your team receives deliveries.'}
+              {address || (isKn ? 'ಡೆಲಿವರಿ ಪಡೆಯುವ ವಿಳಾಸ ಸೇರಿಸಿ.' : 'Add the address where your team receives deliveries.')}
             </p>
           </div>
 
           <dl className="p-4 rounded-2xl bg-slate-100 dark:bg-slate-800/80 space-y-2 text-sm">
-            <div className="flex justify-between"><dt>Weight</dt><dd className="font-bold">{cart.kg} kg</dd></div>
-            <div className="flex justify-between"><dt>Produce</dt><dd className="font-bold">{formatPaiseToRupees(cart.produce)}</dd></div>
-            <div className="flex justify-between"><dt>Delivery</dt><dd className="font-bold">{formatPaiseToRupees(cart.delivery)}</dd></div>
+            <div className="flex justify-between"><dt>{isKn ? 'ತೂಕ' : 'Weight'}</dt><dd className="font-bold">{cart.kg} kg</dd></div>
+            <div className="flex justify-between"><dt>{isKn ? 'ತರಕಾರಿ' : 'Produce'}</dt><dd className="font-bold">{formatPaiseToRupees(cart.produce)}</dd></div>
+            <div className="flex justify-between"><dt>{isKn ? 'ಡೆಲಿವರಿ' : 'Delivery'}</dt><dd className="font-bold">{formatPaiseToRupees(cart.delivery)}</dd></div>
             <div className="pt-2 border-t border-slate-200 dark:border-slate-700 flex justify-between font-black text-base">
-              <dt>Total</dt><dd className="text-primary">{formatPaiseToRupees(cart.total)}</dd>
+              <dt>{isKn ? 'ಒಟ್ಟು' : 'Total'}</dt><dd className="text-primary">{formatPaiseToRupees(cart.total)}</dd>
             </div>
           </dl>
 
-          <Button onClick={() => navigate('/buyer/checkout')} disabled={!address} size="xl" className="w-full font-black">
-            Review order
+          <Button onClick={() => navigate('/buyer/checkout', { viewTransition: true })} disabled={!address} size="xl" className="w-full font-black">
+            {isKn ? 'ಆರ್ಡರ್ ಪರಿಶೀಲಿಸಿ' : 'Review order'}
             <ArrowRight className="h-5 w-5 ml-2" />
           </Button>
         </div>

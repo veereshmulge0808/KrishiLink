@@ -1,6 +1,6 @@
 import uuid
 from typing import List, Optional
-from fastapi import APIRouter, Depends, Header, Query, status, HTTPException
+from fastapi import APIRouter, Depends, Header, Query, HTTPException
 from sqlalchemy.orm import Session
 from app.core.clock import ist_now
 from app.database import get_db
@@ -18,7 +18,7 @@ from app.schemas.order import (
     OrderTrackingResponse, ConfirmDeliveryRequest, CheckoutRequest, BuyerOrderHistory, BuyerOrderResponse
 )
 from app.core.dependencies import require_roles, get_current_user
-from app.core.exceptions import NotFoundException, ForbiddenException, CutoffPassedException
+from app.core.exceptions import NotFoundException, ForbiddenException
 from app.services.order_service import create_buyer_order, confirm_order_delivery, cancel_order, renew_delivery_code
 from app.services.settings_service import get_setting, get_time_setting
 
@@ -28,6 +28,7 @@ router = APIRouter(prefix="", tags=["Orders"])
 def buyer_order_response(db: Session, order: Order) -> BuyerOrderResponse:
     payment = (db.query(Payment).filter_by(order_id=order.id, party_id=order.buyer_id, direction=PaymentDirection.IN)
                .order_by(Payment.created_at.desc()).first())
+    refund = db.query(Payment).filter_by(order_id=order.id, party_id=order.buyer_id, direction=PaymentDirection.OUT).first()
     window = ""
     if order.slot_start and order.slot_end:
         window = f"{order.slot_start:%H:%M}-{order.slot_end:%H:%M}"
@@ -37,6 +38,9 @@ def buyer_order_response(db: Session, order: Order) -> BuyerOrderResponse:
         slot=window,
         address=order.delivery_address or "Address not recorded",
         payment_status=payment.status if payment else PaymentStatus.PENDING,
+        refund=refund.amount if refund else 0,
+        refund_sent=refund is not None and refund.status == PaymentStatus.SUCCESS,
+        refund_reference=refund.gateway_ref if refund else None,
         location=order.buyer.location,
         payment_upi_id=get_setting(db, "payment_upi_id") or None,
     )
@@ -45,9 +49,11 @@ def buyer_order_response(db: Session, order: Order) -> BuyerOrderResponse:
 @router.post("/orders/checkout", response_model=BuyerOrderResponse, status_code=201)
 def checkout_order(
     data: CheckoutRequest,
+    idempotency_key: Optional[str] = Header(None, alias="Idempotency-Key", max_length=100),
     current_user: User = Depends(require_roles(UserRole.BUYER)),
     db: Session = Depends(get_db),
 ):
+    """Place an order. Sending the same Idempotency-Key again returns the first order instead of a second one."""
     if data.payment_mode != PaymentMode.PREPAID:
         raise ForbiddenException("Credit checkout requires verified account terms and balance")
     now = ist_now()
@@ -57,7 +63,7 @@ def checkout_order(
         db, current_user.id,
         OrderCreate(delivery_date=now.date() + timedelta(days=day_offset), slot_start=start, slot_end=end,
                     items=data.items, payment_mode=data.payment_mode, delivery_address=data.address.strip()),
-        checkout_quote_date=now.date(),
+        idempotency_key=idempotency_key, checkout_quote_date=now.date(),
     )
     return buyer_order_response(db, order)
 
@@ -85,53 +91,6 @@ def buyer_order_detail(
     if not order:
         raise NotFoundException("Order", id)
     return buyer_order_response(db, order)
-
-
-@router.post("/orders", response_model=OrderResponse, status_code=status.HTTP_201_CREATED)
-def api_create_order(
-    data: OrderCreate,
-    idempotency_key: Optional[str] = Header(None, alias="Idempotency-Key"),
-    current_user: User = Depends(require_roles(UserRole.BUYER)),
-    db: Session = Depends(get_db)
-):
-    key_str = idempotency_key if isinstance(idempotency_key, str) else None
-    order = create_buyer_order(
-        db=db,
-        buyer_id=current_user.id,
-        data=data,
-        idempotency_key=key_str
-    )
-
-    items_resp = []
-    for oi in order.items:
-        crop = db.query(Crop).filter(Crop.id == oi.crop_id).first()
-        items_resp.append(OrderItemResponse(
-            id=oi.id,
-            crop_id=oi.crop_id,
-            crop_name=crop.name_en if crop else None,
-            qty_kg=float(oi.qty_kg),
-            confirmed_kg=float(oi.confirmed_kg) if oi.confirmed_kg is not None else None,
-            delivered_kg=float(oi.delivered_kg) if oi.delivered_kg is not None else None,
-            rejected_kg=float(oi.rejected_kg),
-            price_per_kg_locked=oi.price_per_kg_locked
-        ))
-
-    return OrderResponse(
-        id=order.id,
-        buyer_id=order.buyer_id,
-        delivery_hub_id=order.delivery_hub_id,
-        delivery_date=order.delivery_date,
-        slot_start=order.slot_start,
-        slot_end=order.slot_end,
-        status=order.status,
-        subtotal=order.subtotal,
-        delivery_fee=order.delivery_fee,
-        total=order.total,
-        payment_mode=order.payment_mode,
-        created_at=order.created_at,
-        items=items_resp,
-        delivery_code=getattr(order, "delivery_code", None),
-    )
 
 
 @router.get("/orders", response_model=dict)
@@ -227,7 +186,7 @@ def api_renew_delivery_code(
     order = db.query(Order).filter(Order.id == id, Order.buyer_id == current_user.id).first()
     if not order:
         raise NotFoundException("Order", id)
-    return {"delivery_code": renew_delivery_code(db, order)}
+    return {"delivery_code": renew_delivery_code(db, order, current_user)}
 
 
 @router.get("/orders/{id}/tracking", response_model=OrderTrackingResponse)

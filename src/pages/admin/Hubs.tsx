@@ -58,7 +58,7 @@ export const Hubs: React.FC = () => {
       )}
 
       <div>
-        <h2 className="text-2xl font-black text-slate-900 dark:text-white tracking-tight">
+        <h2 className="text-2xl font-black text-slate-900 dark:text-white">
           Hubs and stock
         </h2>
         <p className="text-xs text-slate-500 mt-1">
@@ -80,7 +80,7 @@ export const Hubs: React.FC = () => {
                   <span
                     className={`h-2.5 w-2.5 rounded-full ${
                       hub.type === 'main'
-                        ? 'bg-purple-600'
+                        ? 'bg-amber-400'
                         : hub.type === 'village'
                         ? 'bg-emerald-600'
                         : 'bg-blue-600'
@@ -90,7 +90,7 @@ export const Hubs: React.FC = () => {
                     {hub.name}
                   </h4>
                 </div>
-                <p className="text-[11px] text-slate-400 mt-0.5 capitalize">
+                <p className="text-xs text-slate-400 mt-0.5 capitalize">
                   {hub.type} hub · {hub.capacity_kg.toLocaleString()} kg capacity
                 </p>
               </div>

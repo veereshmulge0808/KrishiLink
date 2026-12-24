@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { PaintPicker } from '../../components/common/PaintPicker';
 import { Link } from 'react-router-dom';
 import { Edit3, LocateFixed, LogOut } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
@@ -108,7 +109,7 @@ export const FarmerProfile: React.FC = () => {
       )}
 
       <section className="p-5 rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 flex flex-wrap items-center gap-5">
-        <ProfilePhoto userId={user.id} name={user.name} emoji="👨‍🌾" isKn={isKn} />
+        <ProfilePhoto userId={user.id} name={user.name} isKn={isKn} />
         <div className="min-w-0 flex-1">
           <h2 className="text-xl sm:text-2xl font-black truncate">{user.name}</h2>
           <p className="text-sm text-slate-500">{user.phone}</p>
@@ -160,6 +161,11 @@ export const FarmerProfile: React.FC = () => {
           </section>
         </div>
       </div>
+
+      <section className="rounded-3xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
+        <h3 className="mb-3 font-black">{isKn ? 'ಲಾರಿಯ ಬಣ್ಣ' : 'Paint of the lorry'}</h3>
+        <PaintPicker />
+      </section>
 
       <Button variant="outline" onClick={logout} className="md:self-start text-red-600 border-red-200 hover:bg-red-50 hover:text-red-700 dark:border-red-900 font-bold h-12">
         <LogOut className="h-4 w-4 mr-2" />

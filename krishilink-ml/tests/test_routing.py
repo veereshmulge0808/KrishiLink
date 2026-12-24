@@ -87,3 +87,19 @@ def test_a_stop_without_a_road_is_reported_and_the_others_are_planned(monkeypatc
     assert plan["osrm_source"] == "osrm_public" and plan["status"] == "partial"
     assert plan["no_road_stops"] == plan["unassigned_stops"] == ["b"]
     assert sorted(s["stop_id"] for s in plan["routes"][0]["stops"]) == ["a", "c"]
+
+
+def test_road_line_is_the_road_or_nothing(monkeypatch) -> None:
+    points = [(13.13, 78.12), (12.91, 77.63)]
+    assert vrptw_solver.road_line(points) is None  # no network: say so, do not invent a road
+    assert vrptw_solver._get_route_geometry(points) == [[78.12, 13.13], [77.63, 12.91]]
+
+    class Answer:
+        status_code = 200
+
+        def json(self):
+            return {"code": "Ok", "routes": [{"geometry": {"coordinates": [[78.12, 13.13], [77.9, 13.0], [77.63, 12.91]]}, "distance": 65400, "duration": 4200}]}
+
+    monkeypatch.setattr(vrptw_solver.requests, "get", lambda *_, **__: Answer())
+    road = vrptw_solver.road_line(points)
+    assert road["distance_km"] == 65.4 and road["minutes"] == 70 and len(road["geometry"]) == 3

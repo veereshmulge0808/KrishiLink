@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from contextlib import asynccontextmanager
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta, timezone
 import json
 import logging
 import os
@@ -12,10 +12,13 @@ from typing import Any, Dict, Optional
 
 from fastapi import FastAPI, HTTPException, Query
 import joblib
+import pandas as pd
 from pydantic import BaseModel, Field
 
 from integration.ml_client import MLClient
-from ml.run import run_daily
+from ml.config import current_source
+from ml.run import run_daily, run_weekly
+from ml.step3_price_model import PRICE_ARTIFACT_PATH
 from ml.step4b_eta_model import (
     ARTIFACT_PATH as ETA_ARTIFACT_PATH,
     PUBLISHED_PROFILE_PATH as ETA_PROFILE_PATH,
@@ -23,11 +26,12 @@ from ml.step4b_eta_model import (
     predict_eta_batch,
 )
 from ml.step5_publish import PUBLISHED_DIR
-from routing.vrptw_solver import solve_vrptw
+from routing.vrptw_solver import road_line, solve_vrptw
 
 logger = logging.getLogger("krishilink.ml_api")
 AUTO_PUBLISH = os.getenv("ML_AUTO_PUBLISH", "true").lower() in ("1", "true", "yes")
 AUTO_PUBLISH_CHECK_SECONDS = 900
+RETRAIN_AFTER_DAYS = 7
 _publish_lock = threading.Lock()
 
 
@@ -40,12 +44,33 @@ def publish_if_missing(target: date) -> bool:
         return True
 
 
+def retrain_if_due(now: datetime | None = None) -> bool:
+    """Train again once a week, but only when newer real prices arrived. Returns True when it trained.
+
+    Training scores every model on later data than it learnt from, and keeps the simple rule
+    wherever the model does not beat it.
+    """
+    if not PRICE_ARTIFACT_PATH.exists():
+        return False
+    model = joblib.load(PRICE_ARTIFACT_PATH)
+    age = (now or datetime.now(timezone.utc)) - datetime.fromisoformat(model["trained_at"])
+    if age < timedelta(days=RETRAIN_AFTER_DAYS):
+        return False
+    newest = pd.read_csv(current_source("mandi_prices.csv.gz"), usecols=["date"])["date"].max()
+    if str(newest)[:10] <= model["trained_through"]:
+        return False
+    with _publish_lock:
+        run_weekly(db_url=os.getenv("ML_DATABASE_URL"))
+    return True
+
+
 def _keep_published(stop: threading.Event) -> None:
     while not stop.is_set():
         try:
-            publish_if_missing(date.today() + timedelta(days=1))
+            if publish_if_missing(date.today() + timedelta(days=1)):
+                retrain_if_due()  # once a day, after the newest prices were fetched
         except Exception:
-            logger.exception("Automatic forecast publish failed; will retry")
+            logger.exception("Automatic forecast publish or training failed; will retry")
         stop.wait(AUTO_PUBLISH_CHECK_SECONDS)
 
 
@@ -213,3 +238,16 @@ def api_optimize_routes(req: OptimizeRouteRequest):
         rainfall_mm=req.rainfall_mm,
         use_p90_buffer=req.use_p90_buffer,
     )
+
+
+class RoadLineRequest(BaseModel):
+    points: list[tuple[float, float]] = Field(..., min_length=2, max_length=60, description="(lat, lon) in driving order")
+
+
+@app.post("/api/v1/routing/line")
+def api_road_line(req: RoadLineRequest):
+    """The road through the points, for the live map. 503 when the road service does not answer."""
+    road = road_line(req.points, timeout=5)
+    if road is None:
+        raise HTTPException(503, "The road service did not answer")
+    return road

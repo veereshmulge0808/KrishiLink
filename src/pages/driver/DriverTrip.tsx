@@ -9,6 +9,7 @@ import { StatusStepper } from '../../components/trip/StatusStepper';
 import { StopCard } from '../../components/trip/StopCard';
 import { TripStatusPill } from '../../components/trip/TripStatusPill';
 import { useArriveAtStop, useDriverTrip, useReachedHub, useReturnTrip, useStartTrip } from '../../features/trips/hooks';
+import { useTripRoad } from '../../features/tracking/hooks';
 import { useChannel } from '../../lib/realtime/useChannel';
 import { Trip } from '../../types';
 
@@ -30,6 +31,9 @@ export const DriverTrip: React.FC = () => {
     if (msg.event === 'location' && msg.data?.location) setDemoLocation(msg.data.location);
   });
 
+  const vehicleNow = demoLocation ?? trip?.current_location;
+  const { road, isRoad, kmLeft } = useTripRoad(id, vehicleNow, !!trip && ['ASSIGNED', 'ACKNOWLEDGED', 'STARTED'].includes(trip.status));
+
   if (isLoading) return <div className="p-8 text-center text-slate-500">{t('common.loading')}</div>;
   if (!trip) {
     return <ErrorState title={isKn ? 'ಟ್ರಿಪ್ ತೆರೆಯಲಾಗಲಿಲ್ಲ' : 'Could not open this trip'} message={error?.message ?? ''} onRetry={() => refetch()} />;
@@ -37,7 +41,7 @@ export const DriverTrip: React.FC = () => {
 
   const activeStop = trip.stops.find((stop) => stop.status !== 'COMPLETED' && stop.status !== 'SKIPPED');
   const openStop = (stopId: string) => navigate(`/driver/trip/${trip.id}/stop/${stopId}`);
-  const vehicle = demoLocation ?? trip.current_location;
+  const vehicle = vehicleNow;
   const mapStops = trip.stops.flatMap((stop) => (stop.location ? [{ ...stop, location: stop.location }] : []));
   const centre = vehicle ?? (activeStop?.location || mapStops[0]?.location);
   const actions = [start, arrive, reachedHub, finish];
@@ -55,7 +59,7 @@ export const DriverTrip: React.FC = () => {
           <ArrowLeft className="h-5 w-5" />
         </button>
         <div className="min-w-0 flex-1">
-          <h2 className="text-lg sm:text-2xl font-black truncate">
+          <h2 className="!text-[1.6rem]">
             {trip.type === 'LAST_MILE'
               ? isKn ? 'ಖರೀದಿದಾರರಿಗೆ ಡೆಲಿವರಿ' : 'Deliveries to buyers'
               : trip.type === 'FIRST_MILE'
@@ -79,17 +83,18 @@ export const DriverTrip: React.FC = () => {
                 zoom={12}
                 vehicles={vehicle ? [{ id: trip.vehicle_id, name: trip.driver?.name, location: vehicle, speed_kmh: vehicle.speed_kmh }] : []}
                 stops={mapStops}
-                routePolyline={trip.route_polyline}
+                routePolyline={road}
+                routeIsRoad={isRoad}
                 highlightId={activeStop?.id}
                 followVehicle={follow}
-                className="h-[38vh] min-h-[260px] lg:h-[calc(100vh-190px)] w-full"
+                className="h-[28vh] min-h-[210px] lg:h-[calc(100vh-190px)] w-full"
               />
               <button
                 type="button"
                 onClick={() => setFollow(!follow)}
                 aria-pressed={follow}
-                className={`absolute top-3 left-14 z-[500] px-3 py-2 rounded-xl border text-xs font-bold shadow flex items-center gap-1.5 ${
-                  follow ? 'bg-blue-600 border-blue-600 text-white' : 'bg-white border-slate-200 text-slate-700'
+                className={`absolute top-3 left-14 z-[500] min-h-[44px] rounded-lg border px-3 text-sm font-semibold flex items-center gap-1.5 ${
+                  follow ? 'border-ink bg-ink text-white' : 'border-slate-400 bg-white text-ink'
                 }`}
               >
                 <Compass className="h-4 w-4" />
@@ -103,23 +108,19 @@ export const DriverTrip: React.FC = () => {
 
         <div className="flex flex-col gap-3">
           {actionError && <Notice tone="error">{actionError.message}</Notice>}
-          {/* On phones the next step stays within reach above the tab bar */}
-          <div className="sticky bottom-24 md:static z-20 order-last lg:order-none">
-            <div className="p-3 rounded-3xl bg-white/95 dark:bg-slate-900/95 backdrop-blur border border-slate-200 dark:border-slate-800 shadow-lg md:shadow-none">
-              <StatusStepper
-                trip={trip}
-                stop={activeStop}
-                busy={actions.some((action) => action.isPending)}
-                onStart={() => start.mutate(trip)}
-                onArrive={() => activeStop && arrive.mutate({ tripId: trip.id, stopId: activeStop.id })}
-                onOpenStop={() => activeStop && openStop(activeStop.id)}
-                onReachedHub={() => reachedHub.mutate(trip.id)}
-                onReturn={() => finish.mutate(trip.id)}
-              />
-            </div>
-          </div>
-          {trip.stops.map((stop) => (
-            <StopCard key={stop.id} stop={stop} isCurrent={stop.id === activeStop?.id} onSelect={() => openStop(stop.id)} />
+          {activeStop && <StopCard stop={activeStop} isCurrent kmLeft={kmLeft} onSelect={() => openStop(activeStop.id)} />}
+          <StatusStepper
+            trip={trip}
+            stop={activeStop}
+            busy={actions.some((action) => action.isPending)}
+            onStart={() => start.mutate(trip)}
+            onArrive={() => activeStop && arrive.mutate({ tripId: trip.id, stopId: activeStop.id })}
+            onOpenStop={() => activeStop && openStop(activeStop.id)}
+            onReachedHub={() => reachedHub.mutate(trip.id)}
+            onReturn={() => finish.mutate(trip.id)}
+          />
+          {trip.stops.filter((stop) => stop.id !== activeStop?.id).map((stop) => (
+            <StopCard key={stop.id} stop={stop} onSelect={() => openStop(stop.id)} />
           ))}
         </div>
       </div>

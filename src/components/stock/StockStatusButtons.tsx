@@ -23,22 +23,22 @@ export const StockStatusButtons: React.FC<StockStatusButtonsProps> = ({
 }) => {
   const { t } = useTranslation();
 
-  const options: { status: StockStatus; icon: string; label: string; activeClass: string }[] = [
+  const options: { status: StockStatus; dot: string; label: string; activeClass: string }[] = [
     {
       status: 'OUT',
-      icon: '🔴',
+      dot: 'bg-red-600',
       label: t('stock.OUT'),
       activeClass: 'bg-red-500/20 text-red-700 border-red-500 font-bold dark:text-red-400',
     },
     {
       status: 'LOW',
-      icon: '🟡',
+      dot: 'bg-amber-400',
       label: t('stock.LOW'),
       activeClass: 'bg-amber-500/20 text-amber-700 border-amber-500 font-bold dark:text-amber-400',
     },
     {
       status: 'SUFFICIENT',
-      icon: '🟢',
+      dot: 'bg-green-600',
       label: t('stock.SUFFICIENT'),
       activeClass: 'bg-green-500/20 text-green-700 border-green-500 font-bold dark:text-green-400',
     },
@@ -69,7 +69,7 @@ export const StockStatusButtons: React.FC<StockStatusButtonsProps> = ({
                 : 'border-transparent text-slate-500 hover:bg-white/60 hover:text-slate-900 dark:hover:bg-slate-700'
             } disabled:opacity-50`}
           >
-            <span className="text-sm select-none">{opt.icon}</span>
+            <span className={`h-2.5 w-2.5 shrink-0 rounded-full ${opt.dot}`} />
             {showLabels && <span className="ml-1.5">{opt.label}</span>}
 
             {/* Small dot if this status is suggested by ML */}
@@ -78,7 +78,6 @@ export const StockStatusButtons: React.FC<StockStatusButtonsProps> = ({
                 className="absolute -top-1 -right-1 flex h-2 w-2"
                 title={`${t('stock.suggested')}: ${opt.label}`}
               >
-                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-blue-400 opacity-75"></span>
                 <span className="relative inline-flex rounded-full h-2 w-2 bg-blue-500"></span>
               </span>
             )}

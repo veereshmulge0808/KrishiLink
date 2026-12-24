@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { Crop, Grade } from '../../types';
 import { CropIcon } from '../crop/CropIcon';
 import { KgInput } from '../forms/KgInput';
+import { dialMax, WeighDial } from '../scale/WeighDial';
 import { Button } from '../ui/button';
 
 const WAIT_MINUTES = 10;
@@ -48,7 +49,7 @@ export const ReceiptForm: React.FC<ReceiptFormProps> = ({
   };
 
   return (
-    <div className="grid grid-cols-1 gap-4 lg:grid-cols-2 lg:items-start">
+    <div className="grid grid-cols-1 gap-4 lg:grid-cols-2 lg:gap-8 lg:items-start">
       <div className="space-y-4">
         {crops.length > 1 ? (
           <div className="grid grid-cols-3 sm:grid-cols-5 lg:grid-cols-4 gap-2" role="radiogroup" aria-label={isKn ? 'ಬೆಳೆ' : 'Crop'}>
@@ -60,17 +61,17 @@ export const ReceiptForm: React.FC<ReceiptFormProps> = ({
                 aria-checked={crop.id === cropId}
                 onClick={() => setCropId(crop.id)}
                 className={`flex flex-col items-center p-2 rounded-xl border bg-white dark:bg-slate-900 ${
-                  crop.id === cropId ? 'border-emerald-600 ring-1 ring-emerald-600' : 'border-slate-200 dark:border-slate-800'
+                  crop.id === cropId ? 'border-ink bg-sign-100 ring-1 ring-ink' : 'border-slate-200 dark:border-slate-800'
                 }`}
               >
-                <span className="text-2xl">{crop.image_emoji}</span>
+                <CropIcon cropId={crop.id} name={crop.name_en} size="md" />
                 <span className="text-xs font-bold mt-1 line-clamp-1">{isKn ? crop.name_kn : crop.name_en}</span>
               </button>
             ))}
           </div>
         ) : crops[0] && (
           <div className="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 flex items-center gap-3">
-            <CropIcon emoji={crops[0].image_emoji} cropId={crops[0].id} name={crops[0].name_en} size="lg" />
+            <CropIcon cropId={crops[0].id} name={crops[0].name_en} size="lg" />
             <div>
               <p className="text-lg font-black">{isKn ? crops[0].name_kn : crops[0].name_en}</p>
               {expectedKg ? <p className="text-sm text-slate-500">{isKn ? 'ರೈತರು ಹೇಳಿದ್ದು' : 'Farmer expected'} {expectedKg} kg</p> : null}
@@ -78,10 +79,9 @@ export const ReceiptForm: React.FC<ReceiptFormProps> = ({
           </div>
         )}
 
-        <div className="bg-white dark:bg-slate-900 p-4 rounded-2xl border border-slate-200 dark:border-slate-800">
-          <p className="text-sm font-bold text-slate-600 dark:text-slate-300 text-center mb-3">
-            {isKn ? 'ತಕ್ಕಡಿಯಲ್ಲಿ ಕಂಡ ತೂಕ' : 'Weight shown on the scale'}
-          </p>
+        <div className="rounded-2xl bg-sign-400 p-4 text-ink">
+          <p className="mb-2 text-center text-lg font-semibold">{isKn ? 'ತಕ್ಕಡಿ ತೋರಿಸಿದ ತೂಕ' : 'Weight shown on the scale'}</p>
+          <WeighDial kg={kg} max={dialMax(Math.max(kg, expectedKg ?? 0))} className="mx-auto mb-4 block w-full max-w-[250px]" />
           <KgInput value={kg} onChange={changeKg} />
         </div>
       </div>
@@ -116,14 +116,14 @@ export const ReceiptForm: React.FC<ReceiptFormProps> = ({
         ) : null}
 
         <label className={`p-4 rounded-2xl border-2 cursor-pointer flex items-center gap-3 ${
-          confirmed ? 'border-emerald-600 bg-emerald-50 dark:bg-emerald-950/50' : 'border-slate-300 bg-white dark:bg-slate-900 dark:border-slate-700'
+          confirmed ? 'border-green-600 bg-green-50 dark:bg-green-950/50' : 'border-slate-300 bg-white dark:bg-slate-900 dark:border-slate-700'
         }`}>
           <input
             type="checkbox"
             checked={confirmed}
             disabled={kg <= 0}
             onChange={(event) => setConfirmed(event.target.checked)}
-            className="h-6 w-6 accent-emerald-600 shrink-0"
+            className="h-6 w-6 accent-green-600 shrink-0"
           />
           <span>
             <span className="block font-bold">{t('driver.farmerConfirmTap')}</span>
@@ -135,7 +135,7 @@ export const ReceiptForm: React.FC<ReceiptFormProps> = ({
           onClick={() => onSubmit({ crop_id: cropId, kg_received: kg, grade })}
           disabled={!confirmed || kg <= 0 || !cropId || overloaded || saving}
           size="xl"
-          className="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-black"
+          className="w-full font-bold"
         >
           <Check className="h-6 w-6 mr-2" />
           {t('driver.saveReceipt')} ({kg} kg)

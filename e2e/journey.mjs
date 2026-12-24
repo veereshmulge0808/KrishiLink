@@ -73,12 +73,13 @@ try {
   // The buyer orders 40 kg of tomato and sees the same total before and after ordering
   await buyer.goto(`${SITE}/buyer`);
   await buyer.getByRole('heading', { name: 'Tomato', exact: true }).first().click();
+  await buyer.waitForURL('**/buyer/crop/**');
   await buyer.locator('main button', { hasText: /add/i }).first().click();
   await buyer.goto(`${SITE}/buyer/cart`);
   const quantity = buyer.locator('main ul li').first();
   await quantity.getByLabel('Quantity in kg').fill('40');
   await quantity.getByLabel('Quantity in kg').press('Enter');
-  await buyer.getByText('40 kg').waitFor();
+  await buyer.locator('main dl').last().getByText('40 kg').waitFor();
   await done(buyer, 'buyer fills the basket');
   await buyer.getByRole('button', { name: 'Review order' }).click();
   const shown = amount(await buyer.locator('dl').last().locator('dd').last().innerText());
@@ -197,6 +198,9 @@ try {
   await buyer.getByRole('button', { name: 'Show my code' }).click();
   const code = await buyer.locator('p.font-mono', { hasText: /^\d{4}$/ }).innerText();
   await done(buyer, 'buyer shows the delivery code');
+  // The kitchen sends 2 of the 40 kg back, so a twentieth of the bill is returned
+  await delivering.getByLabel('Returned').fill('2');
+  await delivering.getByLabel('Reason for return').fill('Damaged');
   await delivering.locator('main input[inputmode=numeric]').first().click();
   await delivering.keyboard.type(code);
   await done(delivering, 'driver delivers with the code');
@@ -205,6 +209,11 @@ try {
   await delivering.getByText('Trip finished').waitFor();
   await buyer.reload();
   await buyer.getByText('Delivered').first().waitFor();
+  const refund = amount(await buyer.getByText(/will be returned to you/).innerText());
+  const newTotal = amount(await buyer.locator('p', { hasText: /^Total/ }).last().innerText());
+  assert.equal(refund, Math.round(charged * 5) / 100, 'the buyer gets back the share of the returned kg');
+  assert.equal(Math.round((newTotal + refund) * 100), Math.round(charged * 100), 'bill and refund add up to what was paid');
+  await done(buyer, 'buyer sees the refund');
 
   // The farmer is paid for the accepted weight
   await admin.goto(`${SITE}/admin/payments`);
@@ -218,11 +227,48 @@ try {
   await admin.getByRole('button', { name: 'Mark as paid' }).click();
   await admin.getByText(/Payment to Ramesh Gowda recorded/).waitFor();
   await done(admin, 'admin records the payout');
+
+  // The buyer gets the money for the returned kg back
+  await admin.getByRole('button', { name: 'Refund', exact: true }).click();
+  await admin.getByLabel(/Refund reference/).fill('UTR112233445566');
+  await done(admin, 'admin sends the refund');
+  await admin.getByRole('button', { name: 'Mark as sent' }).click();
+  await admin.getByText(/Refund to .+ recorded/).waitFor();
+  await admin.getByText('Every refund has been sent').waitFor();
+  await done(admin, 'refund list after sending');
+  await buyer.reload();
+  await buyer.getByText(/was returned to you/).waitFor();
+  await buyer.getByText('UTR112233445566').waitFor();
   await farmer.goto(`${SITE}/farmer/payments`);
   await farmer.getByRole('button', { name: /178 kg accepted/ }).click();
   await farmer.getByText('UTR998877665544').waitFor();
   await done(farmer, 'farmer sees the money');
   await farmer.keyboard.press('Escape');
+
+  // A farmer adds a new crop. Buyers can order it only after the team has set its price
+  await farmer.goto(`${SITE}/farmer`);
+  await farmer.getByRole('button', { name: 'Other crop' }).click();
+  await farmer.getByLabel('Name in English').fill('Ivy Gourd');
+  await farmer.getByLabel('Usual price from').fill('30');
+  await farmer.getByLabel('up to').fill('44');
+  await farmer.getByRole('button', { name: /count the crates/ }).click();
+  await farmer.getByText('no price yet').first().waitFor();
+  await done(farmer, 'farmer adds a new crop');
+  await farmer.keyboard.press('Escape');
+  await buyer.goto(`${SITE}/buyer`);
+  await buyer.getByRole('heading', { name: 'Ivy Gourd', exact: true }).first().click();
+  await buyer.getByText('You can order once it is').waitFor();
+  await admin.goto(`${SITE}/admin/pricing`);
+  await admin.getByText(/Ramesh Gowda suggests/).waitFor();
+  await done(admin, 'admin sees the new crop');
+  await admin.getByRole('button', { name: 'Set price: Ivy Gourd' }).click();
+  await admin.getByLabel('Price per kg').fill('35');
+  await done(admin, 'admin sets the first price');
+  await admin.getByRole('button', { name: 'Publish this price' }).click();
+  await admin.getByText('Ivy Gourd published at ₹35.00 per kg.').waitFor();
+  await admin.getByRole('button', { name: 'Change: Ivy Gourd' }).waitFor();
+  await buyer.reload();
+  await buyer.getByText('Fixed when you order').waitFor();
 
   await admin.goto(`${SITE}/admin`);
   await admin.getByText('Weighed at farms').waitFor();

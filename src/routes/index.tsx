@@ -1,4 +1,5 @@
 import React, { Suspense, lazy } from 'react';
+import { LorryLoader } from '../components/common/LorryLoader';
 import { createBrowserRouter, Navigate } from 'react-router-dom';
 import type { RouteObject } from 'react-router-dom';
 import { ErrorPage } from '../pages/ErrorPage';
@@ -60,7 +61,7 @@ const AdminPayments = lazy(() => import('../pages/admin/Payments').then(m => ({ 
 const Settings = lazy(() => import('../pages/admin/Settings').then(m => ({ default: m.Settings })));
 
 const SuspenseWrapper = ({ children }: { children: React.ReactNode }) => (
-  <Suspense fallback={<div className="p-8 text-center text-xs font-bold text-slate-400">Loading module...</div>}>
+  <Suspense fallback={<LorryLoader />}>
     {children}
   </Suspense>
 );

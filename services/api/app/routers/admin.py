@@ -28,7 +28,8 @@ from app.routers.orders import buyer_order_response
 from app.services.audit_service import audit
 from app.services.insight_service import list_alerts, operations_summary, receivables
 from app.services.order_service import allocate_order, cancel_order
-from app.services.pricing_service import publish_prices
+from app.services.pricing_service import crops_without_price, publish_prices
+from app.services.refund_service import list_refunds, mark_refund_sent, refund_out
 from app.services.settings_service import get_settings, validate_settings
 from app.services.settlement_service import (
     approve_settlement, calculate_settlements, mark_settlement_paid, payout_references,
@@ -70,6 +71,19 @@ def mark_settlement_record_paid(settlement_id: uuid.UUID, data: MarkPaidRequest,
     return _settlement_out(mark_settlement_paid(db, settlement_id, current_user, data.reference), data.reference)
 
 
+@router.get("/refunds", response_model=dict)
+def api_refunds(_: User = Depends(require_roles(UserRole.ADMIN)), db: Session = Depends(get_db)):
+    """Money to give back to buyers, and what was already sent."""
+    items = list_refunds(db)
+    return {"items": items, "total": len(items)}
+
+
+@router.post("/refunds/{refund_id}/mark-sent", response_model=dict)
+def api_mark_refund_sent(refund_id: uuid.UUID, data: MarkPaidRequest, current_user: User = Depends(require_roles(UserRole.ADMIN)), db: Session = Depends(get_db)):
+    """Record a refund already sent by bank or UPI, with its reference number."""
+    return refund_out(db, mark_refund_sent(db, refund_id, current_user, data.reference))
+
+
 @router.get("/receivables")
 def api_receivables(_: User = Depends(require_roles(UserRole.ADMIN)), db: Session = Depends(get_db)):
     return receivables(db)
@@ -87,14 +101,14 @@ def api_published_prices(
     current_user: User = Depends(require_roles(UserRole.ADMIN)),
     db: Session = Depends(get_db),
 ):
-    """Prices already published for a day. Default day: tomorrow."""
+    """Prices already published for a day, and the crops that still need one. Default day: tomorrow."""
     day = day or ist_today() + timedelta(days=1)
-    rows = db.query(PublishedPrice, Crop.slug).join(Crop, Crop.id == PublishedPrice.crop_id).filter(PublishedPrice.date == day).all()
+    rows = db.query(PublishedPrice, Crop).join(Crop, Crop.id == PublishedPrice.crop_id).filter(PublishedPrice.date == day).all()
     items = [{
-        "crop_id": price.crop_id, "slug": slug, "published_at": price.published_at, "override_reason": price.override_reason,
+        "crop_id": crop.id, "slug": crop.slug, "name_en": crop.name_en, "name_kn": crop.name_kn, "published_at": price.published_at, "override_reason": price.override_reason,
         **{name: round(float(getattr(price, name)) * 100) for name in ("low", "high", "reference")},  # paise
-    } for price, slug in rows]
-    return {"date": day, "items": items, "total": len(items)}
+    } for price, crop in rows]
+    return {"date": day, "items": items, "total": len(items), "missing": crops_without_price(db, day)}
 
 
 @router.post("/prices")

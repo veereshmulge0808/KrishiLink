@@ -1,9 +1,11 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { MapContainer, TileLayer, Marker, Popup, Polyline, useMap } from 'react-leaflet';
 import L from 'leaflet';
+import { LocateFixed, Minus, Plus } from 'lucide-react';
 import { LatLng, StopType, Hub } from '../../types';
 import { BENGALURU_COORDS } from '../../lib/constants';
 import type { OptimizedRoute } from '../../features/pricing/hooks';
+import { GlidingLorry } from './GlidingLorry';
 
 interface LiveMapProps {
   /** Leave out to fit the map around everything on it */
@@ -12,7 +14,10 @@ interface LiveMapProps {
   vehicles?: MapVehicle[];
   stops?: MapStop[];
   hubs?: Hub[];
+  /** The road ahead of the first vehicle */
   routePolyline?: LatLng[];
+  /** False when the line is only a straight guess */
+  routeIsRoad?: boolean;
   optimizedRoutes?: OptimizedRoute[];
   selectedVehicleId?: string | null;
   highlightId?: string;
@@ -21,33 +26,46 @@ interface LiveMapProps {
   showLayerControls?: boolean;
 }
 
-export const ROUTE_COLORS = ['#16A34A', '#2563EB', '#9333EA', '#EA580C', '#0891B2'];
+export const ROUTE_COLORS = ['rgb(var(--body-600))', '#c51d1a', '#2b7f31', '#b06f00', '#6b3f7d'];
 
-const createCustomIcon = (color: string, label?: string, isVehicle?: boolean) => {
-  if (isVehicle) {
-    return L.divIcon({
-      html: `
-        <div style="background-color: #2563EB; width: 36px; height: 36px; border-radius: 50%; border: 3px solid #ffffff; box-shadow: 0 4px 10px rgba(0,0,0,0.3); display: flex; align-items: center; justify-content: center; color: #ffffff; font-size: 18px;">
-          🚚
-        </div>
-      `,
-      className: 'vehicle-leaflet-marker',
-      iconSize: [36, 36],
-      iconAnchor: [18, 18],
-    });
-  }
+const pins = new Map<string, L.DivIcon>();
 
-  return L.divIcon({
-    html: `
-      <div style="background-color: ${color}; width: 32px; height: 32px; border-radius: 50% 50% 50% 0; transform: rotate(-45deg); border: 2px solid white; box-shadow: 0 3px 8px rgba(0,0,0,0.3); display: flex; align-items: center; justify-content: center;">
-        <span style="transform: rotate(45deg); color: white; font-weight: bold; font-size: 12px;">${label || '•'}</span>
-      </div>
-    `,
-    className: 'custom-pin-marker',
-    iconSize: [32, 32],
-    iconAnchor: [16, 32],
-    popupAnchor: [0, -30],
+/** A small highway sign on a post. */
+const signPin = (color: string, label = '', big = false) => {
+  const key = `${color}${label}${big}`;
+  const found = pins.get(key);
+  if (found) return found;
+  const [w, h] = big ? [38, 48] : [30, 38];
+  const pin = L.divIcon({
+    html: `<svg viewBox="0 0 30 38" width="${w}" height="${h}" aria-hidden="true"><path d="M13 24h4v14h-4z" fill="#14171c"/><rect x="1" y="1" width="28" height="25" rx="4" fill="${color}" stroke="#fff" stroke-width="2"/>${label ? `<text x="15" y="19" text-anchor="middle" font-size="15" font-weight="700" fill="${color.includes('sign') ? '#14171c' : '#fff'}">${label.replace(/[^\w ]/g, '')}</text>` : '<path d="M15 5.500l8 7h-2v8.500h-4.500v-5h-3v5H9v-8.500H7z" fill="#fff"/>'}</svg>`,
+    className: '',
+    iconSize: [w, h],
+    iconAnchor: [w / 2, h],
+    popupAnchor: [0, -h],
   });
+  pins.set(key, pin);
+  return pin;
+};
+
+/** Planned roads draw themselves when a plan arrives. */
+const PlannedRoad: React.FC<{ positions: [number, number][]; color: string; faded: boolean }> = ({ positions, color, faded }) => {
+  const line = useRef<L.Polyline>(null);
+  useEffect(() => {
+    const path = line.current?.getElement() as SVGPathElement | undefined;
+    path?.setAttribute('pathLength', '1');
+    path?.classList.add('route-draw');
+    const timer = window.setTimeout(() => {
+      path?.classList.remove('route-draw');
+      path?.removeAttribute('pathLength');
+    }, 1450);
+    return () => window.clearTimeout(timer);
+  }, [positions]);
+  return (
+    <>
+      <Polyline positions={positions} pathOptions={{ color: '#ffffff', weight: 9, opacity: faded ? 0 : 0.9 }} />
+      <Polyline ref={line} positions={positions} pathOptions={{ color, weight: 5, opacity: faded ? 0.25 : 1 }} />
+    </>
+  );
 };
 
 function ChangeMapView({ center, zoom }: { center: [number, number]; zoom?: number }) {
@@ -71,9 +89,9 @@ function ChangeMapView({ center, zoom }: { center: [number, number]; zoom?: numb
 }
 
 /** Shows all points, again only when points are added or removed, so moving vehicles do not move the map. */
-function FitPoints({ points }: { points: { id: string; location: LatLng }[] }) {
+function FitPoints({ points, once }: { points: { id: string; location: LatLng }[]; once?: boolean }) {
   const map = useMap();
-  const ids = points.map(({ id }) => id).sort().join();
+  const ids = once ? 'once' : points.map(({ id }) => id).sort().join();
   useEffect(() => {
     if (points.length === 0) return;
     map.fitBounds(L.latLngBounds(points.map(({ location }) => [location.lat, location.lng])), { padding: [40, 40], maxZoom: 13 });
@@ -113,50 +131,13 @@ function FitRouteBounds({
 function CustomZoomControls({ initialCenter, initialZoom }: { initialCenter: [number, number]; initialZoom: number }) {
   const map = useMap();
 
+  const button = 'h-11 w-11 flex items-center justify-center text-ink hover:bg-sign-400 active:bg-sign-500';
   return (
-    <div
-      className="leaflet-top leaflet-right !mt-14 sm:!mt-3 !mr-3"
-      style={{ pointerEvents: 'auto', zIndex: 1000 }}
-    >
-      <div className="flex flex-col gap-1 shadow-xl bg-white/95 dark:bg-slate-900/95 p-1 rounded-2xl border border-slate-200/90 dark:border-slate-700 backdrop-blur-md">
-        <button
-          type="button"
-          onClick={(e) => {
-            e.stopPropagation();
-            map.zoomIn();
-          }}
-          className="h-8 w-8 rounded-xl flex items-center justify-center font-black text-slate-800 dark:text-white hover:bg-slate-100 dark:hover:bg-slate-800 active:scale-90 transition-all text-lg select-none"
-          title="Zoom In (+)"
-          aria-label="Zoom In"
-        >
-          +
-        </button>
-        <div className="h-px bg-slate-200 dark:bg-slate-700 mx-1" />
-        <button
-          type="button"
-          onClick={(e) => {
-            e.stopPropagation();
-            map.zoomOut();
-          }}
-          className="h-8 w-8 rounded-xl flex items-center justify-center font-black text-slate-800 dark:text-white hover:bg-slate-100 dark:hover:bg-slate-800 active:scale-90 transition-all text-lg select-none"
-          title="Zoom Out (−)"
-          aria-label="Zoom Out"
-        >
-          −
-        </button>
-        <div className="h-px bg-slate-200 dark:bg-slate-700 mx-1" />
-        <button
-          type="button"
-          onClick={(e) => {
-            e.stopPropagation();
-            map.setView(initialCenter, initialZoom);
-          }}
-          className="h-8 w-8 rounded-xl flex items-center justify-center font-bold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 active:scale-90 transition-all text-xs select-none"
-          title="Reset Zoom & Center (⛶)"
-          aria-label="Reset View"
-        >
-          ⛶
-        </button>
+    <div className="leaflet-top leaflet-right !mr-3 !mt-3" style={{ pointerEvents: 'auto', zIndex: 1000 }}>
+      <div className="flex flex-col divide-y divide-slate-200 overflow-hidden rounded-lg bg-white shadow-md">
+        <button type="button" onClick={() => map.zoomIn()} className={button} aria-label="Zoom in"><Plus className="h-5 w-5" /></button>
+        <button type="button" onClick={() => map.zoomOut()} className={button} aria-label="Zoom out"><Minus className="h-5 w-5" /></button>
+        <button type="button" onClick={() => map.setView(initialCenter, initialZoom)} className={button} aria-label="Back to the first view"><LocateFixed className="h-5 w-5" /></button>
       </div>
     </div>
   );
@@ -189,7 +170,8 @@ export const LiveMap: React.FC<LiveMapProps> = ({
   vehicles = [],
   stops = [],
   hubs = [],
-  routePolyline = [],
+  routePolyline,
+  routeIsRoad = true,
   optimizedRoutes = [],
   selectedVehicleId = null,
   highlightId,
@@ -204,13 +186,21 @@ export const LiveMap: React.FC<LiveMapProps> = ({
     route: true,
   });
 
-  const activeCenter: [number, number] =
-    followVehicle && vehicles.length > 0
-      ? [vehicles[0].location.lat, vehicles[0].location.lng]
-      : [(center ?? BENGALURU_COORDS).lat, (center ?? BENGALURU_COORDS).lng];
+  const middle = center ?? (followVehicle ? vehicles[0]?.location : undefined) ?? BENGALURU_COORDS;
+  // The map opens here once. After that the person, or the vehicle being followed, moves it.
+  const [activeCenter] = useState<[number, number]>([middle.lat, middle.lng]);
+  const road = routePolyline && routePolyline.length > 1 ? routePolyline : undefined;
+  const fitted = useMemo(() => (road
+    ? [road[0], road[road.length - 1], ...road.filter((_, i) => i % 25 === 0)].map((location, i) => ({ id: `road-${i}`, location }))
+    : []), [road]);
+
+  const plannedLines = useMemo(
+    () => optimizedRoutes.map((route) => (route.geometry || []).map(([lon, lat]) => [lat, lon] as [number, number])),
+    [optimizedRoutes],
+  );
 
   return (
-    <div className={`relative ${className} border border-slate-200 dark:border-slate-800 shadow-inner`}>
+    <div className={`relative ${className} border border-slate-200 dark:border-slate-800 `}>
       {showLayerControls && (
         <div
           className="leaflet-top leaflet-left !mt-3 !ml-3 flex flex-wrap gap-1.5"
@@ -221,11 +211,8 @@ export const LiveMap: React.FC<LiveMapProps> = ({
               key={key}
               type="button"
               onClick={() => setLayers((prev) => ({ ...prev, [key]: !prev[key] }))}
-              className={`px-2.5 py-1 rounded-full text-xs font-semibold border transition ${
-                layers[key]
-                  ? 'bg-emerald-600 text-white border-emerald-700 shadow'
-                  : 'bg-white/90 text-slate-600 border-slate-300'
-              }`}
+              aria-pressed={layers[key]}
+              className={`min-h-[36px] px-3 rounded-lg text-sm font-semibold shadow-md ${layers[key] ? 'bg-primary text-white' : 'bg-white text-slate-600'}`}
             >
               {key.charAt(0).toUpperCase() + key.slice(1)}
             </button>
@@ -241,7 +228,8 @@ export const LiveMap: React.FC<LiveMapProps> = ({
         className="h-full w-full z-0"
       >
         <ChangeMapView center={activeCenter} />
-        {!center && !followVehicle && optimizedRoutes.length === 0 && (
+        {road && <FitPoints points={[...fitted, ...vehicles.slice(0, 1), ...stops.slice(0, 1)]} once />}
+        {!center && !followVehicle && !road && optimizedRoutes.length === 0 && (
           <FitPoints points={[...stops, ...hubs, ...(stops.length + hubs.length === 0 ? vehicles : [])]} />
         )}
         <FitRouteBounds optimizedRoutes={optimizedRoutes} selectedVehicleId={selectedVehicleId} />
@@ -250,14 +238,8 @@ export const LiveMap: React.FC<LiveMapProps> = ({
         <TileLayer
           attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
           url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
+          opacity={0.72}
         />
-
-        {layers.route && routePolyline.length > 1 && (
-          <Polyline
-            positions={routePolyline.map((p) => [p.lat, p.lng])}
-            pathOptions={{ color: '#16A34A', weight: 4, dashArray: '8, 8', opacity: 0.85 }}
-          />
-        )}
 
         {/* Planned routes, one colour per vehicle */}
         {layers.route &&
@@ -266,12 +248,9 @@ export const LiveMap: React.FC<LiveMapProps> = ({
             const visible = !selectedVehicleId || selectedVehicleId === route.vehicle_id;
             return (
               <React.Fragment key={route.vehicle_id}>
-                <Polyline
-                  positions={(route.geometry || []).map(([lon, lat]) => [lat, lon] as [number, number])}
-                  pathOptions={{ color, weight: 5, opacity: visible ? 0.9 : 0.25 }}
-                />
+                <PlannedRoad positions={plannedLines[index]} color={color} faded={!visible} />
                 {layers.stops && visible && route.stops.map((stop) => (
-                  <Marker key={stop.stop_id} position={[stop.lat, stop.lon]} icon={createCustomIcon(color, String(stop.sequence))}>
+                  <Marker key={stop.stop_id} position={[stop.lat, stop.lon]} icon={signPin(color, String(stop.sequence))}>
                     <Popup>
                       <div className="p-1 text-xs">
                         <p className="font-bold text-sm text-slate-900">{stop.sequence}. {stop.name}</p>
@@ -288,25 +267,20 @@ export const LiveMap: React.FC<LiveMapProps> = ({
         {layers.stops &&
           stops.map((stop) => {
             const isPickup = stop.type === 'PICKUP';
-            const color = isPickup ? '#16A34A' : stop.type === 'HUB' ? '#7C3AED' : '#2563EB';
+            const color = stop.status === 'COMPLETED' ? '#6c7480' : isPickup ? '#2b7f31' : stop.type === 'HUB' ? 'rgb(var(--sign-400))' : 'rgb(var(--body-600))';
             const isHighlighted = stop.id === highlightId;
             return (
               <Marker
                 key={stop.id}
                 position={[stop.location.lat, stop.location.lng]}
-                icon={createCustomIcon(isHighlighted ? '#DC2626' : color, stop.seq ? `${stop.seq}` : undefined)}
+                icon={signPin(isHighlighted ? '#c51d1a' : color, stop.seq ? `${stop.seq}` : undefined, isHighlighted)}
               >
                 <Popup>
                   <div className="p-1 text-xs">
                     <p className="font-bold text-sm text-slate-900">{stop.name}</p>
-                    <p className="text-slate-600">Type: {stop.type}</p>
+                    <p className="text-slate-600">{{ PICKUP: 'Farm', DELIVERY: 'Kitchen', HUB: 'Hub' }[stop.type]}</p>
                     {stop.expected_kg && <p className="text-slate-600">Expected: {stop.expected_kg} kg</p>}
                     {stop.eta && <p className="text-primary font-semibold">ETA: {stop.eta}</p>}
-                    {stop.status && (
-                      <span className="inline-block mt-1 px-1.5 py-0.5 rounded bg-slate-100 text-slate-700 font-medium">
-                        {stop.status}
-                      </span>
-                    )}
                   </div>
                 </Popup>
               </Marker>
@@ -319,7 +293,7 @@ export const LiveMap: React.FC<LiveMapProps> = ({
             <Marker
               key={hub.id}
               position={[hub.location.lat, hub.location.lng]}
-              icon={createCustomIcon('#9333EA', 'H')}
+              icon={signPin('rgb(var(--sign-400))', 'H')}
             >
               <Popup>
                 <div className="p-1 text-xs">
@@ -332,24 +306,27 @@ export const LiveMap: React.FC<LiveMapProps> = ({
           ))}
 
         {/* Vehicles */}
-        {layers.vehicles &&
-          vehicles.map((v) => (
-            <Marker
-              key={v.id}
-              position={[v.location.lat, v.location.lng]}
-              icon={createCustomIcon('#2563EB', undefined, true)}
-            >
-              <Popup>
-                <div className="p-1 text-xs">
-                  <p className="font-bold text-blue-700 text-sm">🚚 {v.name || 'Vehicle ' + v.id}</p>
-                  {v.speed_kmh !== undefined && <p>Speed: {v.speed_kmh} km/h</p>}
-                  {v.eta_minutes !== undefined && v.eta_minutes <= 90 && (
-                    <p className="font-semibold text-emerald-600">Arriving in {v.eta_minutes} mins</p>
-                  )}
-                </div>
-              </Popup>
-            </Marker>
-          ))}
+        {layers.vehicles && vehicles.map((vehicle, index) => (
+          <GlidingLorry
+            key={vehicle.id}
+            id={vehicle.id}
+            location={vehicle.location}
+            heading={vehicle.heading}
+            name={vehicle.name}
+            detail={[
+              vehicle.speed_kmh ? `${Math.round(vehicle.speed_kmh)} km/h` : '',
+              vehicle.eta_minutes !== undefined && vehicle.eta_minutes <= 90 ? `about ${vehicle.eta_minutes} min away` : '',
+            ].filter(Boolean).join(', ')}
+            road={index === 0 ? road : undefined}
+            roadIsReal={routeIsRoad}
+            showRoad={layers.route}
+            follow={followVehicle && index === 0}
+          />
+        ))}
+        {/* The planned road before the vehicle has left */}
+        {layers.route && road && vehicles.length === 0 && (
+          <Polyline positions={road.map((point) => [point.lat, point.lng])} pathOptions={{ color: 'rgb(var(--body-600))', weight: 5, dashArray: routeIsRoad ? undefined : '2 12' }} />
+        )}
       </MapContainer>
     </div>
   );

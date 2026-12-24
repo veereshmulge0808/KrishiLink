@@ -46,7 +46,7 @@ async function login(role) {
 }
 
 async function check({ role, path, size, storageState }) {
-  const context = await browser.newContext({ viewport: SIZES[size], isMobile: size === 'phone', hasTouch: size === 'phone', storageState });
+  const context = await browser.newContext({ viewport: SIZES[size], screen: SIZES[size], isMobile: size === 'phone', hasTouch: size === 'phone', storageState });
   const page = await context.newPage();
   const notes = new Set();
   page.on('pageerror', (error) => notes.add(error.message));
@@ -56,7 +56,7 @@ async function check({ role, path, size, storageState }) {
   await page.waitForTimeout(1800);
   if (new URL(page.url()).pathname !== path) notes.add(`went to ${page.url()}`);
   const found = await page.evaluate(() => ({
-    extra: document.documentElement.scrollWidth - window.innerWidth,
+    extra: document.documentElement.scrollWidth - screen.width,
     odd: document.body.innerText.match(/undefined|NaN|Invalid Date|\[object/g) ?? [],
     length: document.body.innerText.length,
   }));

@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { CallButton } from '../../components/call/CallButton';
 import { DataTable, type Column } from '../../components/common/DataTable';
 import { ErrorState } from '../../components/common/ErrorState';
 import { Notice } from '../../components/common/Notice';
@@ -7,9 +8,10 @@ import { TextField } from '../../components/forms/Field';
 import { FormDialog } from '../../components/forms/FormDialog';
 import { Button } from '../../components/ui/button';
 import {
-  useAdminSettlements, useApproveSettlement, useCalculateSettlements, useMarkSettlementPaid, useReceivables,
+  useAdminSettlements, useApproveSettlement, useCalculateSettlements, useMarkRefundSent, useMarkSettlementPaid, useReceivables, useRefunds,
 } from '../../features/payments/hooks';
 import { formatDate, formatPaiseToRupees, getIstDateString } from '../../lib/format';
+import type { Refund } from '../../lib/api';
 import { FarmerSettlement } from '../../types';
 
 const STATUS = {
@@ -37,6 +39,67 @@ const PayForm: React.FC<{ settlement: FarmerSettlement; onClose: () => void; onS
       </p>
       <TextField label="Reference number (UTR)" required minLength={6} maxLength={80} pattern="[A-Za-z0-9/_\-]+" value={reference} onChange={setReference} />
     </FormDialog>
+  );
+};
+
+const RefundForm: React.FC<{ refund: Refund; onClose: () => void; onSaved: (message: string) => void }> = ({ refund, onClose, onSaved }) => {
+  const markSent = useMarkRefundSent();
+  const [reference, setReference] = useState('');
+  return (
+    <FormDialog
+      title={`Refund ${refund.buyer_name}`}
+      description={`Send ${formatPaiseToRupees(refund.amount)} from your bank or UPI app, then write the reference number here.`}
+      submitLabel="Mark as sent"
+      save={markSent}
+      onSubmit={() => markSent.mutate({ id: refund.id, reference: reference.trim() }, {
+        onSuccess: () => { onSaved(`Refund to ${refund.buyer_name} recorded.`); onClose(); },
+      })}
+      onClose={onClose}
+    >
+      <div className="flex items-center justify-between gap-3 rounded-xl bg-slate-50 dark:bg-slate-800 p-3 text-sm">
+        <p>The buyer paid with reference <span className="font-bold select-all break-all">{refund.paid_with ?? 'not recorded'}</span></p>
+        <CallButton size="sm" variant="outline" name={refund.buyer_name} phone={refund.buyer_phone ?? undefined} label="Call buyer" />
+      </div>
+      <TextField label="Refund reference (UTR)" required minLength={6} maxLength={80} pattern="[A-Za-z0-9/_\-]+" value={reference} onChange={setReference} />
+    </FormDialog>
+  );
+};
+
+/** Money to give back to buyers. Hidden until there is a first refund. */
+const Refunds: React.FC = () => {
+  const { data: refunds = [], error } = useRefunds();
+  const [sending, setSending] = useState<Refund | null>(null);
+  const [message, setMessage] = useState('');
+  const waiting = refunds.filter((refund) => !refund.sent);
+  const columns: Column<Refund>[] = [
+    { header: 'Buyer', accessorKey: 'buyer_name', sortable: true, cell: (row) => <><p className="font-bold">{row.buyer_name}</p><p className="text-xs text-slate-500">Order #{row.order_id.slice(0, 8)}</p></> },
+    { header: 'Why', cell: (row) => (row.order_status === 'CANCELLED' ? 'Order cancelled' : 'Produce not accepted') },
+    { header: 'Since', accessorKey: 'created_at', sortable: true, cell: (row) => formatDate(row.created_at) },
+    { header: 'Refund', accessorKey: 'amount', sortable: true, cell: (row) => <span className="font-black">{formatPaiseToRupees(row.amount)}</span> },
+    { header: 'Status', accessorKey: 'sent', cell: (row) => <StatusBadge status={row.sent ? 'Sent' : 'To send'} variant={row.sent ? 'success' : 'warning'} /> },
+    {
+      header: '',
+      cell: (row) => (
+        <div className="text-right">
+          {row.sent ? <span className="text-xs text-slate-500">{row.reference}</span> : <Button size="sm" onClick={() => setSending(row)}>Refund</Button>}
+        </div>
+      ),
+    },
+  ];
+  if (error) return <Notice tone="error">Could not load refunds. {error.message}</Notice>;
+  if (refunds.length === 0) return null;
+  return (
+    <section className="space-y-4">
+      <div>
+        <h3 className="font-black">Refunds to buyers</h3>
+        <p className="text-sm text-slate-500">
+          {waiting.length ? `${formatPaiseToRupees(waiting.reduce((total, row) => total + row.amount, 0))} to give back in ${waiting.length} ${waiting.length === 1 ? 'refund' : 'refunds'}` : 'Every refund has been sent'}
+        </p>
+      </div>
+      {message && <Notice tone="success" onClose={() => setMessage('')}>{message}</Notice>}
+      <DataTable data={refunds} columns={columns} searchKey="buyer_name" searchPlaceholder="Search buyer" filename="refunds.csv" />
+      {sending && <RefundForm refund={sending} onClose={() => setSending(null)} onSaved={setMessage} />}
+    </section>
   );
 };
 
@@ -80,7 +143,7 @@ export const Payments: React.FC = () => {
   return (
     <div className="space-y-6">
       <div>
-        <h2 className="text-2xl font-black tracking-tight">Payments</h2>
+        <h2 className="text-2xl font-black">Payments</h2>
         <p className="text-sm text-slate-500 mt-1">Work out what farmers are owed, pay them, and see which buyers still owe money.</p>
       </div>
 
@@ -110,6 +173,8 @@ export const Payments: React.FC = () => {
         {problem && <Notice tone="error">{problem.message}</Notice>}
         <DataTable data={settlements} columns={columns} isLoading={isLoading} searchKey="farmer_name" searchPlaceholder="Search farmer" filename="farmer-payments.csv" />
       </section>
+
+      <Refunds />
 
       <section className="space-y-3">
         <div>

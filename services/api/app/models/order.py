@@ -13,7 +13,7 @@ class Order(Base):
     delivery_address: Mapped[Optional[str]] = mapped_column(String(500), nullable=True)
 
     id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
-    buyer_id: Mapped[uuid.UUID] = mapped_column(Uuid, ForeignKey("buyers.user_id", ondelete="CASCADE"), nullable=False, index=True)
+    buyer_id: Mapped[uuid.UUID] = mapped_column(Uuid, ForeignKey("buyers.user_id", ondelete="RESTRICT"), nullable=False, index=True)
     delivery_hub_id: Mapped[Optional[uuid.UUID]] = mapped_column(Uuid, ForeignKey("hubs.id", ondelete="SET NULL"), nullable=True, index=True)
     delivery_date: Mapped[date] = mapped_column(Date, nullable=False, index=True)
     slot_start: Mapped[Optional[time]] = mapped_column(Time, nullable=True)
@@ -37,7 +37,7 @@ class OrderItem(Base):
 
     id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
     order_id: Mapped[uuid.UUID] = mapped_column(Uuid, ForeignKey("orders.id", ondelete="CASCADE"), nullable=False, index=True)
-    crop_id: Mapped[uuid.UUID] = mapped_column(Uuid, ForeignKey("crops.id", ondelete="CASCADE"), nullable=False)
+    crop_id: Mapped[uuid.UUID] = mapped_column(Uuid, ForeignKey("crops.id", ondelete="RESTRICT"), nullable=False)
     qty_kg: Mapped[float] = mapped_column(Numeric(8, 2), nullable=False)
     confirmed_kg: Mapped[Optional[float]] = mapped_column(Numeric(8, 2), nullable=True)
     delivered_kg: Mapped[Optional[float]] = mapped_column(Numeric(8, 2), nullable=True)

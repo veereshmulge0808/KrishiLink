@@ -40,7 +40,7 @@ export const TripTimeline: React.FC<TripTimelineProps> = ({ stops, className = '
             {/* Content card */}
             <div className="flex-1 rounded-xl bg-slate-50 p-3.5 border border-slate-200 dark:bg-slate-800/80 dark:border-slate-700">
               <div className="flex items-center justify-between">
-                <span className="text-xs font-bold uppercase tracking-wider text-slate-500">
+                <span className="text-xs font-bold text-slate-500">
                   {stop.type}
                 </span>
                 <span className="text-xs font-mono font-semibold text-slate-600 dark:text-slate-400">

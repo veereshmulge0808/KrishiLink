@@ -4,65 +4,129 @@
 
 @layer base {
   :root {
-    --background: 210 40% 98%;
-    --foreground: 222 47% 11%;
-
+    --background: 220 16% 96%;
+    --foreground: 218 17% 9%;
     --card: 0 0% 100%;
-    --card-foreground: 222 47% 11%;
-
+    --card-foreground: 218 17% 9%;
     --popover: 0 0% 100%;
-    --popover-foreground: 222 47% 11%;
-
-    --primary: 142 76% 36%; /* #16A34A */
-    --primary-foreground: 0 0% 100%;
-
-    --secondary: 210 40% 96.1%;
-    --secondary-foreground: 222 47% 11.2%;
-
-    --muted: 210 40% 96.1%;
-    --muted-foreground: 215.4 16.3% 46.9%;
-
-    --accent: 210 40% 96.1%;
-    --accent-foreground: 222 47% 11.2%;
-
-    --destructive: 0 84.2% 60.2%;
-    --destructive-foreground: 210 40% 98%;
-
-    --border: 214.3 31.8% 91.4%;
-    --input: 214.3 31.8% 91.4%;
-    --ring: 142 76% 36%;
-
-    --radius: 1rem;
+    --popover-foreground: 218 17% 9%;
+    --secondary: 220 16% 93%;
+    --secondary-foreground: 218 17% 9%;
+    --muted: 220 16% 93%;
+    --muted-foreground: 218 10% 37%;
+    --accent: 220 16% 93%;
+    --accent-foreground: 218 17% 9%;
+    --border: 216 14% 86%;
+    --input: 216 14% 86%;
+    --ring: 216 86% 30%;
   }
 
   .dark {
-    --background: 222.2 84% 4.9%;
-    --foreground: 210 40% 98%;
+    --background: 220 21% 5%;
+    --foreground: 210 20% 97%;
+    --card: 218 17% 9%;
+    --card-foreground: 210 20% 97%;
+    --popover: 218 17% 9%;
+    --popover-foreground: 210 20% 97%;
+    --secondary: 220 15% 16%;
+    --secondary-foreground: 210 20% 97%;
+    --muted: 220 15% 16%;
+    --muted-foreground: 217 10% 65%;
+    --accent: 220 15% 16%;
+    --accent-foreground: 210 20% 97%;
+    --border: 218 14% 23%;
+    --input: 218 14% 23%;
+    --ring: 215 56% 57%;
+  }
 
-    --card: 222.2 84% 6.9%;
-    --card-foreground: 210 40% 98%;
+  html {
+    -webkit-tap-highlight-color: transparent;
+    -webkit-text-size-adjust: 100%;
+    font-synthesis: none;
+  }
 
-    --popover: 222.2 84% 6.9%;
-    --popover-foreground: 210 40% 98%;
+  button, a, label, input, select { touch-action: manipulation; }
 
-    --primary: 142 76% 36%;
-    --primary-foreground: 0 0% 100%;
+  :focus-visible {
+    outline: 3px solid rgb(var(--body-500));
+    outline-offset: 2px;
+  }
+}
 
-    --secondary: 217.2 32.6% 17.5%;
-    --secondary-foreground: 210 40% 98%;
+/* Screen titles in the portals are lettered like a lorry's name board. The admin side stays plain. */
+.portal h2,
+.lettered {
+  font-family: 'Akaya Kanadaka', 'Anek Kannada Variable', system-ui, sans-serif;
+  font-weight: 400;
+  letter-spacing: 0;
+}
+.portal main h2 {
+  font-size: clamp(1.75rem, 1.45rem + 1.3vw, 2.25rem);
+  line-height: 1.1;
+}
 
-    --muted: 217.2 32.6% 17.5%;
-    --muted-foreground: 215 20.2% 65.1%;
+/* The row of painted triangles along a lorry's body */
+.teeth { position: relative; }
+.teeth::after {
+  content: '';
+  position: absolute;
+  inset: 100% 0 auto;
+  height: 8px;
+  z-index: 1;
+  pointer-events: none;
+  background: conic-gradient(from -45deg at bottom, #0000, var(--teeth, rgb(var(--sign-400))) 1deg 89deg, #0000 90deg) 50% 0 / 16px 8px repeat-x;
+  transform: scaleY(-1);
+}
 
-    --accent: 217.2 32.6% 17.5%;
-    --accent-foreground: 210 40% 98%;
+/* A slip from the weighing machine */
+.slip {
+  --z: 7px;
+  background: #ffe27a;
+  color: #14171c;
+  padding: 1.25rem 1.25rem 1.75rem;
+  -webkit-mask: conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) 50% / calc(2 * var(--z)) 100%;
+  mask: conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) 50% / calc(2 * var(--z)) 100%;
+}
+.slip-slot { overflow: hidden; }
+.slip-slot::before {
+  content: '';
+  position: relative;
+  z-index: 1;
+  display: block;
+  height: 8px;
+  margin: 0 -4px;
+  border-radius: 4px;
+  background: #14171c;
+}
+.slip-print { animation: slip-print 1.1s steps(16) both; }
+@keyframes slip-print { from { transform: translateY(-104%); } }
 
-    --destructive: 0 62.8% 30.6%;
-    --destructive-foreground: 210 40% 98%;
+/* Entrances used across the app */
+@keyframes crate-drop {
+  0% { transform: translateY(-320px); animation-timing-function: cubic-bezier(.5, 0, .9, .6); }
+  55% { transform: scale(1.06, .86); animation-timing-function: ease-out; }
+  72% { transform: translateY(-14px) scale(.98, 1.03); animation-timing-function: ease-in; }
+  88% { transform: scale(1.02, .96); }
+  100% { transform: none; }
+}
+.crate-drop { transform-origin: 50% 100%; animation: crate-drop .6s both; }
+@keyframes tick-up { from { transform: translateY(.45em); opacity: .1; } }
+.tick-up { display: inline-block; animation: tick-up .19s ease-out; }
+@keyframes sheet-up { from { transform: translateY(40px); opacity: 0; } }
+.sheet-up { animation: sheet-up .28s cubic-bezier(.2, .9, .3, 1); }
 
-    --border: 217.2 32.6% 17.5%;
-    --input: 217.2 32.6% 17.5%;
-    --ring: 142 76% 36%;
+/* The route draws itself along the road when it first appears */
+@keyframes route-draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+.route-draw { stroke-dasharray: 1; animation: route-draw 1.4s cubic-bezier(.4, 0, .2, 1) both; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, ::before, ::after {
+    animation-duration: .01ms !important;
+    animation-delay: 0s !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: .01ms !important;
+    transition-delay: 0s !important;
+    scroll-behavior: auto !important;
   }
 }
 
@@ -72,37 +136,113 @@
   z-index: 10 !important;
 }
 
-/* Fix marker SVG crispness */
-.custom-pin-marker {
-  display: flex !important;
-  align-items: center;
-  justify-content: center;
+
+.leaflet-container { font: inherit; background: #e9ebef; }
+.leaflet-popup-content-wrapper { border-radius: 7px; }
+.leaflet-popup-content { margin: 12px 14px; font-size: .9375rem; line-height: 1.4; }
+.lorry-marker { transition: none; }
+.lorry-marker > svg { display: block; will-change: transform; }
+
+@media (min-width: 768px) {
+  ::-webkit-scrollbar { width: 8px; height: 8px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: #b8bec8; border-radius: 4px; }
 }
 
-.vehicle-leaflet-marker {
-  display: flex !important;
-  align-items: center;
-  justify-content: center;
+/* The body colour is too dark for text on dark pages */
+.dark .text-primary { color: rgb(var(--body-300)); }
+
+/* ---- Motion --------------------------------------------------------------------------------
+   Things fall, roll, swing and print, because they have weight. Nothing moves just to be seen. */
+:root {
+  --fall: linear(0, .05 14%, .22 28%, .56 43%, 1 55%, .87 65%, .83 71%, .87 77%, 1 88%, .97 94%, 1);
+  --swing: linear(0, .32 9%, .92 19%, 1.24 28%, 1.29 32%, 1.13 43%, .93 54%, .9 59%, .97 71%, 1.03 81%, 1);
 }
 
-/* Smooth touch behavior */
-html {
-  -webkit-tap-highlight-color: transparent;
-  scroll-behavior: smooth;
-}
+/* Buttons are painted boards: they have an edge and go down when pressed */
+.board { box-shadow: inset 0 -3px 0 rgb(11 9 5 / .24); transition: transform .09s, box-shadow .09s, background-color .15s; }
+.board:active { transform: translateY(2px); box-shadow: inset 0 2px 0 rgb(11 9 5 / .22); }
 
-/* Scrollbar aesthetic */
-::-webkit-scrollbar {
-  width: 6px;
-  height: 6px;
+/* Rows come in one after the other, quickly enough not to be waited for */
+@keyframes rise { from { transform: translateY(14px); opacity: 0; } }
+.rise > * { animation: rise .34s cubic-bezier(.2, .8, .3, 1) backwards; animation-delay: calc(min(var(--i, 0), 12) * 32ms); }
+
+/* A crop hops when it is picked */
+@keyframes hop { 30% { transform: translateY(-16%) rotate(-7deg) scale(.96, 1.05); } 62% { transform: translateY(0) rotate(3deg) scale(1.07, .92); } }
+.hop { animation: hop .46s ease-out; transform-origin: 50% 90%; }
+.hop-over svg { transform-origin: 50% 90%; }
+@media (hover: hover) { .hop-over:hover svg { animation: hop .46s ease-out; } }
+
+/* Odometer digits. The strip is drawn by the style sheet, so the text itself stays the plain number. */
+.digit { position: relative; display: inline-block; overflow: clip; vertical-align: bottom; -webkit-text-fill-color: transparent; }
+.digit::before {
+  content: '0\A 1\A 2\A 3\A 4\A 5\A 6\A 7\A 8\A 9';
+  position: absolute;
+  inset: 0 auto auto 0;
+  white-space: pre;
+  -webkit-text-fill-color: currentColor;
+  transform: translateY(calc(var(--d) * -1lh));
+  transition: transform .55s cubic-bezier(.3, 1.2, .4, 1);
+  animation: digit-in .8s cubic-bezier(.2, .9, .3, 1);
 }
-::-webkit-scrollbar-track {
-  background: transparent;
-}
-::-webkit-scrollbar-thumb {
-  background: rgba(148, 163, 184, 0.4);
-  border-radius: 9999px;
-}
-::-webkit-scrollbar-thumb:hover {
-  background: rgba(100, 116, 139, 0.6);
+@keyframes digit-in { from { transform: none; } }
+
+/* A rubber stamp for what is finished */
+@keyframes stamp { 0% { transform: scale(1.9) rotate(-9deg); opacity: 0; } 60% { transform: scale(.94) rotate(-3deg); opacity: 1; } }
+.stamp { animation: stamp .32s cubic-bezier(.5, 0, .8, .5) both; }
+
+/* Lorry: the load drops in, wheels turn while a page loads */
+.load-item { transition: transform .62s var(--fall) calc(var(--i) * 95ms), opacity .12s calc(var(--i) * 95ms); }
+.unloaded .load-item { transform: translateY(-230px); opacity: 0; transition: transform .36s cubic-bezier(.5, 0, .9, .4) calc(var(--i) * 45ms), opacity .2s calc(.16s + var(--i) * 45ms); }
+@keyframes load-in { from { transform: translateY(-230px); } }
+.load-in { animation: load-in .62s var(--fall) backwards; animation-delay: calc(var(--i) * 95ms); }
+@keyframes wheel { to { transform: rotate(360deg); } }
+.lorry-loader [data-part='wheel'] { animation: wheel .7s linear infinite; }
+.lorry-loader [data-part='body'] { animation: jolt .34s ease-in-out infinite alternate; }
+@keyframes jolt { to { transform: translateY(-1.6px); } }
+.lorry-loader-road { height: 4px; background: repeating-linear-gradient(90deg, #6c7480 0 22px, #0000 22px 38px); animation: road .42s linear infinite; }
+@keyframes road { from { background-position-x: 38px; } }
+
+/* Sky */
+@keyframes drift { to { transform: translateX(46px); } }
+.drift { animation: drift 26s ease-in-out infinite alternate; }
+@keyframes flock { from { transform: translate(var(--from), 40px); } to { transform: translate(var(--to), -30px); } }
+.flock { animation: flock 34s linear infinite; }
+@keyframes flap { to { transform: scaleY(-.35); } }
+.flap { animation: flap .32s ease-in-out infinite alternate; transform-box: fill-box; transform-origin: 50% 20%; }
+@keyframes firefly { 0%, 100% { opacity: 0; transform: none; } 45% { opacity: 1; } 60% { opacity: .85; transform: translate(9px, -13px); } }
+.firefly { animation: firefly 4.6s ease-in-out infinite; }
+@keyframes puff { from { transform: scale(.3); opacity: .55; } to { transform: translate(-52px, -15px) scale(1.7); opacity: 0; } }
+.puff { animation: puff 1.1s ease-out infinite; transform-box: fill-box; transform-origin: 50% 50%; }
+@keyframes traffic { from { transform: translateX(var(--from)); } 42%, to { transform: translateX(-150px); } }
+.traffic { animation: traffic 13s linear infinite 2.5s backwards; }
+
+/* The headline is painted on, word by word */
+@keyframes brush { from { clip-path: inset(-20% 100% -25% -5%); } to { clip-path: inset(-20% -8% -25% -5%); } }
+.brush { display: inline-block; animation: brush .5s cubic-bezier(.45, .1, .5, 1) both; animation-delay: calc(.15s + var(--i) * .17s); }
+
+/* Signs hang from their beam */
+.signs { perspective: 900px; }
+.sign { padding-top: 14px; transform-origin: 50% 0; transform: rotateX(-88deg); background: linear-gradient(#a3abb6 0 0) 22% 0 / 4px 14px no-repeat, linear-gradient(#a3abb6 0 0) 78% 0 / 4px 14px no-repeat; }
+.signs-down .sign { transform: none; transition: transform 1.25s var(--swing) calc(var(--i) * 110ms); }
+
+/* A row of crops lands and settles */
+.crop-row li { transform: translateY(-140px); opacity: 0; }
+.crop-row.landed li { transform: none; opacity: 1; transition: transform .7s var(--fall) calc(var(--i) * 65ms), opacity .1s calc(var(--i) * 65ms); }
+
+.paint-choice { transition: transform .2s cubic-bezier(.3, 1.6, .5, 1); }
+@media (hover: hover) { .paint-choice:hover { transform: translateY(-4px); } }
+
+/* Pages: the frame stays, the tab marker slides, a picture grows into its page */
+::view-transition { pointer-events: none; }
+::view-transition-group(*) { animation-duration: .32s; animation-timing-function: cubic-bezier(.3, .9, .3, 1); }
+::view-transition-old(root), ::view-transition-new(root) { animation-duration: .18s; }
+::view-transition-new(page) { animation: rise .3s cubic-bezier(.2, .8, .3, 1); }
+::view-transition-old(page) { animation-duration: .1s; }
+.repainting * { view-transition-name: none !important; }
+.repainting::view-transition-old(root), .repainting::view-transition-new(root) { animation: none; mix-blend-mode: normal; }
+
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; }
+  .flock, .firefly, .puff, .traffic { display: none; }
 }

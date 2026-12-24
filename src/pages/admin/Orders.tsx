@@ -35,7 +35,7 @@ const OrderForm: React.FC<{ order: Order; onClose: () => void; onSaved: (message
         items: order.items.map((item) => ({ crop_id: item.crop_id, confirmed_kg: Number(weights[item.crop_id]) })),
         payment_reference: paid ? undefined : reference.trim(),
       },
-      { onSuccess: () => { onSaved(`Order ${shortId(order.id)} confirmed. It can now be planned in Dispatch.`); onClose(); } },
+      { onSuccess: () => { onSaved(`Order ${shortId(order.id)} confirmed. It can now be planned under Plan routes.`); onClose(); } },
     );
   };
 
@@ -88,7 +88,12 @@ const OrderForm: React.FC<{ order: Order; onClose: () => void; onSaved: (message
         <span className="font-black">{formatPaiseToRupees(editable ? total : order.total)}</span>
       </p>
       {paid
-        ? <p className="text-sm text-slate-500">Paid{order.payment_reference ? `, reference ${order.payment_reference}` : ''}.</p>
+        ? (
+          <p className="text-sm text-slate-500">
+            Paid{order.payment_reference ? `, reference ${order.payment_reference}` : ''}.
+            {!!order.refund && ` ${formatPaiseToRupees(order.refund)} ${order.refund_sent ? 'was returned to the buyer' : 'must be returned to the buyer'}.`}
+          </p>
+        )
         : editable && (
           <TextField
             label="Payment reference" required minLength={6} maxLength={80} value={reference} onChange={setReference}
@@ -127,7 +132,9 @@ export const Orders: React.FC = () => {
     { header: 'Total', accessorKey: 'total', sortable: true, cell: (order) => <span className="font-bold">{formatPaiseToRupees(order.total)}</span> },
     {
       header: 'Payment', accessorKey: 'payment_status',
-      cell: (order) => (order.payment_status === 'SUCCESS' ? 'Paid' : order.status === 'CANCELLED' ? 'None' : <span className="font-semibold text-amber-700 dark:text-amber-400">Not confirmed</span>),
+      cell: (order) => (order.refund
+        ? <span className="font-semibold">{formatPaiseToRupees(order.refund)} {order.refund_sent ? 'returned' : 'to return'}</span>
+        : order.payment_status === 'SUCCESS' ? 'Paid' : order.status === 'CANCELLED' || !order.total ? 'None' : <span className="font-semibold text-amber-700 dark:text-amber-400">Not confirmed</span>),
     },
     { header: 'Status', accessorKey: 'status', sortable: true, cell: (order) => <StatusBadge status={orderStatusText(order.status).label} variant={orderStatusText(order.status).tone} /> },
     {
@@ -142,8 +149,8 @@ export const Orders: React.FC = () => {
     <div className="space-y-5">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h2 className="text-2xl font-black tracking-tight">Orders</h2>
-          <p className="text-sm text-slate-500 mt-1">Confirm the payment and the weights. The order then moves to Dispatch.</p>
+          <h2 className="text-2xl font-black">Orders</h2>
+          <p className="text-sm text-slate-500 mt-1">Confirm the payment and the weights. The order then moves to Plan routes.</p>
         </div>
         <label className="flex items-center gap-2 text-sm font-semibold min-h-[40px]">
           <input type="checkbox" checked={onlyWaiting} onChange={(event) => setOnlyWaiting(event.target.checked)} className="h-4 w-4 accent-primary" />

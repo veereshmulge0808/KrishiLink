@@ -4,7 +4,6 @@ import { Camera, Trash2 } from 'lucide-react';
 interface ProfilePhotoProps {
   userId: string;
   name: string;
-  emoji: string;
   isKn?: boolean;
 }
 
@@ -22,7 +21,7 @@ async function shrink(file: File): Promise<string> {
 }
 
 /** Profile picture kept on this device only, separately for each user. */
-export const ProfilePhoto: React.FC<ProfilePhotoProps> = ({ userId, name, emoji, isKn }) => {
+export const ProfilePhoto: React.FC<ProfilePhotoProps> = ({ userId, name, isKn }) => {
   const storageKey = `krishilink_photo_${userId}`;
   const input = useRef<HTMLInputElement>(null);
   const [photo, setPhoto] = useState(() => localStorage.getItem(storageKey) ?? '');
@@ -54,9 +53,9 @@ export const ProfilePhoto: React.FC<ProfilePhotoProps> = ({ userId, name, emoji,
         type="button"
         onClick={() => input.current?.click()}
         aria-label={isKn ? 'ಫೋಟೋ ಬದಲಾಯಿಸಿ' : 'Change photo'}
-        className="relative h-20 w-20 rounded-2xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 flex items-center justify-center text-4xl"
+        className="relative h-20 w-20 rounded-2xl bg-primary text-sign-400 flex items-center justify-center text-4xl"
       >
-        {photo ? <img src={photo} alt={name} className="h-full w-full object-cover rounded-2xl" /> : <span>{emoji}</span>}
+        {photo ? <img src={photo} alt={name} className="h-full w-full object-cover rounded-2xl" /> : <span className="lettered">{name.trim().charAt(0).toUpperCase()}</span>}
         <span className="absolute -bottom-1.5 -right-1.5 bg-slate-900 text-white p-1.5 rounded-full shadow">
           <Camera className="h-3.5 w-3.5" />
         </span>

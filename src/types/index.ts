@@ -157,7 +157,6 @@ export interface Crop {
   farmer_villages?: string[];
   next_ready_by?: string | null;
   latest_listing_at?: string | null;
-  image_emoji: string;
 }
 
 export interface FarmerListing {
@@ -211,7 +210,6 @@ export interface MarketplaceListing {
   } | null;
   price_is_indicative?: boolean;
   created_at: string;
-  image_emoji: string;
 }
 
 export interface OrderItem {
@@ -235,6 +233,9 @@ export interface Order {
   slot: string; // e.g. "07:00-08:00"
   payment_mode: 'PREPAID' | 'CREDIT' | 'UPI';
   payment_status: 'PENDING' | 'SUCCESS' | 'FAILED' | 'REFUNDED';
+  refund?: number; // paise to give back after a cancellation or a return
+  refund_sent?: boolean;
+  refund_reference?: string | null;
   status: OrderStatus;
   items: OrderItem[];
   subtotal?: number; // in paise

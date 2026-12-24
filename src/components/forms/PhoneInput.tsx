@@ -23,10 +23,9 @@ export const PhoneInput: React.FC<PhoneInputProps> = ({
 
   return (
     <div
-      className={`flex items-center rounded-2xl border border-slate-200 bg-white px-3.5 py-1.5 shadow-sm transition-all focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/20 dark:border-slate-700 dark:bg-slate-900 ${className}`}
+      className={`flex items-center min-h-[44px] rounded-lg border border-slate-400 bg-white px-3 focus-within:outline focus-within:outline-[3px] focus-within:outline-offset-2 focus-within:outline-[#1b6dff] dark:border-slate-600 dark:bg-slate-900 ${className}`}
     >
-      <div className="flex items-center gap-1.5 pr-2.5 border-r border-slate-200 dark:border-slate-700 text-sm font-bold text-slate-700 dark:text-slate-300 select-none">
-        <span className="text-base">🇮🇳</span>
+      <div className="flex items-center gap-1.5 pr-2.5 border-r border-slate-300 dark:border-slate-600 font-semibold select-none">
         <span>+91</span>
       </div>
       <input

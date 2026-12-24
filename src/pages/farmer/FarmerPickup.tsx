@@ -1,12 +1,14 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Clock, MapPin, Truck } from 'lucide-react';
+import { Truck } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { CallButton } from '../../components/call/CallButton';
 import { EmptyState } from '../../components/common/EmptyState';
 import { ErrorState } from '../../components/common/ErrorState';
 import { LiveMap } from '../../components/map/LiveMap';
+import { TripScene } from '../../components/road/TripScene';
 import { useFarmerPickup } from '../../features/listings/hooks';
+import { useTripRoad } from '../../features/tracking/hooks';
 import { calculateDistanceKm } from '../../lib/geo';
 import { useChannel } from '../../lib/realtime/useChannel';
 import { Trip } from '../../types';
@@ -21,6 +23,9 @@ export const FarmerPickup: React.FC = () => {
   useChannel(pickup ? `trip:${pickup.trip_id}` : null, (msg) => {
     if (msg.event === 'location' && msg.data?.location) setDemoLocation(msg.data.location);
   });
+
+  const vehicleNow = demoLocation ?? pickup?.driver_location;
+  const { road, isRoad, kmLeft } = useTripRoad(pickup?.trip_id, vehicleNow, pickup?.trip_status === 'STARTED');
 
   if (isLoading) return <div className="p-8 text-center text-slate-500">{t('common.loading')}</div>;
 
@@ -40,10 +45,12 @@ export const FarmerPickup: React.FC = () => {
     );
   }
 
-  const vehicle = demoLocation ?? pickup.driver_location;
+  const vehicle = vehicleNow;
   const onTheWay = pickup.trip_status === 'STARTED';
   const arrived = pickup.status === 'ARRIVED' || pickup.status === 'IN_PROGRESS';
-  const distance = vehicle && pickup.location ? calculateDistanceKm(vehicle, pickup.location) : null;
+  const distance = kmLeft ?? (vehicle && pickup.location ? calculateDistanceKm(vehicle, pickup.location) : null);
+  // The lorry in the picture is out of sight at 8 km and stands at the gate when it has arrived
+  const away = arrived ? 0 : onTheWay && distance != null ? Math.min(1, 0.12 + distance / 8) : 1;
 
   const status = arrived
     ? isKn ? 'ವಾಹನ ನಿಮ್ಮ ತೋಟದಲ್ಲಿದೆ' : 'The vehicle is at your farm'
@@ -63,15 +70,19 @@ export const FarmerPickup: React.FC = () => {
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 className="text-xl sm:text-2xl font-black">{status}</h2>
-        {pickup.eta && (
-          <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-emerald-50 text-emerald-800 border border-emerald-200 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-800 font-bold text-sm">
-            <Clock className="h-4 w-4" />
-            {isKn ? 'ಅಂದಾಜು ಸಮಯ' : 'Expected'} {pickup.eta}
-          </span>
-        )}
-      </div>
+      <section className="-mx-4 -mt-4 overflow-hidden bg-primary text-white sm:mx-0 sm:mt-0 sm:rounded-2xl">
+        <TripScene moving={onTheWay && !arrived} km={distance} away={away} loaded={false} className="h-48 sm:h-60" />
+        <div className="border-t-8 border-trim p-5">
+          <h2>{status}</h2>
+          <p className="mt-1 text-lg text-blue-100" aria-live="polite">
+            {[
+              pickup.eta && `${isKn ? 'ಅಂದಾಜು ಸಮಯ' : 'Expected'} ${pickup.eta}`,
+              onTheWay && !arrived && distance != null && (isKn ? `${distance.toFixed(1)} ಕಿ.ಮೀ. ದೂರ` : `${distance.toFixed(1)} km away${kmLeft == null ? ' in a straight line' : ''}`),
+              !arrived && before,
+            ].filter(Boolean).join(' · ')}
+          </p>
+        </div>
+      </section>
 
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_360px] lg:items-start">
         <div className="rounded-3xl overflow-hidden border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900">
@@ -82,6 +93,8 @@ export const FarmerPickup: React.FC = () => {
               vehicles={vehicle ? [{ id: pickup.trip_id, name: pickup.driver.name ?? undefined, location: vehicle, speed_kmh: vehicle.speed_kmh }] : []}
               stops={[{ id: 'farm', type: 'PICKUP', name: isKn ? 'ನಿಮ್ಮ ತೋಟ' : 'Your farm', location: pickup.location, status: pickup.status }]}
               highlightId="farm"
+              routePolyline={onTheWay && !arrived ? road : undefined}
+              routeIsRoad={isRoad}
               className="h-72 sm:h-96 lg:h-[calc(100vh-220px)] lg:min-h-[420px] w-full"
             />
           ) : (
@@ -109,15 +122,13 @@ export const FarmerPickup: React.FC = () => {
               size="lg"
               className="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-black"
             />
-            <p className="text-sm font-semibold text-slate-700 dark:text-slate-300 flex items-start gap-2">
-              <MapPin className="h-4 w-4 mt-0.5 shrink-0 text-emerald-600" />
-              <span>
-                {!arrived && before}
-                {!arrived && distance != null && ` · ${distance.toFixed(1)} km ${isKn ? 'ದೂರ (ನೇರ)' : 'away in a straight line'}`}
-                {!arrived && onTheWay && !vehicle && (isKn ? ' · ವಾಹನದ ಸ್ಥಳ ಇನ್ನೂ ಸಿಕ್ಕಿಲ್ಲ' : ' · vehicle position not received yet')}
-                {arrived && (isKn ? 'ತೂಕವನ್ನು ನೀವೇ ನೋಡಿ ಖಚಿತಪಡಿಸಿ.' : 'Watch the scale and confirm the weight with the driver.')}
-              </span>
-            </p>
+            {(arrived || (onTheWay && !vehicle)) && (
+              <p className="text-sm font-semibold">
+                {arrived
+                  ? isKn ? 'ತೂಕವನ್ನು ನೀವೇ ನೋಡಿ ಖಚಿತಪಡಿಸಿ.' : 'Watch the scale and confirm the weight with the driver.'
+                  : isKn ? 'ವಾಹನದ ಸ್ಥಳ ಇನ್ನೂ ಸಿಕ್ಕಿಲ್ಲ.' : 'Vehicle position not received yet.'}
+              </p>
+            )}
           </div>
 
           <dl className="p-4 rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-sm space-y-2">

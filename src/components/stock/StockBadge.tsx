@@ -17,19 +17,19 @@ export const StockBadge: React.FC<StockBadgeProps> = ({
 
   const config = {
     OUT: {
-      icon: '🔴',
+      dot: 'bg-red-600',
       label: t('stock.OUT'),
       bg: 'bg-red-50 text-red-700 border-red-200 dark:bg-red-950 dark:text-red-300 dark:border-red-900',
     },
     LOW: {
-      icon: '🟡',
+      dot: 'bg-amber-400',
       label: t('stock.LOW'),
       bg: 'bg-amber-50 text-amber-800 border-amber-200 dark:bg-amber-950 dark:text-amber-300 dark:border-amber-900',
     },
     SUFFICIENT: {
-      icon: '🟢',
+      dot: 'bg-green-600',
       label: t('stock.SUFFICIENT'),
-      bg: 'bg-emerald-50 text-emerald-800 border-emerald-200 dark:bg-emerald-950 dark:text-emerald-300 dark:border-emerald-900',
+      bg: 'bg-green-50 text-green-800 border-green-200 dark:bg-green-950 dark:text-green-300 dark:border-green-900',
     },
   }[status];
 
@@ -39,7 +39,7 @@ export const StockBadge: React.FC<StockBadgeProps> = ({
         size === 'sm' ? 'px-2 py-0.5 text-xs' : 'px-3 py-1 text-xs sm:text-sm'
       } ${config.bg} ${className}`}
     >
-      <span>{config.icon}</span>
+      <span className={`h-2.5 w-2.5 shrink-0 rounded-full ${config.dot}`} />
       <span>{config.label}</span>
     </span>
   );

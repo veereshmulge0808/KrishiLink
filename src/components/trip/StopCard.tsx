@@ -1,114 +1,73 @@
 import React from 'react';
-import { clickable } from '../../lib/clickable';
-import { TripStop } from '../../types';
-import { Navigation } from 'lucide-react';
-import { CallButton } from '../call/CallButton';
+import { Check, ChevronRight, Navigation } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import { TripStop } from '../../types';
+import { CallButton } from '../call/CallButton';
 
 interface StopCardProps {
   stop: TripStop;
   isCurrent?: boolean;
+  /** Road left to this stop, shown on the next stop */
+  kmLeft?: number | null;
   onSelect?: () => void;
-  className?: string;
 }
 
-export const StopCard: React.FC<StopCardProps> = ({
-  stop,
-  isCurrent = false,
-  onSelect,
-  className = '',
-}) => {
-  const { t } = useTranslation();
+const KINDS = {
+  PICKUP: { en: 'Collect from farmer', kn: 'ರೈತರಿಂದ ಸಂಗ್ರಹ' },
+  DELIVERY: { en: 'Deliver to buyer', kn: 'ಖರೀದಿದಾರರಿಗೆ ಡೆಲಿವರಿ' },
+  HUB: { en: 'Hub', kn: 'ಹಬ್' },
+};
 
-  const typeConfig = {
-    PICKUP: {
-      badge: '🌾 Farmer Pickup',
-      color: 'border-l-emerald-600',
-    },
-    DELIVERY: {
-      badge: '🏢 Buyer Delivery',
-      color: 'border-l-blue-600',
-    },
-    HUB: {
-      badge: '🏬 Hub',
-      color: 'border-l-purple-600',
-    },
-  }[stop.type];
-
+/** One stop on the way. The next one is painted yellow and carries the buttons. */
+export const StopCard: React.FC<StopCardProps> = ({ stop, isCurrent = false, kmLeft, onSelect }) => {
+  const { t, i18n } = useTranslation();
+  const isKn = i18n.language === 'kn';
+  const done = stop.status === 'COMPLETED';
+  const skipped = stop.status === 'SKIPPED';
+  const kg = stop.receipt_lines?.reduce((sum, line) => sum + line.kg_received, 0) || stop.actual_kg || stop.expected_kg;
   // Without a pinned location, search for the written address.
   const target = stop.location ? `${stop.location.lat},${stop.location.lng}` : stop.address;
+  const quiet = isCurrent ? 'text-ink' : 'text-slate-600 dark:text-slate-300';
 
   return (
-    <div
-      {...clickable(onSelect)}
-      className={`${onSelect ? 'cursor-pointer ' : ''}rounded-2xl border bg-white p-4 transition-all shadow-sm dark:bg-slate-900 border-l-4 ${typeConfig.color} ${
-        isCurrent
-          ? 'ring-2 ring-primary border-slate-200 dark:border-slate-700 bg-primary-50/20'
-          : 'border-slate-200 dark:border-slate-800'
-      } ${className}`}
-    >
-      <div className="flex items-start justify-between gap-2">
-        <div className="flex items-start gap-3">
-          <div className="flex h-8 w-8 items-center justify-center rounded-full bg-slate-100 dark:bg-slate-800 text-sm font-black text-slate-800 dark:text-slate-100">
-            {stop.seq}
-          </div>
-          <div>
-            <div className="flex items-center gap-2">
-              <span className="text-xs font-bold text-slate-500 uppercase tracking-wide">
-                {typeConfig.badge}
-              </span>
-              {stop.status === 'COMPLETED' && (
-                <span className="text-xs px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-bold">
-                  ✓ Done
-                </span>
-              )}
-              {stop.status === 'SKIPPED' && (
-                <span className="text-xs px-2 py-0.5 rounded-full bg-amber-100 text-amber-900 font-bold">Skipped</span>
-              )}
-            </div>
-            <h4 className="text-base font-bold text-slate-900 dark:text-white mt-0.5">
-              {stop.name}
-            </h4>
-            <p className="text-xs text-slate-500 line-clamp-1">{stop.address}</p>
-          </div>
+    <article className={`rounded-2xl p-4 ${isCurrent ? 'bg-sign-400 text-ink' : 'border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900'}`}>
+      <div className="flex items-start gap-3">
+        <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-lg font-bold ${done ? 'stamp bg-green-600 text-white' : isCurrent ? 'bg-ink text-white' : 'border-2 border-slate-400'}`}>
+          {done ? <Check className="h-5 w-5" aria-label={isKn ? 'ಮುಗಿದಿದೆ' : 'Done'} /> : stop.seq}
+        </span>
+        <div className="min-w-0 flex-1">
+          <h3 className="text-lg font-semibold leading-tight">
+            {onSelect ? <button type="button" onClick={onSelect} className="min-h-[36px] text-left hover:underline">{stop.name}</button> : stop.name}
+          </h3>
+          <p className={`text-sm ${quiet}`}>{isKn ? KINDS[stop.type].kn : KINDS[stop.type].en}{skipped && (isKn ? ', ಬಿಡಲಾಗಿದೆ' : ', skipped')}</p>
+          {!done && <p className={`text-sm ${quiet}`}>{stop.address}</p>}
         </div>
-
-        {/* Expected payload */}
-        <div className="text-right shrink-0">
-          <p className="text-sm font-black text-slate-900 dark:text-white">
-            {stop.receipt_lines?.reduce((sum, line) => sum + line.kg_received, 0) || stop.actual_kg || stop.expected_kg} kg
-          </p>
-          {stop.eta && (
-            <p className="text-xs font-bold text-emerald-600">ETA {stop.eta}</p>
-          )}
+        <div className="shrink-0 text-right">
+          <p className="text-lg font-bold tabular-nums">{kg} kg</p>
+          {isCurrent && kmLeft != null
+            ? <p className="font-medium tabular-nums">{kmLeft.toFixed(kmLeft < 10 ? 1 : 0)} km</p>
+            : stop.eta && <p className={`text-sm ${quiet}`}>{stop.eta}</p>}
         </div>
       </div>
-
-      {/* Action buttons bar */}
-      <div className="mt-3.5 flex items-center justify-between gap-2 pt-3 border-t border-slate-100 dark:border-slate-800">
-        <div className="flex items-center gap-2">
+      {isCurrent && (
+        <div className="mt-3 flex flex-wrap gap-2">
           {target && (
             <a
               href={`https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(target)}`}
               target="_blank"
               rel="noreferrer"
-              onClick={(event) => event.stopPropagation()}
-              className="inline-flex items-center min-h-[44px] rounded-lg border border-slate-200 dark:border-slate-700 px-3 text-sm font-semibold hover:bg-slate-50 dark:hover:bg-slate-800"
+              className="inline-flex min-h-[48px] flex-1 items-center justify-center gap-2 rounded-lg bg-ink px-4 font-semibold text-white hover:bg-slate-700"
             >
-              <Navigation className="h-4 w-4 mr-1.5 text-blue-600" />
+              <Navigation className="h-5 w-5" />
               {t('common.navigate')}
             </a>
           )}
-
-          <CallButton size="sm" variant="outline" name={stop.name} phone={stop.phone} />
+          <CallButton variant="outline" name={stop.name} phone={stop.phone} className="h-12 flex-1" />
+          {onSelect && (
+            <button type="button" onClick={onSelect} aria-label={isKn ? 'ನಿಲುಗಡೆ ತೆರೆಯಿರಿ' : 'Open this stop'} className="flex h-12 w-12 items-center justify-center rounded-lg border-2 border-ink hover:bg-sign-300"><ChevronRight className="h-6 w-6" /></button>
+          )}
         </div>
-
-        {stop.distance_km && (
-          <span className="text-xs text-slate-400 font-medium">
-            {stop.distance_km} km
-          </span>
-        )}
-      </div>
-    </div>
+      )}
+    </article>
   );
 };

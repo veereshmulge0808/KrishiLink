@@ -35,7 +35,7 @@ export function DialogTitle({
 }: React.HTMLAttributes<HTMLHeadingElement>) {
   return (
     <h2
-      className={cn('text-xl font-bold tracking-tight text-slate-900 dark:text-white', className)}
+      className={cn('text-xl font-bold text-slate-900 dark:text-white', className)}
       {...props}
     />
   );

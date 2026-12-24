@@ -12,7 +12,7 @@ class Payment(Base):
     __tablename__ = "payments"
 
     id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
-    party_id: Mapped[uuid.UUID] = mapped_column(Uuid, ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    party_id: Mapped[uuid.UUID] = mapped_column(Uuid, ForeignKey("users.id", ondelete="RESTRICT"), nullable=False, index=True)
     direction: Mapped[PaymentDirection] = mapped_column(database_enum(PaymentDirection, "payment_direction"), nullable=False)
     amount: Mapped[int] = mapped_column(BigInteger, nullable=False)  # paise
     status: Mapped[PaymentStatus] = mapped_column(database_enum(PaymentStatus, "payment_status"), default=PaymentStatus.PENDING, nullable=False)
@@ -31,7 +31,7 @@ class Settlement(Base):
     )
 
     id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
-    farmer_id: Mapped[uuid.UUID] = mapped_column(Uuid, ForeignKey("farmers.user_id", ondelete="CASCADE"), nullable=False, index=True)
+    farmer_id: Mapped[uuid.UUID] = mapped_column(Uuid, ForeignKey("farmers.user_id", ondelete="RESTRICT"), nullable=False, index=True)
     settle_date: Mapped[date] = mapped_column(Date, nullable=False, index=True)
     accepted_kg: Mapped[float] = mapped_column(Numeric(10, 2), nullable=False)
     gross: Mapped[int] = mapped_column(BigInteger, nullable=False)  # paise

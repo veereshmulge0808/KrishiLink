@@ -14,6 +14,7 @@ from app.models.crop import Crop
 from app.models.hub import Hub
 from app.models.stock import StockLedger
 from app.models.payment import Payment
+from app.models.platform import AuditLog
 from app.models.enums import OrderStatus, PaymentDirection, PaymentMode, PaymentStatus, LedgerReason, StopStatus, TripStatus, UserRole
 from app.models.trip import Trip, TripStop
 from app.models.user import User
@@ -23,6 +24,8 @@ from app.services.audit_service import audit
 from app.services.pricing_service import quoted_prices
 from app.services.settings_service import get_setting, get_time_setting
 from app.core.exceptions import NotFoundException, OutOfStockException, CutoffPassedException, KrishiLinkException, ForbiddenException, BusinessRuleException, ConflictException
+
+MAX_WRONG_DELIVERY_CODES = 5
 
 
 def get_locked_price_paise(db: Session, crop: Crop, today: date) -> int:
@@ -197,6 +200,59 @@ def _delivery_code_hash(code: str) -> str:
     return hmac.new(settings.SECRET_KEY.encode(), code.encode(), hashlib.sha256).hexdigest()
 
 
+def _wrong_codes(db: Session, order: Order) -> int:
+    """Wrong delivery codes entered since the buyer last asked for a new one."""
+    rows = db.query(AuditLog.id).filter(AuditLog.entity == "order", AuditLog.entity_id == order.id)
+    renewed = rows.filter(AuditLog.action == "order.new_code").order_by(AuditLog.id.desc()).limit(1).scalar() or 0
+    return rows.filter(AuditLog.action == "order.wrong_code", AuditLog.id > renewed).count()
+
+
+def _check_delivery_code(db: Session, order: Order, actor: User, code: str) -> None:
+    locked = "Too many wrong codes. Ask the buyer to get a new code on their order page"
+    wrong = _wrong_codes(db, order)
+    if wrong >= MAX_WRONG_DELIVERY_CODES:
+        raise ConflictException(locked)
+    if order.delivery_code_hash and hmac.compare_digest(order.delivery_code_hash, _delivery_code_hash(code)):
+        return
+    audit(db, actor, "order.wrong_code", "order", order.id)
+    db.commit()  # keep the count although this request fails
+    left = MAX_WRONG_DELIVERY_CODES - wrong - 1
+    if left == 0:
+        raise ConflictException(locked)
+    raise BusinessRuleException(f"This delivery code is wrong. {left} {'try' if left == 1 else 'tries'} left")
+
+
+def _refund(db: Session, order: Order, amount: int) -> None:
+    """Money to give back to the buyer. It stays PENDING until it has been sent."""
+    db.add(Payment(party_id=order.buyer_id, direction=PaymentDirection.OUT, amount=amount,
+                   status=PaymentStatus.PENDING, order_id=order.id))
+
+
+def _bill_accepted_kg(db: Session, order: Order, actor: User) -> None:
+    """The buyer pays only for the kg they accepted, and for the same share of the delivery fee."""
+    sent = sum(float(item.confirmed_kg if item.confirmed_kg is not None else item.qty_kg) for item in order.items)
+    accepted = sum(float(item.delivered_kg) for item in order.items)
+    if accepted >= sent - 1e-6:
+        return
+    before = {"total": order.total}
+    order.subtotal = sum(int(round((item.price_per_kg_locked or 0) * float(item.delivered_kg))) for item in order.items)
+    order.delivery_fee = int(round((order.delivery_fee or 0) * accepted / sent))
+    order.total = order.subtotal + order.delivery_fee
+
+    refund = 0
+    for payment in db.query(Payment).filter_by(order_id=order.id, direction=PaymentDirection.IN).all():
+        if payment.status == PaymentStatus.SUCCESS:
+            refund += max(0, payment.amount - order.total)
+        elif payment.status == PaymentStatus.PENDING:
+            payment.amount = order.total
+            if order.total == 0:
+                payment.status = PaymentStatus.FAILED  # nothing accepted, so nothing to pay
+    if refund:
+        _refund(db, order, refund)
+    audit(db, actor, "order.bill_accepted", "order", order.id, before,
+          {"total": order.total, "accepted_kg": accepted, "refund": refund})
+
+
 def confirm_order_delivery(
     db: Session,
     *,
@@ -217,8 +273,7 @@ def confirm_order_delivery(
             raise ForbiddenException("Driver is not assigned to this delivery")
     elif order.status != OrderStatus.OUT_FOR_DELIVERY:
         raise ConflictException("Delivery confirmation is only available once the order is out for delivery")
-    if not order.delivery_code_hash or not hmac.compare_digest(order.delivery_code_hash, _delivery_code_hash(otp)):
-        raise BusinessRuleException("Delivery verification code is invalid or unavailable")
+    _check_delivery_code(db, order, actor, otp)
     if not items:
         raise BusinessRuleException("Verified delivered quantities are required")
 
@@ -252,6 +307,7 @@ def confirm_order_delivery(
             order_line.delivered_kg = line.received_kg
             order_line.rejected_kg = line.rejected_kg
             order_line.reject_reason = line.reason
+        _bill_accepted_kg(db, order, actor)
         order.status = OrderStatus.DELIVERED
     if trip_stop is not None and trip_stop.status != StopStatus.COMPLETED:
         if actor.role == UserRole.DRIVER and trip_stop.status not in (StopStatus.ARRIVED, StopStatus.IN_PROGRESS):
@@ -263,12 +319,17 @@ def confirm_order_delivery(
     return order
 
 
-def renew_delivery_code(db: Session, order: Order) -> str:
-    """Give the buyer a new code. Only its hash is stored, so an old code cannot be shown again."""
+def renew_delivery_code(db: Session, order: Order, actor: User) -> str:
+    """
+    Give the buyer a new code, which also unlocks a delivery after too many wrong codes.
+
+    Only the hash is stored, so an old code cannot be shown again.
+    """
     if order.status in (OrderStatus.DELIVERED, OrderStatus.CANCELLED):
         raise ConflictException("This order no longer needs a delivery code")
     code = _new_delivery_code()
     order.delivery_code_hash = _delivery_code_hash(code)
+    audit(db, actor, "order.new_code", "order", order.id)
     db.commit()
     return code
 
@@ -333,8 +394,7 @@ def cancel_order(db: Session, order: Order, actor: User) -> Order:
         if payment.status == PaymentStatus.PENDING:
             payment.status = PaymentStatus.FAILED
         elif payment.status == PaymentStatus.SUCCESS:
-            db.add(Payment(party_id=order.buyer_id, direction=PaymentDirection.OUT, amount=payment.amount,
-                           status=PaymentStatus.PENDING, order_id=order.id))  # refund still to be sent
+            _refund(db, order, payment.amount)
     audit(db, actor, "order.cancel", "order", order.id, {"status": order.status}, {"status": "CANCELLED"})
     order.status = OrderStatus.CANCELLED
     db.commit()

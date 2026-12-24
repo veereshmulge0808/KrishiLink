@@ -41,7 +41,7 @@ export const DriverTrips: React.FC = () => {
             onClick={() => setDuty.mutate(!profile.on_duty)}
             className="flex items-center gap-3 min-h-[44px] px-4 rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 font-bold text-sm"
           >
-            <span className={`relative h-6 w-11 rounded-full transition-colors ${profile.on_duty ? 'bg-emerald-600' : 'bg-slate-300 dark:bg-slate-600'}`}>
+            <span className={`relative h-6 w-11 rounded-full transition-colors ${profile.on_duty ? 'bg-green-600' : 'bg-slate-300 dark:bg-slate-600'}`}>
               <span className={`absolute top-0.5 h-5 w-5 rounded-full bg-white transition-all ${profile.on_duty ? 'left-[22px]' : 'left-0.5'}`} />
             </span>
             {profile.on_duty ? (isKn ? 'ಕೆಲಸದಲ್ಲಿದ್ದೇನೆ' : 'On duty') : isKn ? 'ಕೆಲಸದಲ್ಲಿಲ್ಲ' : 'Off duty'}
@@ -84,7 +84,7 @@ export const DriverTrips: React.FC = () => {
 
                 <p className="font-bold">
                   {trip.stops.length} {isKn ? 'ನಿಲುಗಡೆ' : trip.stops.length === 1 ? 'stop' : 'stops'} · {trip.total_planned_kg} kg
-                  {done > 0 && <span className="text-emerald-700 dark:text-emerald-400"> · {done} {isKn ? 'ಮುಗಿದಿದೆ' : 'done'}</span>}
+                  {done > 0 && <span className="text-green-700 dark:text-green-400"> · {done} {isKn ? 'ಮುಗಿದಿದೆ' : 'done'}</span>}
                 </p>
 
                 <ol className="text-sm space-y-1.5">

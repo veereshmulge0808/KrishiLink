@@ -9,9 +9,9 @@ export const STOCK_STATUS = {
 } as const;
 
 export const STOCK_COLORS = {
-  OUT: '#DC2626', // Red
-  LOW: '#F59E0B', // Amber
-  SUFFICIENT: '#16A34A', // Green
+  OUT: '#c51d1a',
+  LOW: '#ffc20e',
+  SUFFICIENT: '#2b7f31',
 } as const;
 
 export const STOCK_LABELS = {

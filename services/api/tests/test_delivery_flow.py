@@ -1,4 +1,5 @@
 """The whole order journey over HTTP: price, order, payment, stock, dispatch, delivery, payout."""
+import uuid
 from datetime import date, datetime, timedelta, timezone
 
 import pytest
@@ -7,7 +8,7 @@ from fastapi.testclient import TestClient
 from app.core.clock import ist_today
 from app.database import get_db
 from app.main import app
-from app.models.enums import LedgerReason
+from app.models.enums import LedgerReason, PaymentDirection, PaymentStatus
 from app.models.payment import Payment
 from app.models.platform import AuditLog
 from app.models.stock import StockLedger
@@ -101,7 +102,12 @@ def test_order_is_paid_allocated_dispatched_and_delivered(api, who, seed_data, d
     done = api.post(f"{stop}/deliver", headers=who["driver"], json={"otp": code, "items": report})
     assert done.status_code == 200 and done.json()["status"] == "COMPLETED"
     assert api.post(f"{path}/return", headers=who["driver"]).json()["status"] == "RETURNED"
-    assert api.get(f"{API}/orders/history/{order['id']}", headers=who["buyer"]).json()["status"] == "DELIVERED"
+    # 1 kg went back: Rs 26 plus its Rs 1.50 of the delivery fee
+    seen = api.get(f"{API}/orders/history/{order['id']}", headers=who["buyer"]).json()
+    assert (seen["status"], seen["subtotal"], seen["delivery_fee"], seen["total"]) == ("DELIVERED", 75400, 4350, 79750)
+    assert (seen["payment_status"], seen["refund"], seen["refund_sent"]) == ("SUCCESS", 2750, False)
+    alerts = api.get(f"{API}/admin/alerts", headers=who["admin"]).json()["items"]
+    assert any("27.50" in alert["message"] and "did not accept" in alert["message"] for alert in alerts)
     assert api.get(f"{API}/admin/overview", headers=who["admin"]).json()["deliveries_measured"] == 1
     assert {row.action for row in db_session.query(AuditLog)} >= {"order.allocate"}
 
@@ -324,3 +330,97 @@ def test_the_team_can_record_an_arrival_without_gps(api, who, seed_data, db_sess
     assert api.post(f"{API}/trips/{trip}/stops/{stop}/arrive", headers=who["admin"], json=body).status_code >= 400
     body["override_reason"] = "No signal, confirmed by phone"
     assert api.post(f"{API}/trips/{trip}/stops/{stop}/arrive", headers=who["admin"], json=body).json()["status"] == "ARRIVED"
+
+
+def test_delivery_code_locks_after_five_wrong_tries(api, who, seed_data, db_session):
+    stock(db_session, seed_data, 100)
+    order = place_order(api, who, seed_data)
+    allocate(api, who, seed_data, order["id"], 40)
+    trip = dispatch(api, who, seed_data, order["id"]).json()
+    for step in ("acknowledge", "start"):
+        api.post(f"{API}/trips/{trip['id']}/{step}", headers=who["driver"])
+    stop = f"{API}/trips/{trip['id']}/stops/{trip['stops'][0]['id']}"
+    api.post(f"{stop}/arrive", headers=who["driver"], json={"lat": 12.95, "lng": 77.6})
+
+    def deliver(code):
+        return api.post(f"{stop}/deliver", headers=who["driver"], json={
+            "otp": code, "items": [{"crop_id": str(seed_data["tomato"].id), "received_kg": 40}]})
+
+    code = order["delivery_code"]
+    wrong = "0000" if code != "0000" else "1111"
+    tries = [deliver(wrong) for _ in range(5)]
+    assert [response.status_code for response in tries] == [422] * 4 + [409]
+    assert "1 try left" in tries[3].text
+    assert deliver(code).status_code == 409  # locked, even with the right code
+
+    code = api.post(f"{API}/orders/{order['id']}/delivery-code", headers=who["buyer"]).json()["delivery_code"]
+    assert deliver(code).json()["status"] == "COMPLETED"
+
+
+def test_checkout_is_the_only_way_to_order_and_never_orders_twice(api, who, seed_data, db_session):
+    line = {"crop_id": str(seed_data["tomato"].id), "qty_kg": 20}
+    old = {"delivery_date": "2020-01-01", "delivery_hub_id": str(seed_data["main_hub"].id), "payment_mode": "CREDIT", "items": [line]}
+    assert api.post(f"{API}/orders", headers=who["buyer"], json=old).status_code == 405
+    body = {"slot": "07:00-09:00", "payment_mode": "PREPAID", "address": "12 Main Road", "items": [line]}
+    sent_twice = [api.post(f"{API}/orders/checkout", headers={**who["buyer"], "Idempotency-Key": "same-order"}, json=body).json() for _ in range(2)]
+    assert sent_twice[0]["id"] == sent_twice[1]["id"]
+    assert db_session.query(Payment).count() == 1
+
+
+@pytest.mark.parametrize("accepted,total,paid,refund", [(40, 110000, True, 0), (25, 68750, False, 0), (0, 0, False, 0), (0, 0, True, 110000)])
+def test_the_buyer_pays_only_for_accepted_kg(api, who, seed_data, db_session, accepted, total, paid, refund):
+    stock(db_session, seed_data, 100)
+    order = place_order(api, who, seed_data)
+    allocate(api, who, seed_data, order["id"], 40)
+    if not paid:
+        db_session.query(Payment).one().status = PaymentStatus.PENDING
+        db_session.commit()
+    trip = dispatch(api, who, seed_data, order["id"]).json()
+    for step in ("acknowledge", "start"):
+        api.post(f"{API}/trips/{trip['id']}/{step}", headers=who["driver"])
+    body = {"otp": order["delivery_code"], "items": [
+        {"crop_id": str(seed_data["tomato"].id), "received_kg": accepted, "rejected_kg": 40 - accepted, "reason": "Bruised"}]}
+    assert api.post(f"{API}/orders/{order['id']}/confirm-delivery", headers=who["buyer"], json=body).status_code == 200
+    seen = api.get(f"{API}/orders/history/{order['id']}", headers=who["buyer"]).json()
+    assert (seen["total"], seen["refund"]) == (total, refund)
+    owed = api.get(f"{API}/admin/receivables", headers=who["admin"]).json()["total"]
+    assert owed == (0 if paid else total)
+
+
+def test_a_refund_is_recorded_once_and_its_alert_goes_away(api, who, seed_data, db_session):
+    order = place_order(api, who, seed_data)
+    allocate(api, who, seed_data, order["id"], 40)
+    assert api.get(f"{API}/admin/refunds", headers=who["admin"]).json()["items"] == []
+    assert api.post(f"{API}/orders/{order['id']}/cancel", headers=who["buyer"]).status_code == 200
+
+    def alerts():
+        return [row["title"] for row in api.get(f"{API}/admin/alerts", headers=who["admin"]).json()["items"]]
+
+    refund = api.get(f"{API}/admin/refunds", headers=who["admin"]).json()["items"][0]
+    assert (refund["amount"], refund["sent"], refund["buyer_name"], refund["paid_with"]) == (110000, False, "Hotel Anand", "UPI123456")
+    assert "Refund due" in alerts()
+
+    send = f"{API}/admin/refunds/{refund['id']}/mark-sent"
+    assert api.get(f"{API}/admin/refunds", headers=who["buyer"]).status_code == 403
+    assert api.post(send, headers=who["buyer"], json={"reference": "UTR0001234"}).status_code == 403
+    assert api.post(send, headers=who["admin"], json={"reference": "x"}).status_code == 422
+    assert api.post(send, headers=who["admin"], json={"reference": "UTR0001234"}).json()["sent"] is True
+    assert api.post(send, headers=who["admin"], json={"reference": "UTR0005678"}).status_code == 409
+    assert "Refund due" not in alerts()
+    seen = api.get(f"{API}/orders/history/{order['id']}", headers=who["buyer"]).json()
+    assert (seen["refund"], seen["refund_sent"], seen["refund_reference"]) == (110000, True, "UTR0001234")
+    assert db_session.query(AuditLog).filter_by(action="refund.sent").count() == 1
+
+    second = place_order(api, who, seed_data)
+    allocate(api, who, seed_data, second["id"], 40, reference="UPI654321")
+    api.post(f"{API}/orders/{second['id']}/cancel", headers=who["buyer"])
+    waiting = api.get(f"{API}/admin/refunds", headers=who["admin"]).json()["items"]
+    assert [row["sent"] for row in waiting] == [False, True]
+    again = api.post(f"{API}/admin/refunds/{waiting[0]['id']}/mark-sent", headers=who["admin"], json={"reference": "UTR0001234"})
+    assert again.status_code == 409  # one reference belongs to one refund
+
+    payout = Payment(party_id=seed_data["farmer_user"].id, direction=PaymentDirection.OUT, amount=5, settlement_id=uuid.uuid4())
+    db_session.add(payout)
+    db_session.commit()
+    not_a_refund = api.post(f"{API}/admin/refunds/{payout.id}/mark-sent", headers=who["admin"], json={"reference": "UTR0009999"})
+    assert not_a_refund.status_code == 404  # farmer payouts have their own steps

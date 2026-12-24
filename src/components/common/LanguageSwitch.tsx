@@ -19,11 +19,13 @@ export const LanguageSwitch: React.FC<LanguageSwitchProps> = ({ className = '' }
   return (
     <button
       onClick={toggleLanguage}
-      className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border border-slate-200 bg-white/90 text-xs font-bold text-slate-800 shadow-sm hover:bg-slate-50 active:scale-95 transition-all dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700 select-none min-h-[38px] ${className}`}
+      className={`inline-flex min-h-[44px] items-center gap-1.5 rounded-lg border border-white/40 bg-ink/20 px-3 text-[.9375rem] font-semibold text-white hover:bg-white hover:text-ink select-none ${className}`}
       aria-label="Switch Language"
     >
-      <Languages className="h-4 w-4 text-primary" />
-      <span>{currentLang === 'kn' ? 'English' : 'ಕನ್ನಡ'}</span>
+      <Languages className="h-4 w-4" />
+      {currentLang === 'kn'
+        ? <span><span className="sm:hidden">EN</span><span className="hidden sm:inline">English</span></span>
+        : <span>ಕನ್ನಡ</span>}
     </button>
   );
 };

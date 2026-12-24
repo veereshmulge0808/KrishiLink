@@ -1,4 +1,5 @@
 import pytest
+from app.core.exceptions import ForbiddenException
 from app.models.enums import StockStatus, LedgerReason
 from app.schemas.hub import HubStockStatusUpdate, StockAdjustmentCreate
 from app.routers.hubs import (
@@ -65,3 +66,13 @@ def test_hubs_stock_matrix_and_buttons(db_session, seed_data):
         db=db_session
     )
     assert adjust_resp["new_physical_stock_kg"] == 190.0
+
+
+def test_hub_staff_can_only_change_stock_at_their_own_hub(db_session, seed_data):
+    staff, tomato = seed_data["hub_staff_user"], seed_data["tomato"]
+    change = StockAdjustmentCreate(crop_id=tomato.id, delta_kg=25, reason=LedgerReason.ADJUSTMENT)
+    with pytest.raises(ForbiddenException):
+        api_stock_adjust(id=seed_data["village_hub"].id, data=change, current_user=staff, db=db_session)
+    assert get_hub_physical_stock(db_session, seed_data["village_hub"].id, tomato.id) == 0
+    assert api_stock_adjust(id=seed_data["main_hub"].id, data=change, current_user=staff, db=db_session)["new_physical_stock_kg"] == 25
+    assert api_stock_adjust(id=seed_data["village_hub"].id, data=change, current_user=seed_data["admin_user"], db=db_session)["new_physical_stock_kg"] == 25
