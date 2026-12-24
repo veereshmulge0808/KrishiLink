@@ -28,6 +28,7 @@ router = APIRouter(prefix="", tags=["Orders"])
 def buyer_order_response(db: Session, order: Order) -> BuyerOrderResponse:
     payment = (db.query(Payment).filter_by(order_id=order.id, party_id=order.buyer_id, direction=PaymentDirection.IN)
                .order_by(Payment.created_at.desc()).first())
+    refund = db.query(Payment).filter_by(order_id=order.id, party_id=order.buyer_id, direction=PaymentDirection.OUT).first()
     window = ""
     if order.slot_start and order.slot_end:
         window = f"{order.slot_start:%H:%M}-{order.slot_end:%H:%M}"
@@ -37,6 +38,8 @@ def buyer_order_response(db: Session, order: Order) -> BuyerOrderResponse:
         slot=window,
         address=order.delivery_address or "Address not recorded",
         payment_status=payment.status if payment else PaymentStatus.PENDING,
+        refund=refund.amount if refund else 0,
+        refund_sent=refund is not None and refund.status == PaymentStatus.SUCCESS,
         location=order.buyer.location,
         payment_upi_id=get_setting(db, "payment_upi_id") or None,
     )

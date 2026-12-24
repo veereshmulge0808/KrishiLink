@@ -88,7 +88,12 @@ const OrderForm: React.FC<{ order: Order; onClose: () => void; onSaved: (message
         <span className="font-black">{formatPaiseToRupees(editable ? total : order.total)}</span>
       </p>
       {paid
-        ? <p className="text-sm text-slate-500">Paid{order.payment_reference ? `, reference ${order.payment_reference}` : ''}.</p>
+        ? (
+          <p className="text-sm text-slate-500">
+            Paid{order.payment_reference ? `, reference ${order.payment_reference}` : ''}.
+            {!!order.refund && ` ${formatPaiseToRupees(order.refund)} ${order.refund_sent ? 'was returned to the buyer' : 'must be returned to the buyer'}.`}
+          </p>
+        )
         : editable && (
           <TextField
             label="Payment reference" required minLength={6} maxLength={80} value={reference} onChange={setReference}
@@ -127,7 +132,9 @@ export const Orders: React.FC = () => {
     { header: 'Total', accessorKey: 'total', sortable: true, cell: (order) => <span className="font-bold">{formatPaiseToRupees(order.total)}</span> },
     {
       header: 'Payment', accessorKey: 'payment_status',
-      cell: (order) => (order.payment_status === 'SUCCESS' ? 'Paid' : order.status === 'CANCELLED' ? 'None' : <span className="font-semibold text-amber-700 dark:text-amber-400">Not confirmed</span>),
+      cell: (order) => (order.refund
+        ? <span className="font-semibold">{formatPaiseToRupees(order.refund)} {order.refund_sent ? 'returned' : 'to return'}</span>
+        : order.payment_status === 'SUCCESS' ? 'Paid' : order.status === 'CANCELLED' || !order.total ? 'None' : <span className="font-semibold text-amber-700 dark:text-amber-400">Not confirmed</span>),
     },
     { header: 'Status', accessorKey: 'status', sortable: true, cell: (order) => <StatusBadge status={orderStatusText(order.status).label} variant={orderStatusText(order.status).tone} /> },
     {

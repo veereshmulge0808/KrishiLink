@@ -233,6 +233,8 @@ export interface Order {
   slot: string; // e.g. "07:00-08:00"
   payment_mode: 'PREPAID' | 'CREDIT' | 'UPI';
   payment_status: 'PENDING' | 'SUCCESS' | 'FAILED' | 'REFUNDED';
+  refund?: number; // paise to give back after a cancellation or a return
+  refund_sent?: boolean;
   status: OrderStatus;
   items: OrderItem[];
   subtotal?: number; // in paise

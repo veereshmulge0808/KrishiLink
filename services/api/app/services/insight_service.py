@@ -124,8 +124,12 @@ def list_alerts(db: Session, today: date) -> list[AlertOut]:
 
     refunds = db.query(Payment).filter(
         Payment.direction == PaymentDirection.OUT, Payment.status == PaymentStatus.PENDING, Payment.order_id.isnot(None)).all()
+    cancelled = {row.id for row in db.query(Order.id).filter(
+        Order.id.in_([refund.order_id for refund in refunds]), Order.status == OrderStatus.CANCELLED)}
     for refund in refunds:
-        add("PAYMENT", "high", refund.id, "Refund due", f"Return ₹{refund.amount / 100:,.2f} for a cancelled paid order.",
+        why = "it was cancelled after payment" if refund.order_id in cancelled else "the buyer did not accept everything"
+        add("PAYMENT", "high", refund.id, "Refund due",
+            f"Return ₹{refund.amount / 100:,.2f} for order {str(refund.order_id)[:8]}: {why}.",
             refund.created_at, "order", ("Open payments", "/admin/payments"))
     unpaid = db.query(Settlement).filter(Settlement.status.in_(["DRAFT", "APPROVED"]), Settlement.settle_date < today).count()
     if unpaid:

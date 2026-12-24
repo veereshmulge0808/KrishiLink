@@ -60,7 +60,7 @@ export const Orders: React.FC = () => {
                   <span>{Math.round(kg * 100) / 100} kg</span>
                   <span>
                     {formatPaiseToRupees(order.total)}
-                    {order.payment_status !== 'SUCCESS' && order.status !== 'CANCELLED' && (
+                    {order.payment_status !== 'SUCCESS' && order.status !== 'CANCELLED' && order.total > 0 && (
                       <span className="font-semibold text-sm text-amber-700 dark:text-amber-400"> {isKn ? 'ಪಾವತಿ ಬಾಕಿ' : 'to pay'}</span>
                     )}
                   </span>

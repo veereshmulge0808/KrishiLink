@@ -1,11 +1,14 @@
 import React from 'react';
 import { IndianRupee } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
 import { formatPaiseToRupees } from '../../lib/format';
 import { Order } from '../../types';
 
 /** How to pay for an order. There is no online payment yet: the buyer pays by UPI and the team records it. */
 export const PaymentDue: React.FC<{ order: Order }> = ({ order }) => {
-  if (order.status === 'CANCELLED') return null;
+  const { t } = useTranslation();
+  const refund = order.refund ? formatPaiseToRupees(order.refund) : '';
+  if (!refund && (order.status === 'CANCELLED' || !order.total)) return null;
   const paid = order.payment_status === 'SUCCESS';
   return (
     <div className={`p-4 rounded-2xl border text-sm flex items-start gap-3 ${
@@ -14,7 +17,12 @@ export const PaymentDue: React.FC<{ order: Order }> = ({ order }) => {
         : 'bg-amber-50 border-amber-200 text-amber-900 dark:bg-amber-950/40 dark:border-amber-800 dark:text-amber-200'
     }`}>
       <IndianRupee className="h-5 w-5 shrink-0" />
-      {paid ? (
+      {refund ? (
+        <div className="space-y-1">
+          <p className="font-bold">{t(order.refund_sent ? 'buyer.refundSent' : 'buyer.refundDue', { amount: refund })}</p>
+          <p>{t(order.status === 'CANCELLED' ? 'buyer.refundCancelled' : 'buyer.refundReturned')}</p>
+        </div>
+      ) : paid ? (
         <p className="font-bold">Payment of {formatPaiseToRupees(order.total)} received</p>
       ) : (
         <div className="space-y-1">

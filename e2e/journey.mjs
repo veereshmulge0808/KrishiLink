@@ -198,6 +198,9 @@ try {
   await buyer.getByRole('button', { name: 'Show my code' }).click();
   const code = await buyer.locator('p.font-mono', { hasText: /^\d{4}$/ }).innerText();
   await done(buyer, 'buyer shows the delivery code');
+  // The kitchen sends 2 of the 40 kg back, so a twentieth of the bill is returned
+  await delivering.getByLabel('Returned').fill('2');
+  await delivering.getByLabel('Reason for return').fill('Damaged');
   await delivering.locator('main input[inputmode=numeric]').first().click();
   await delivering.keyboard.type(code);
   await done(delivering, 'driver delivers with the code');
@@ -206,6 +209,11 @@ try {
   await delivering.getByText('Trip finished').waitFor();
   await buyer.reload();
   await buyer.getByText('Delivered').first().waitFor();
+  const refund = amount(await buyer.getByText(/will be returned to you/).innerText());
+  const newTotal = amount(await buyer.locator('p', { hasText: /^Total/ }).last().innerText());
+  assert.equal(refund, Math.round(charged * 5) / 100, 'the buyer gets back the share of the returned kg');
+  assert.equal(Math.round((newTotal + refund) * 100), Math.round(charged * 100), 'bill and refund add up to what was paid');
+  await done(buyer, 'buyer sees the refund');
 
   // The farmer is paid for the accepted weight
   await admin.goto(`${SITE}/admin/payments`);

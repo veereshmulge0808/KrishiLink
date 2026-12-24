@@ -7,7 +7,7 @@ from fastapi.testclient import TestClient
 from app.core.clock import ist_today
 from app.database import get_db
 from app.main import app
-from app.models.enums import LedgerReason
+from app.models.enums import LedgerReason, PaymentStatus
 from app.models.payment import Payment
 from app.models.platform import AuditLog
 from app.models.stock import StockLedger
@@ -101,7 +101,12 @@ def test_order_is_paid_allocated_dispatched_and_delivered(api, who, seed_data, d
     done = api.post(f"{stop}/deliver", headers=who["driver"], json={"otp": code, "items": report})
     assert done.status_code == 200 and done.json()["status"] == "COMPLETED"
     assert api.post(f"{path}/return", headers=who["driver"]).json()["status"] == "RETURNED"
-    assert api.get(f"{API}/orders/history/{order['id']}", headers=who["buyer"]).json()["status"] == "DELIVERED"
+    # 1 kg went back: Rs 26 plus its Rs 1.50 of the delivery fee
+    seen = api.get(f"{API}/orders/history/{order['id']}", headers=who["buyer"]).json()
+    assert (seen["status"], seen["subtotal"], seen["delivery_fee"], seen["total"]) == ("DELIVERED", 75400, 4350, 79750)
+    assert (seen["payment_status"], seen["refund"], seen["refund_sent"]) == ("SUCCESS", 2750, False)
+    alerts = api.get(f"{API}/admin/alerts", headers=who["admin"]).json()["items"]
+    assert any("27.50" in alert["message"] and "did not accept" in alert["message"] for alert in alerts)
     assert api.get(f"{API}/admin/overview", headers=who["admin"]).json()["deliveries_measured"] == 1
     assert {row.action for row in db_session.query(AuditLog)} >= {"order.allocate"}
 
@@ -359,3 +364,23 @@ def test_checkout_is_the_only_way_to_order_and_never_orders_twice(api, who, seed
     sent_twice = [api.post(f"{API}/orders/checkout", headers={**who["buyer"], "Idempotency-Key": "same-order"}, json=body).json() for _ in range(2)]
     assert sent_twice[0]["id"] == sent_twice[1]["id"]
     assert db_session.query(Payment).count() == 1
+
+
+@pytest.mark.parametrize("accepted,total,paid,refund", [(40, 110000, True, 0), (25, 68750, False, 0), (0, 0, False, 0), (0, 0, True, 110000)])
+def test_the_buyer_pays_only_for_accepted_kg(api, who, seed_data, db_session, accepted, total, paid, refund):
+    stock(db_session, seed_data, 100)
+    order = place_order(api, who, seed_data)
+    allocate(api, who, seed_data, order["id"], 40)
+    if not paid:
+        db_session.query(Payment).one().status = PaymentStatus.PENDING
+        db_session.commit()
+    trip = dispatch(api, who, seed_data, order["id"]).json()
+    for step in ("acknowledge", "start"):
+        api.post(f"{API}/trips/{trip['id']}/{step}", headers=who["driver"])
+    body = {"otp": order["delivery_code"], "items": [
+        {"crop_id": str(seed_data["tomato"].id), "received_kg": accepted, "rejected_kg": 40 - accepted, "reason": "Bruised"}]}
+    assert api.post(f"{API}/orders/{order['id']}/confirm-delivery", headers=who["buyer"], json=body).status_code == 200
+    seen = api.get(f"{API}/orders/history/{order['id']}", headers=who["buyer"]).json()
+    assert (seen["total"], seen["refund"]) == (total, refund)
+    owed = api.get(f"{API}/admin/receivables", headers=who["admin"]).json()["total"]
+    assert owed == (0 if paid else total)

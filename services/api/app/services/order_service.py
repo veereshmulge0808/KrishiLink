@@ -222,6 +222,37 @@ def _check_delivery_code(db: Session, order: Order, actor: User, code: str) -> N
     raise BusinessRuleException(f"This delivery code is wrong. {left} {'try' if left == 1 else 'tries'} left")
 
 
+def _refund(db: Session, order: Order, amount: int) -> None:
+    """Money to give back to the buyer. It stays PENDING until it has been sent."""
+    db.add(Payment(party_id=order.buyer_id, direction=PaymentDirection.OUT, amount=amount,
+                   status=PaymentStatus.PENDING, order_id=order.id))
+
+
+def _bill_accepted_kg(db: Session, order: Order, actor: User) -> None:
+    """The buyer pays only for the kg they accepted, and for the same share of the delivery fee."""
+    sent = sum(float(item.confirmed_kg if item.confirmed_kg is not None else item.qty_kg) for item in order.items)
+    accepted = sum(float(item.delivered_kg) for item in order.items)
+    if accepted >= sent - 1e-6:
+        return
+    before = {"total": order.total}
+    order.subtotal = sum(int(round((item.price_per_kg_locked or 0) * float(item.delivered_kg))) for item in order.items)
+    order.delivery_fee = int(round((order.delivery_fee or 0) * accepted / sent))
+    order.total = order.subtotal + order.delivery_fee
+
+    refund = 0
+    for payment in db.query(Payment).filter_by(order_id=order.id, direction=PaymentDirection.IN).all():
+        if payment.status == PaymentStatus.SUCCESS:
+            refund += max(0, payment.amount - order.total)
+        elif payment.status == PaymentStatus.PENDING:
+            payment.amount = order.total
+            if order.total == 0:
+                payment.status = PaymentStatus.FAILED  # nothing accepted, so nothing to pay
+    if refund:
+        _refund(db, order, refund)
+    audit(db, actor, "order.bill_accepted", "order", order.id, before,
+          {"total": order.total, "accepted_kg": accepted, "refund": refund})
+
+
 def confirm_order_delivery(
     db: Session,
     *,
@@ -276,6 +307,7 @@ def confirm_order_delivery(
             order_line.delivered_kg = line.received_kg
             order_line.rejected_kg = line.rejected_kg
             order_line.reject_reason = line.reason
+        _bill_accepted_kg(db, order, actor)
         order.status = OrderStatus.DELIVERED
     if trip_stop is not None and trip_stop.status != StopStatus.COMPLETED:
         if actor.role == UserRole.DRIVER and trip_stop.status not in (StopStatus.ARRIVED, StopStatus.IN_PROGRESS):
@@ -362,8 +394,7 @@ def cancel_order(db: Session, order: Order, actor: User) -> Order:
         if payment.status == PaymentStatus.PENDING:
             payment.status = PaymentStatus.FAILED
         elif payment.status == PaymentStatus.SUCCESS:
-            db.add(Payment(party_id=order.buyer_id, direction=PaymentDirection.OUT, amount=payment.amount,
-                           status=PaymentStatus.PENDING, order_id=order.id))  # refund still to be sent
+            _refund(db, order, payment.amount)
     audit(db, actor, "order.cancel", "order", order.id, {"status": order.status}, {"status": "CANCELLED"})
     order.status = OrderStatus.CANCELLED
     db.commit()
