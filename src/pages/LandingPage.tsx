@@ -40,6 +40,7 @@ export const LandingPage: React.FC = () => {
   const isKn = i18n.language === 'kn';
   const name = ([en, kn]: string[]) => (isKn ? kn : en);
   const [row, landed] = useSeen<HTMLUListElement>(0.6);
+  const [sign, signSeen] = useSeen<HTMLHeadingElement>(1);
   const [end, atEnd] = useSeen<HTMLDivElement>(0.6);
 
   const header = (
@@ -121,7 +122,9 @@ export const LandingPage: React.FC = () => {
 
       <section id="paint" className="bg-primary-100 px-5 py-16 sm:px-8 lg:py-24">
         <div className="mx-auto max-w-6xl">
-          <h2 className="lettered text-[clamp(2.25rem,5vw,4rem)] leading-none">{isKn ? 'ಲಾರಿಗೆ ಬಣ್ಣ ಹಚ್ಚಿ' : 'Paint the lorry'}</h2>
+          <h2 ref={sign} className={`lettered text-[clamp(2.25rem,5vw,4rem)] leading-none ${signSeen ? '' : 'opacity-0'}`}>
+            {signSeen ? <Painted text={isKn ? 'ಲಾರಿಗೆ ಬಣ್ಣ ಹಚ್ಚಿ' : 'Paint the lorry'} /> : isKn ? 'ಲಾರಿಗೆ ಬಣ್ಣ ಹಚ್ಚಿ' : 'Paint the lorry'}
+          </h2>
           <p className="mb-8 mt-4 max-w-xl text-lg">
             {isKn ? 'ನಿಮಗೆ ಇಷ್ಟವಾದ ಬಣ್ಣ ಆರಿಸಿ. ನಿಮ್ಮ ಫೋನ್‌ನಲ್ಲಿ ಇಡೀ ಆ್ಯಪ್ ಅದೇ ಬಣ್ಣಕ್ಕೆ ಬದಲಾಗುತ್ತದೆ.' : 'Pick the one you like. The whole app takes its colours, on this device only.'}
           </p>

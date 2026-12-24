@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Pause, Play } from 'lucide-react';
+import { Odometer } from '../../components/common/Odometer';
 import { EXAMPLE_ROAD, EXAMPLE_STOPS } from '../../components/road/exampleRoute';
 import { clockText } from '../../components/road/sky';
 import { prefersStill } from '../../lib/motion';
@@ -36,6 +37,9 @@ function layOut(board: Board) {
 }
 
 const COLOURS = { farm: '#83c488', hub: 'rgb(var(--sign-400))', kitchen: '#ffffff' };
+/** Crates seen from above, filled from the cab back: each stands for up to 40 kg */
+const CARGO: [number, number][] = [[14, 31], [26, 31], [14, 45], [26, 45], [14, 58], [26, 58]];
+const CARGO_KG = 40;
 const KM_PER_SECOND = 5.5;
 const REST = 1.3;
 
@@ -165,8 +169,9 @@ export const RouteBoard: React.FC<{ isKn: boolean }> = ({ isKn }) => {
           <g ref={lorry}>
             <g transform="translate(-20 -36)">
               <rect x="5" y="21" width="30" height="47" rx="2" fill="rgb(var(--trim))" stroke="#fff" strokeWidth="2.5" /><rect x="8.5" y="24.5" width="23" height="40" fill="rgb(var(--body-600))" />
-              <g fill="#e23a25"><circle cx="14" cy="31" r="4.500" /><circle cx="26" cy="45" r="4.500" /><circle cx="14" cy="58" r="4.500" /></g>
-              <g fill="#86c257"><circle cx="26" cy="31" r="4.500" /><circle cx="14" cy="45" r="4.500" /><circle cx="26" cy="58" r="4.500" /></g>
+              {CARGO.map(([x, y], i) => (
+                <circle key={i} className={`cargo ${i * CARGO_KG < EXAMPLE_STOPS[stop].load ? '' : 'cargo-off'}`} style={{ '--i': i } as React.CSSProperties} cx={x} cy={y} r="4.500" fill={(x + i) % 4 ? '#86c257' : '#e23a25'} />
+              ))}
               <path d="M7 9c0-4 3-6 7-6h12c4 0 7 2 7 6v11H7z" fill="rgb(var(--sign-400))" stroke="#fff" strokeWidth="2.5" /><path d="M10 11h20l-2 6H12z" fill="rgb(var(--body-600))" />
             </g>
           </g>
@@ -174,7 +179,7 @@ export const RouteBoard: React.FC<{ isKn: boolean }> = ({ isKn }) => {
         <dl className="flex flex-wrap items-end gap-x-6 gap-y-3 border-t-4 border-white px-4 py-4 sm:absolute sm:bottom-4 sm:right-4 sm:gap-x-8 sm:rounded-lg sm:border-4 sm:px-5">
           <div><dt className="text-sm">{isKn ? 'ಸಮಯ' : 'Time'}</dt><dd className="lettered text-[1.8rem] leading-none sm:text-4xl"><span ref={time} /></dd></div>
           <div><dt className="text-sm">{isKn ? 'ಉಳಿದ ದಾರಿ' : 'Road left'}</dt><dd className="lettered text-[1.8rem] leading-none sm:text-4xl"><span ref={km} /> km</dd></div>
-          <div><dt className="text-sm">{isKn ? 'ಲಾರಿಯಲ್ಲಿ' : 'On board'}</dt><dd className="lettered text-[1.8rem] leading-none sm:text-4xl"><span key={stop} className="tick-up">{EXAMPLE_STOPS[stop].load}</span> kg</dd></div>
+          <div><dt className="text-sm">{isKn ? 'ಲಾರಿಯಲ್ಲಿ' : 'On board'}</dt><dd className="lettered text-[1.8rem] leading-none sm:text-4xl"><Odometer>{String(EXAMPLE_STOPS[stop].load)}</Odometer> kg</dd></div>
           <button type="button" onClick={() => setPlaying(!playing)} className="flex min-h-[44px] sm:ml-2 items-center gap-2 rounded-lg bg-white px-4 font-semibold text-ink">
             {playing ? <Pause className="h-4 w-4" /> : <Play className="h-4 w-4" />}
             {playing ? (isKn ? 'ನಿಲ್ಲಿಸಿ' : 'Pause') : isKn ? 'ಮುಂದುವರಿಸಿ' : 'Play'}

@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { RefObject, useEffect, useLayoutEffect, useRef } from 'react';
 
 /** True when the person asked their device for less movement. */
 export const prefersStill = () => typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -67,4 +67,19 @@ export function useSpring(target: number, draw: (value: number) => void, stiffne
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   useEffect(() => spring.current?.to(target), [target]);
+}
+
+/** When `order` changes, the rows of a list slide to their new places instead of jumping. Rows are told apart by data-row. */
+export function useGlide(list: RefObject<HTMLElement>, order: string) {
+  const places = useRef(new Map<string, number>());
+  useLayoutEffect(() => {
+    const next = new Map<string, number>();
+    for (const row of list.current?.querySelectorAll<HTMLElement>(':scope > [data-row]') ?? []) {
+      const key = row.dataset.row!;
+      next.set(key, row.offsetTop);
+      const moved = (places.current.get(key) ?? row.offsetTop) - row.offsetTop;
+      if (moved && !prefersStill()) row.animate([{ transform: `translateY(${moved}px)` }, { transform: 'none' }], { duration: 380, delay: 90, easing: 'cubic-bezier(.3, .9, .3, 1)', fill: 'backwards' });
+    }
+    places.current = next;
+  }, [list, order]);
 }

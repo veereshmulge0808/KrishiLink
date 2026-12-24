@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { ArrowLeft, Truck } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
@@ -37,6 +37,7 @@ export const OrderTracking: React.FC = () => {
   const code = useDeliveryCode();
   const cancel = useCancelOrder();
   const [confirmingCancel, setConfirmingCancel] = useState(false);
+  const fills = useRef<number[]>([]); // when each reached step fills, in seconds after it was reached
   const [demo, setDemo] = useState<{ location: Trip['current_location']; eta?: number } | null>(null);
 
   useChannel(tracking?.trip_id ? `trip:${tracking.trip_id}` : null, (msg) => {
@@ -73,6 +74,9 @@ export const OrderTracking: React.FC = () => {
   const showCode = status !== 'DELIVERED' && status !== 'CANCELLED';
   const deliveryCode = code.data ?? tracking.delivery_otp ?? order.delivery_otp;
   const reachedSteps = STEPS.filter(({ reached }) => reached.includes(status)).length;
+  // All of them one after the other when the page opens, later only the step that is new
+  const already = fills.current.length;
+  for (let i = already; i < reachedSteps; i += 1) fills.current.push((i - already) * 0.26);
   const headline = status === 'DELIVERED'
     ? isKn ? 'ತಲುಪಿದೆ' : 'It is in your kitchen'
     : onTheWay
@@ -118,8 +122,10 @@ export const OrderTracking: React.FC = () => {
                 return (
                   <li key={label} aria-current={index === reachedSteps - 1 ? 'step' : undefined} className={done ? 'text-white' : 'text-blue-200'}>
                     <span className="flex items-center">
-                      <span className={`h-4 w-4 shrink-0 rounded-full border-2 ${done ? 'border-sign-400 bg-sign-400' : 'border-blue-200'}`} />
-                      <span className={`h-1 flex-1 ${index === STEPS.length - 1 ? 'invisible' : index < reachedSteps - 1 ? 'bg-sign-400' : 'bg-blue-400/50'}`} />
+                      <span className="h-4 w-4 shrink-0 rounded-full border-2 border-blue-200">
+                        {done && <span className="step-dot -m-0.5 block h-4 w-4 rounded-full bg-sign-400" style={{ animationDelay: `${fills.current[index] + 0.2}s` }} />}
+                      </span>
+                      <span className={`h-1 flex-1 bg-blue-400/50 ${index === STEPS.length - 1 ? 'invisible' : ''}`}>{index < reachedSteps - 1 && <span className="step-line block h-full bg-sign-400" style={{ animationDelay: `${fills.current[index + 1]}s` }} />}</span>
                     </span>
                     <span className={`mt-1.5 block pr-2 text-sm leading-tight ${done ? 'font-semibold' : ''}`}>{isKn ? kn : label}</span>
                   </li>

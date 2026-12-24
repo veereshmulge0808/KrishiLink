@@ -1,5 +1,5 @@
 import React, { forwardRef, useEffect, useId, useImperativeHandle, useLayoutEffect, useRef, useState } from 'react';
-import { Lorry } from './Lorry';
+import { CROP_FEET, Lorry } from './Lorry';
 import { skyAt } from './sky';
 import type { CropArt } from '../crop/CropIcon';
 
@@ -8,8 +8,11 @@ export interface RoadHandle {
   sky: (hour: number) => void;
   /** Moves the landscape past the lorry and turns its wheels */
   roll: (distance: number) => void;
-  /** Rocks the body on its springs */
-  rock: (bump: number, pitch: number) => void;
+  /**
+   * One frame of the lorry on its springs. The nose dips when it brakes, the load jostles, and what hangs from it
+   * swings, all from the distance rolled since the last frame. False once everything hangs still.
+   */
+  rock: (bump: number) => boolean;
   /** Where the lorry stands: 0 is its normal place, 1 is just out of sight on the right, -1 on the left */
   place: (share: number) => void;
   /** Milestone: 0 is beside the lorry's front, 1 is the right edge. Left out, it is hidden. */
@@ -26,6 +29,10 @@ const CROWN = 'c-10-8-20-6-24 2 9-3 16-3 24-2zm0 0c10-8 20-6 24 2-9-3-16-3-24-2z
 const TOWERS: [number, number, number][] = [
   [0, 58, 46], [50, 96, 34], [88, 72, 44], [136, 124, 30], [170, 84, 48], [222, 108, 36], [262, 66, 50], [316, 92, 34], [352, 60, 20],
 ];
+
+/** Stiffness of each crop's place in the load. They differ, so the crops do not hop as one block. */
+const PACKED = [150, 215, 175, 250, 195];
+const within = (value: number, most: number) => Math.max(-most, Math.min(most, value));
 
 interface RoadSceneProps {
   className?: string;
@@ -59,6 +66,10 @@ export const RoadScene = forwardRef<RoadHandle, RoadSceneProps>(({
   const svg = useRef<SVGSVGElement>(null);
   const travelled = useRef(0);
   const dust = useRef(0);
+  const ride = useRef({
+    last: 0, moved: 0, speed: 0, bump: 0, rise: 0,
+    nose: [0, 0], swing: [0, 0], crops: PACKED.map(() => [0, 0]),
+  });
   const now = useRef({ hour, place: 0, stone: null as number | null, text: '', city: 0, load: true });
   const [size, setSize] = useState({ w: TILE, h: TILE, below: 0 });
 
@@ -104,6 +115,7 @@ export const RoadScene = forwardRef<RoadHandle, RoadSceneProps>(({
     },
     roll: (distance) => {
       travelled.current += distance;
+      ride.current.moved += distance;
       dust.current += (Math.min(1, Math.abs(distance) / 1.6) - dust.current) * 0.08;
       part('dust')?.setAttribute('opacity', dust.current.toFixed(2));
       const x = travelled.current;
@@ -113,9 +125,45 @@ export const RoadScene = forwardRef<RoadHandle, RoadSceneProps>(({
       part('dashes')?.setAttribute('stroke-dashoffset', String(x % 60));
       svg.current?.querySelectorAll('[data-part="wheel"]').forEach((wheel) => wheel.setAttribute('transform', `rotate(${(x * 3.4) % 360})`));
     },
-    rock: (bump, pitch) => {
-      part('body')?.setAttribute('transform', `translate(0 ${bump}) rotate(${pitch} 110 98)`);
-      if (!bump && !pitch) part('dust')?.setAttribute('opacity', String(dust.current = 0));
+    rock: (bump) => {
+      const r = ride.current;
+      const time = performance.now();
+      const dt = Math.max(0.004, Math.min(0.033, (time - r.last) / 1000));
+      r.last = time;
+      // How hard the lorry pulls away (above 0) or brakes (below 0)
+      const speed = r.speed + (r.moved / dt - r.speed) * Math.min(1, dt * 8);
+      const pull = within((speed - r.speed) / dt / 520, 1);
+      const rise = (bump - r.bump) / dt;
+      const jolt = within((rise - r.rise) / dt, 520);
+      Object.assign(r, { moved: 0, speed, bump, rise });
+      let alive = Math.abs(speed) > 2;
+      const pushed = (state: number[], force: number, stiffness: number, damping: number) => {
+        state[1] += (force - state[0] * stiffness - state[1] * damping) * dt;
+        state[0] += state[1] * dt;
+        if (Math.abs(state[0]) > 0.03 || Math.abs(state[1]) > 0.3) alive = true;
+        return state[0];
+      };
+      const nose = pushed(r.nose, pull * -150, 95, 8);
+      const swing = pushed(r.swing, pull * 1500 + within(speed / 190, 1.5) * 330 + jolt * 0.5, 58, 2.1);
+      const crops = r.crops.map((state, i) => {
+        const lift = pushed(state, -jolt * 0.8 + within(pull, 0.6) * -60, PACKED[i], 9);
+        state[0] = Math.max(-5, Math.min(1, lift)); // the floor of the lorry stops it on the way down
+        return state[0];
+      });
+      if (!alive) {
+        [r.nose, r.swing, ...r.crops].forEach((state) => state.fill(0));
+        r.speed = 0;
+      }
+      const at = (value: number) => (alive ? value : 0).toFixed(2);
+      part('body')?.setAttribute('transform', `translate(0 ${bump.toFixed(2)}) rotate(${at(nose)} 110 98)`);
+      part('charm')?.setAttribute('transform', `rotate(${at(within(swing, 52))})`);
+      part('flap')?.setAttribute('transform', `rotate(${at(within(swing * 0.7, 40))})`);
+      svg.current?.querySelectorAll('[data-part="crop"]').forEach((crop, i) => {
+        const [x, y] = CROP_FEET[i] ?? CROP_FEET[0];
+        crop.setAttribute('transform', `translate(0 ${at(crops[i] ?? 0)}) rotate(${at((crops[i] ?? 0) * (i % 2 ? 2.4 : -2.8) - nose * 2)} ${x} ${y})`);
+      });
+      if (!bump) part('dust')?.setAttribute('opacity', String(dust.current = 0));
+      return alive;
     },
     place: (share) => {
       now.current.place = share;
@@ -145,7 +193,7 @@ export const RoadScene = forwardRef<RoadHandle, RoadSceneProps>(({
   useImperativeHandle(ref, () => ({
     sky: (time) => latest.current.sky(time),
     roll: (distance) => latest.current.roll(distance),
-    rock: (bump, pitch) => latest.current.rock(bump, pitch),
+    rock: (bump) => latest.current.rock(bump),
     place: (share) => latest.current.place(share),
     stone: (share, text) => latest.current.stone(share, text),
     city: (share) => latest.current.city(share),

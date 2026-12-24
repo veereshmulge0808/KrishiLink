@@ -68,7 +68,7 @@ export const VerifyOtp: React.FC = () => {
         </p>
 
         <form onSubmit={handleVerify} className="mt-8 space-y-6">
-          <OtpInput value={otp} onChange={setOtp} />
+          <OtpInput value={otp} onChange={setOtp} wrong={error} />
 
           {error && (
             <p className="text-xs text-red-600 font-bold">

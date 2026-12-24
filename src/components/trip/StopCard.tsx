@@ -2,6 +2,7 @@ import React from 'react';
 import { Check, ChevronRight, Navigation } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { TripStop } from '../../types';
+import { Odometer } from '../common/Odometer';
 import { CallButton } from '../call/CallButton';
 
 interface StopCardProps {
@@ -45,7 +46,7 @@ export const StopCard: React.FC<StopCardProps> = ({ stop, isCurrent = false, kmL
         <div className="shrink-0 text-right">
           <p className="text-lg font-bold tabular-nums">{kg} kg</p>
           {isCurrent && kmLeft != null
-            ? <p className="font-medium tabular-nums">{kmLeft.toFixed(kmLeft < 10 ? 1 : 0)} km</p>
+            ? <p className="font-medium tabular-nums"><Odometer>{kmLeft.toFixed(kmLeft < 10 ? 1 : 0)}</Odometer> km</p>
             : stop.eta && <p className={`text-sm ${quiet}`}>{stop.eta}</p>}
         </div>
       </div>
