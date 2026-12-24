@@ -13,6 +13,8 @@ export interface DeliveryReport {
 
 interface DeliveryFormProps {
   items: DeliveryItem[];
+  /** The last code was refused */
+  wrongCode?: boolean;
   saving?: boolean;
   onSubmit: (report: DeliveryReport) => void;
   onSkip: (reason: string) => void;
@@ -22,7 +24,7 @@ const loaded = (item: DeliveryItem) => item.confirmed_kg ?? item.qty_kg;
 const round = (kg: number) => Math.round(kg * 100) / 100;
 
 /** What the buyer accepted and returned, confirmed with the code on the buyer's screen. */
-export const DeliveryForm: React.FC<DeliveryFormProps> = ({ items, saving = false, onSubmit, onSkip }) => {
+export const DeliveryForm: React.FC<DeliveryFormProps> = ({ items, wrongCode = false, saving = false, onSubmit, onSkip }) => {
   const { i18n, t } = useTranslation();
   const isKn = i18n.language === 'kn';
   const [returned, setReturned] = useState<Record<string, { kg: number; reason: string }>>({});
@@ -102,7 +104,7 @@ export const DeliveryForm: React.FC<DeliveryFormProps> = ({ items, saving = fals
             {isKn ? 'ಖರೀದಿದಾರರ ಆರ್ಡರ್ ಪುಟದಲ್ಲಿರುವ 4 ಅಂಕಿಯ ಕೋಡ್ ಕೇಳಿ.' : 'Ask the buyer for the 4-digit code on their order screen.'}
           </p>
         </div>
-        <OtpInput value={otp} length={4} onChange={(value) => setOtp(value.replace(/\D/g, ''))} />
+        <OtpInput value={otp} length={4} wrong={wrongCode} onChange={(value) => setOtp(value.replace(/\D/g, ''))} />
         <Button
           onClick={() => onSubmit({ otp, items: report })}
           disabled={otp.length !== 4 || missingReason || saving}

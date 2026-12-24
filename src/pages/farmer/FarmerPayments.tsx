@@ -5,6 +5,7 @@ import { Slip } from '../../components/scale/Slip';
 import { Sheet } from '../../components/ui/sheet';
 import { CardSkeleton } from '../../components/common/Skeletons';
 import { EmptyState } from '../../components/common/EmptyState';
+import { Odometer } from '../../components/common/Odometer';
 import { ErrorState } from '../../components/common/ErrorState';
 import { ChevronRight } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
@@ -37,11 +38,11 @@ export const FarmerPayments: React.FC = () => {
       <dl className="grid grid-cols-2 overflow-hidden rounded-2xl md:max-w-2xl">
         <div className="bg-green-600 p-4 text-white sm:p-5">
           <dt>{isKn ? 'ನಿಮಗೆ ಸೇರಿದೆ' : 'Paid to you'}</dt>
-          <dd className="mt-1 text-[1.75rem] font-bold leading-tight tabular-nums sm:text-4xl">{formatPaiseToRupees(totalPaid)}</dd>
+          <dd className="mt-1 text-[1.75rem] font-bold leading-tight tabular-nums sm:text-4xl"><Odometer>{formatPaiseToRupees(totalPaid)}</Odometer></dd>
         </div>
         <div className="bg-sign-400 p-4 text-ink sm:p-5">
           <dt>{isKn ? 'ಬರಬೇಕಾಗಿದೆ' : 'Still to come'}</dt>
-          <dd className="mt-1 text-[1.75rem] font-bold leading-tight tabular-nums sm:text-4xl">{formatPaiseToRupees(totalDue)}</dd>
+          <dd className="mt-1 text-[1.75rem] font-bold leading-tight tabular-nums sm:text-4xl"><Odometer>{formatPaiseToRupees(totalDue)}</Odometer></dd>
         </div>
       </dl>
 
@@ -94,7 +95,10 @@ export const FarmerPayments: React.FC = () => {
             ]}
           >
             {selectedStatement.utr && (
-              <p className="border-t border-dashed border-slate-500 pt-2">{isKn ? 'ಬ್ಯಾಂಕ್ ಉಲ್ಲೇಖ (UTR)' : 'Bank reference (UTR)'} <span className="font-mono">{selectedStatement.utr}</span></p>
+              <p className="break-words border-t border-dashed border-slate-500 pt-2">{isKn ? 'ಬ್ಯಾಂಕ್ ಉಲ್ಲೇಖ (UTR)' : 'Bank reference (UTR)'} <span className="font-mono">{selectedStatement.utr}</span></p>
+            )}
+            {selectedStatement.status === 'PAID' && (
+              <p className="mt-3 text-right"><span className="paid-stamp">{t('farmer.paid')}</span></p>
             )}
           </Slip>
         )}

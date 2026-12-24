@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useRef } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { ArrowLeft, ArrowRight, Clock, Edit3, MapPin, Trash2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
@@ -10,6 +10,8 @@ import { QuantityStepper } from '../../components/crop/QuantityStepper';
 import { UnitPrice } from '../../components/crop/UnitPrice';
 import { Button } from '../../components/ui/button';
 import { useCart } from '../../features/orders/useCart';
+import { dropOut } from '../../lib/fly';
+import { useGlide } from '../../lib/motion';
 import { formatPaiseToRupees } from '../../lib/format';
 import { DELIVERY_SLOTS } from '../../lib/orderText';
 import { useCartStore } from '../../stores/cartStore';
@@ -22,6 +24,16 @@ export const Cart: React.FC = () => {
   const isKn = i18n.language === 'kn';
 
   const { address } = cart;
+  const rows = useRef<HTMLUListElement>(null);
+  useGlide(rows, cart.lines.map(({ crop }) => crop.id).join());
+  const takeOut = (id: string, delay = 0) => {
+    const line = cart.lines.find(({ crop }) => crop.id === id);
+    if (line) dropOut(rows.current?.querySelector(`[data-row="${CSS.escape(id)}"] svg`) ?? null, cropArt(line.crop.name_en, id), delay);
+  };
+  const emptyBasket = () => {
+    cart.lines.forEach(({ crop }, i) => takeOut(crop.id, i * 45));
+    clearCart();
+  };
 
   if (cart.lines.length === 0) {
     return (
@@ -43,7 +55,7 @@ export const Cart: React.FC = () => {
           <ArrowLeft className="h-4 w-4" />
           {isKn ? 'ಇನ್ನಷ್ಟು ಸೇರಿಸಿ' : 'Add more'}
         </button>
-        <button type="button" onClick={clearCart} className="min-h-[44px] flex items-center gap-1.5 text-sm font-bold text-red-600 hover:text-red-700">
+        <button type="button" onClick={emptyBasket} className="min-h-[44px] flex items-center gap-1.5 text-sm font-bold text-red-600 hover:text-red-700">
           <Trash2 className="h-4 w-4" />
           {isKn ? 'ಬುಟ್ಟಿ ಖಾಲಿ ಮಾಡಿ' : 'Empty basket'}
         </button>
@@ -58,9 +70,9 @@ export const Cart: React.FC = () => {
       </div>
 
       <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_400px] lg:items-start">
-        <ul className="rise space-y-3">
+        <ul ref={rows} className="rise relative space-y-3">
           {cart.lines.map(({ crop, qty_kg, total }, index) => (
-            <li key={crop.id} style={{ '--i': index } as React.CSSProperties} className="p-4 rounded-2xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900 flex items-center justify-between gap-3">
+            <li key={crop.id} data-row={crop.id} style={{ '--i': index } as React.CSSProperties} className="p-4 rounded-2xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900 flex items-center justify-between gap-3">
               <div className="flex items-center gap-3 min-w-0">
                 <CropIcon cropId={crop.id} name={crop.name_en} size="md" />
                 <div className="min-w-0">
@@ -70,7 +82,7 @@ export const Cart: React.FC = () => {
                 </div>
               </div>
               <div className="w-32 shrink-0">
-                <QuantityStepper value={qty_kg} min={crop.min_order_kg} step={5} unit={crop.unit} onChange={(value) => updateQty(crop.id, value)} />
+                <QuantityStepper value={qty_kg} min={crop.min_order_kg} step={5} unit={crop.unit} onChange={(value) => { if (value <= 0) takeOut(crop.id); updateQty(crop.id, value); }} />
               </div>
             </li>
           ))}
@@ -119,7 +131,7 @@ export const Cart: React.FC = () => {
             <div className="flex justify-between"><dt>{isKn ? 'ತರಕಾರಿ' : 'Produce'}</dt><dd className="font-bold">{formatPaiseToRupees(cart.produce)}</dd></div>
             <div className="flex justify-between"><dt>{isKn ? 'ಡೆಲಿವರಿ' : 'Delivery'}</dt><dd className="font-bold">{formatPaiseToRupees(cart.delivery)}</dd></div>
             <div className="pt-2 border-t border-slate-200 dark:border-slate-700 flex justify-between font-black text-base">
-              <dt>{isKn ? 'ಒಟ್ಟು' : 'Total'}</dt><dd className="text-primary">{formatPaiseToRupees(cart.total)}</dd>
+              <dt>{isKn ? 'ಒಟ್ಟು' : 'Total'}</dt><dd className="text-primary"><Odometer>{formatPaiseToRupees(cart.total)}</Odometer></dd>
             </div>
           </dl>
 

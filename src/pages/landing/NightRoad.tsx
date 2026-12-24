@@ -137,7 +137,7 @@ export const NightRoad: React.FC<NightRoadProps> = ({ isKn, header, children }) 
         const distance = driven + cruise;
         road.roll(distance);
         const pace = Math.min(1, Math.abs(distance) / Math.max(dt, 0.001) / 160);
-        road.rock((Math.sin(now / 52) * 1.1 + Math.sin(now / 131)) * pace, 0);
+        road.rock((Math.sin(now / 52) * 1.1 + Math.sin(now / 131)) * pace);
         // Milestones pass by; at the kitchen the last one stays beside the lorry
         if (rested > 0.985) {
           if (stone < 0.28) stone = 1.1;

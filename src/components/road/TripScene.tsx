@@ -4,6 +4,9 @@ import { RoadHandle, RoadScene } from './RoadScene';
 import { hourInKarnataka } from './sky';
 import type { CropArt } from '../crop/CropIcon';
 
+/** Distance the wheels roll in a second on the open road */
+const CRUISE = 190;
+
 interface TripSceneProps {
   /** Wheels turn and the landscape passes */
   moving: boolean;
@@ -27,7 +30,7 @@ interface TripSceneProps {
 export const TripScene: React.FC<TripSceneProps> = ({ moving, km, away = 0, city = 0, hour, loaded, load, maxLorry = 260, lorryShare = 0.5, sunAt, className }) => {
   const box = useRef<HTMLDivElement>(null);
   const scene = useRef<RoadHandle>(null);
-  const live = useRef({ km, away, place: Math.min(1, away) });
+  const live = useRef({ km, away, place: Math.min(1, away), speed: moving ? CRUISE : 0 });
   live.current.km = km;
   live.current.away = Math.min(1, away);
 
@@ -56,16 +59,22 @@ export const TripScene: React.FC<TripSceneProps> = ({ moving, km, away = 0, city
       s.place += (s.away - s.place) * Math.min(1, dt * 1.4);
       road.place(-s.place);
       const arriving = Math.abs(before - s.place) > 0.0004;
-      if (moving || arriving) {
-        road.roll(moving ? dt * 190 : (before - s.place) * 360);
-        road.rock(Math.sin(now / 52) * 0.9 + Math.sin(now / 131) * 0.8, 0);
-      } else road.rock(0, 0);
+      // It pulls away and brakes instead of starting and stopping dead
+      s.speed += ((moving ? CRUISE : 0) - s.speed) * Math.min(1, dt * 2.6);
+      if (!moving && s.speed < 3) s.speed = 0;
+      let swinging = false; // after a stop the load and the springs still need a moment
+      if (s.speed || arriving) {
+        const distance = s.speed ? dt * s.speed : (before - s.place) * 360;
+        road.roll(distance);
+        const pace = Math.min(1, Math.abs(distance) / dt / 90); // the bumps calm down as it slows
+        road.rock((Math.sin(now / 52) * 0.9 + Math.sin(now / 131) * 0.8) * pace);
+      } else swinging = road.rock(0);
       if (moving && label()) {
         stone -= dt * 0.32;
         if (stone < -1.6) stone = 1.15;
         road.stone(stone, stone > 1 ? label() : undefined);
       }
-      if (moving || arriving) frame = requestAnimationFrame(show);
+      if (moving || s.speed || arriving || swinging) frame = requestAnimationFrame(show);
       else frame = 0;
     };
     if (still) {

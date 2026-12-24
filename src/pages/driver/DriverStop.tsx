@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { ArrowLeft } from 'lucide-react';
+import { ArrowLeft, Check, MapPin, SkipForward } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { CallButton } from '../../components/call/CallButton';
 import { EmptyState } from '../../components/common/EmptyState';
@@ -70,6 +70,7 @@ export const DriverStop: React.FC = () => {
 
       {finished ? (
         <EmptyState
+          icon={stop.status === 'SKIPPED' ? <SkipForward className="h-8 w-8" /> : <span className="stamp flex h-16 w-16 items-center justify-center rounded-full bg-green-600 text-white"><Check className="h-9 w-9" /></span>}
           title={stop.status === 'SKIPPED' ? (isKn ? 'ಈ ನಿಲುಗಡೆ ಬಿಡಲಾಗಿದೆ' : 'This stop was skipped') : isKn ? 'ಈ ನಿಲುಗಡೆ ಮುಗಿದಿದೆ' : 'This stop is done'}
           description={stop.skipped_reason}
           actionLabel={isKn ? 'ಮುಂದುವರಿಸಿ' : 'Continue'}
@@ -77,6 +78,7 @@ export const DriverStop: React.FC = () => {
         />
       ) : !ready ? (
         <EmptyState
+          icon={<MapPin className="h-8 w-8" />}
           title={isKn ? 'ಮೊದಲು ಸ್ಥಳ ತಲುಪಿ' : 'Arrive at the stop first'}
           description={isKn ? 'ಟ್ರಿಪ್ ಪುಟದಲ್ಲಿ "ಸ್ಥಳ ತಲುಪಿದ್ದೇನೆ" ಒತ್ತಿ.' : 'Press "I have arrived" on the trip page when you get there.'}
           actionLabel={isKn ? 'ಟ್ರಿಪ್ ತೆರೆಯಿರಿ' : 'Open the trip'}
@@ -98,7 +100,7 @@ export const DriverStop: React.FC = () => {
           />
         )
       ) : (
-        <DeliveryForm items={stop.order_items ?? []} saving={saving} onSubmit={saveDelivery} onSkip={skipStop} />
+        <DeliveryForm wrongCode={/delivery code is wrong/i.test(delivery.error?.message ?? '')} items={stop.order_items ?? []} saving={saving} onSubmit={saveDelivery} onSkip={skipStop} />
       )}
     </div>
   );
