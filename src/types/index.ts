@@ -235,6 +235,7 @@ export interface Order {
   payment_status: 'PENDING' | 'SUCCESS' | 'FAILED' | 'REFUNDED';
   refund?: number; // paise to give back after a cancellation or a return
   refund_sent?: boolean;
+  refund_reference?: string | null;
   status: OrderStatus;
   items: OrderItem[];
   subtotal?: number; // in paise

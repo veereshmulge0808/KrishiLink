@@ -1,4 +1,5 @@
 """The whole order journey over HTTP: price, order, payment, stock, dispatch, delivery, payout."""
+import uuid
 from datetime import date, datetime, timedelta, timezone
 
 import pytest
@@ -7,7 +8,7 @@ from fastapi.testclient import TestClient
 from app.core.clock import ist_today
 from app.database import get_db
 from app.main import app
-from app.models.enums import LedgerReason, PaymentStatus
+from app.models.enums import LedgerReason, PaymentDirection, PaymentStatus
 from app.models.payment import Payment
 from app.models.platform import AuditLog
 from app.models.stock import StockLedger
@@ -384,3 +385,42 @@ def test_the_buyer_pays_only_for_accepted_kg(api, who, seed_data, db_session, ac
     assert (seen["total"], seen["refund"]) == (total, refund)
     owed = api.get(f"{API}/admin/receivables", headers=who["admin"]).json()["total"]
     assert owed == (0 if paid else total)
+
+
+def test_a_refund_is_recorded_once_and_its_alert_goes_away(api, who, seed_data, db_session):
+    order = place_order(api, who, seed_data)
+    allocate(api, who, seed_data, order["id"], 40)
+    assert api.get(f"{API}/admin/refunds", headers=who["admin"]).json()["items"] == []
+    assert api.post(f"{API}/orders/{order['id']}/cancel", headers=who["buyer"]).status_code == 200
+
+    def alerts():
+        return [row["title"] for row in api.get(f"{API}/admin/alerts", headers=who["admin"]).json()["items"]]
+
+    refund = api.get(f"{API}/admin/refunds", headers=who["admin"]).json()["items"][0]
+    assert (refund["amount"], refund["sent"], refund["buyer_name"], refund["paid_with"]) == (110000, False, "Hotel Anand", "UPI123456")
+    assert "Refund due" in alerts()
+
+    send = f"{API}/admin/refunds/{refund['id']}/mark-sent"
+    assert api.get(f"{API}/admin/refunds", headers=who["buyer"]).status_code == 403
+    assert api.post(send, headers=who["buyer"], json={"reference": "UTR0001234"}).status_code == 403
+    assert api.post(send, headers=who["admin"], json={"reference": "x"}).status_code == 422
+    assert api.post(send, headers=who["admin"], json={"reference": "UTR0001234"}).json()["sent"] is True
+    assert api.post(send, headers=who["admin"], json={"reference": "UTR0005678"}).status_code == 409
+    assert "Refund due" not in alerts()
+    seen = api.get(f"{API}/orders/history/{order['id']}", headers=who["buyer"]).json()
+    assert (seen["refund"], seen["refund_sent"], seen["refund_reference"]) == (110000, True, "UTR0001234")
+    assert db_session.query(AuditLog).filter_by(action="refund.sent").count() == 1
+
+    second = place_order(api, who, seed_data)
+    allocate(api, who, seed_data, second["id"], 40, reference="UPI654321")
+    api.post(f"{API}/orders/{second['id']}/cancel", headers=who["buyer"])
+    waiting = api.get(f"{API}/admin/refunds", headers=who["admin"]).json()["items"]
+    assert [row["sent"] for row in waiting] == [False, True]
+    again = api.post(f"{API}/admin/refunds/{waiting[0]['id']}/mark-sent", headers=who["admin"], json={"reference": "UTR0001234"})
+    assert again.status_code == 409  # one reference belongs to one refund
+
+    payout = Payment(party_id=seed_data["farmer_user"].id, direction=PaymentDirection.OUT, amount=5, settlement_id=uuid.uuid4())
+    db_session.add(payout)
+    db_session.commit()
+    not_a_refund = api.post(f"{API}/admin/refunds/{payout.id}/mark-sent", headers=who["admin"], json={"reference": "UTR0009999"})
+    assert not_a_refund.status_code == 404  # farmer payouts have their own steps

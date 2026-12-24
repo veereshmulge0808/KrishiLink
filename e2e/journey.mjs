@@ -227,6 +227,18 @@ try {
   await admin.getByRole('button', { name: 'Mark as paid' }).click();
   await admin.getByText(/Payment to Ramesh Gowda recorded/).waitFor();
   await done(admin, 'admin records the payout');
+
+  // The buyer gets the money for the returned kg back
+  await admin.getByRole('button', { name: 'Refund', exact: true }).click();
+  await admin.getByLabel(/Refund reference/).fill('UTR112233445566');
+  await done(admin, 'admin sends the refund');
+  await admin.getByRole('button', { name: 'Mark as sent' }).click();
+  await admin.getByText(/Refund to .+ recorded/).waitFor();
+  await admin.getByText('Every refund has been sent').waitFor();
+  await done(admin, 'refund list after sending');
+  await buyer.reload();
+  await buyer.getByText(/was returned to you/).waitFor();
+  await buyer.getByText('UTR112233445566').waitFor();
   await farmer.goto(`${SITE}/farmer/payments`);
   await farmer.getByRole('button', { name: /178 kg accepted/ }).click();
   await farmer.getByText('UTR998877665544').waitFor();

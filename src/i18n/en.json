@@ -86,6 +86,7 @@
     "ordersTitle": "Your orders",
     "refundDue": "{{amount}} will be returned to you",
     "refundSent": "{{amount}} was returned to you",
+    "refundReference": "Reference",
     "refundReturned": "You pay only for the produce you accepted.",
     "refundCancelled": "You had already paid for this cancelled order.",
     "orderId": "Order #{{id}}",

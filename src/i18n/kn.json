@@ -86,6 +86,7 @@
     "ordersTitle": "ನನ್ನ ಆರ್ಡರ್‌ಗಳು",
     "refundDue": "{{amount}} ನಿಮಗೆ ವಾಪಸ್ ಬರುತ್ತದೆ",
     "refundSent": "{{amount}} ನಿಮಗೆ ವಾಪಸ್ ಕಳುಹಿಸಲಾಗಿದೆ",
+    "refundReference": "ಉಲ್ಲೇಖ ಸಂಖ್ಯೆ",
     "refundReturned": "ನೀವು ಸ್ವೀಕರಿಸಿದ ಬೆಳೆಗೆ ಮಾತ್ರ ಹಣ.",
     "refundCancelled": "ರದ್ದಾದ ಈ ಆರ್ಡರ್‌ಗೆ ನೀವು ಮೊದಲೇ ಹಣ ಕೊಟ್ಟಿದ್ದಿರಿ.",
     "orderId": "ಆರ್ಡರ್ ಸಂಖ್ಯೆ #{{id}}",

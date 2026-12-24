@@ -40,6 +40,7 @@ def buyer_order_response(db: Session, order: Order) -> BuyerOrderResponse:
         payment_status=payment.status if payment else PaymentStatus.PENDING,
         refund=refund.amount if refund else 0,
         refund_sent=refund is not None and refund.status == PaymentStatus.SUCCESS,
+        refund_reference=refund.gateway_ref if refund else None,
         location=order.buyer.location,
         payment_upi_id=get_setting(db, "payment_upi_id") or None,
     )

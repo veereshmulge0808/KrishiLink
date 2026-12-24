@@ -21,6 +21,7 @@ export const PaymentDue: React.FC<{ order: Order }> = ({ order }) => {
         <div className="space-y-1">
           <p className="font-bold">{t(order.refund_sent ? 'buyer.refundSent' : 'buyer.refundDue', { amount: refund })}</p>
           <p>{t(order.status === 'CANCELLED' ? 'buyer.refundCancelled' : 'buyer.refundReturned')}</p>
+          {order.refund_sent && order.refund_reference && <p>{t('buyer.refundReference')}: <span className="font-mono break-all">{order.refund_reference}</span></p>}
         </div>
       ) : paid ? (
         <p className="font-bold">Payment of {formatPaiseToRupees(order.total)} received</p>

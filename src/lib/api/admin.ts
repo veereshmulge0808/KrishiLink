@@ -319,6 +319,29 @@ export async function getReceivables(): Promise<Receivables> {
   return { buckets: { '0_7': total, '8_15': 0, '16_30': 0, over_30: 0 }, total, count: mockDb.buyers.length };
 }
 
+/** Money to give back to a buyer, after a cancellation or produce that was not accepted. */
+export interface Refund {
+  id: string;
+  order_id: string;
+  amount: number; // paise
+  created_at: string;
+  buyer_name: string;
+  buyer_phone: string | null;
+  order_status: string;
+  paid_with: string | null; // reference of the buyer's own payment
+  sent: boolean;
+  reference: string | null;
+}
+
+export async function getRefunds(): Promise<Refund[]> {
+  return API_DEMO_MODE ? [] : list('/admin/refunds');
+}
+
+/** Records a refund already sent by bank or UPI. */
+export async function markRefundSent(id: string, reference: string): Promise<void> {
+  if (!API_DEMO_MODE) await requestApi(at('/admin/refunds', id, '/mark-sent'), 'POST', { reference });
+}
+
 /** Works out what each farmer is owed for one collection day. */
 export async function calculateSettlements(day: string): Promise<{ total: number }> {
   if (!API_DEMO_MODE) return requestApi(`/admin/settlements/calculate?settle_date=${encodeURIComponent(day)}`, 'POST');

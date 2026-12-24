@@ -117,6 +117,13 @@ def approve_settlement(db: Session, settlement_id: uuid.UUID, actor: User) -> Se
     return settlement
 
 
+def check_new_payout_reference(db: Session, reference: str) -> None:
+    """One bank or UPI reference belongs to one payout or refund."""
+    duplicate = db.scalar(select(Payment.id).where(Payment.gateway_ref == reference, Payment.direction == PaymentDirection.OUT))
+    if duplicate is not None:
+        raise ConflictException("This payment reference is already recorded for another payout")
+
+
 def mark_settlement_paid(db: Session, settlement_id: uuid.UUID, actor: User, reference: str) -> Settlement:
     """Record a payout that was already sent from the company's bank or UPI app."""
     settlement = db.scalar(select(Settlement).where(Settlement.id == settlement_id).with_for_update())
@@ -124,9 +131,7 @@ def mark_settlement_paid(db: Session, settlement_id: uuid.UUID, actor: User, ref
         raise NotFoundException("Settlement", settlement_id)
     if settlement.status != "APPROVED":
         raise ConflictException(f"Only APPROVED settlements can be marked paid (status={settlement.status})")
-    duplicate = db.scalar(select(Payment).where(Payment.gateway_ref == reference, Payment.direction == PaymentDirection.OUT))
-    if duplicate is not None:
-        raise ConflictException("This payment reference is already recorded for another payout")
+    check_new_payout_reference(db, reference)
     payment = db.scalar(select(Payment).where(
         Payment.settlement_id == settlement.id, Payment.status == PaymentStatus.PENDING))
     if payment is None:

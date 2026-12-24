@@ -29,6 +29,7 @@ from app.services.audit_service import audit
 from app.services.insight_service import list_alerts, operations_summary, receivables
 from app.services.order_service import allocate_order, cancel_order
 from app.services.pricing_service import crops_without_price, publish_prices
+from app.services.refund_service import list_refunds, mark_refund_sent, refund_out
 from app.services.settings_service import get_settings, validate_settings
 from app.services.settlement_service import (
     approve_settlement, calculate_settlements, mark_settlement_paid, payout_references,
@@ -68,6 +69,19 @@ def list_settlements(current_user: User = Depends(require_roles(UserRole.ADMIN, 
 def mark_settlement_record_paid(settlement_id: uuid.UUID, data: MarkPaidRequest, current_user: User = Depends(require_roles(UserRole.ADMIN)), db: Session = Depends(get_db)):
     """Record a payout already sent by bank or UPI, with its reference number."""
     return _settlement_out(mark_settlement_paid(db, settlement_id, current_user, data.reference), data.reference)
+
+
+@router.get("/refunds", response_model=dict)
+def api_refunds(_: User = Depends(require_roles(UserRole.ADMIN)), db: Session = Depends(get_db)):
+    """Money to give back to buyers, and what was already sent."""
+    items = list_refunds(db)
+    return {"items": items, "total": len(items)}
+
+
+@router.post("/refunds/{refund_id}/mark-sent", response_model=dict)
+def api_mark_refund_sent(refund_id: uuid.UUID, data: MarkPaidRequest, current_user: User = Depends(require_roles(UserRole.ADMIN)), db: Session = Depends(get_db)):
+    """Record a refund already sent by bank or UPI, with its reference number."""
+    return refund_out(db, mark_refund_sent(db, refund_id, current_user, data.reference))
 
 
 @router.get("/receivables")

@@ -82,6 +82,7 @@ class BuyerOrderResponse(OrderResponse):
     payment_status: PaymentStatus
     refund: int = 0  # paise to give back for a cancelled order or produce that was not accepted
     refund_sent: bool = False
+    refund_reference: str | None = None
     location: dict | None = None
     payment_upi_id: str | None = None
 
