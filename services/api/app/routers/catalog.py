@@ -15,6 +15,7 @@ from app.models.stock import StockLedger
 from app.models.hub import Hub
 from app.models.user import User, Farmer
 from app.models.enums import StockStatus, ListingStatus, UserRole
+from app.schemas.admin import PublishPriceItem
 from app.schemas.crop import (
     CropCreate,
     CropResponse,
@@ -28,7 +29,7 @@ from app.schemas.crop import (
 from app.core.dependencies import require_roles
 from app.core.exceptions import NotFoundException, ConflictException
 from app.services.events import publish_marketplace_event
-from app.services.pricing_service import quoted_prices
+from app.services.pricing_service import publish_prices, quoted_prices, suggest_price
 
 router = APIRouter(prefix="", tags=["Catalog & Prices"])
 
@@ -140,7 +141,12 @@ def create_crop(
     current_user: User = Depends(require_roles(UserRole.FARMER, UserRole.ADMIN, UserRole.SUPER_ADMIN)),
     db: Session = Depends(get_db),
 ):
-    """Add a crop to the shared KrishiLink catalog so farmers can post it and buyers can browse it."""
+    """
+    Add a crop to the shared catalog, so farmers can list it and buyers can see it.
+
+    A price from the team is published at once. A farmer's price is only a suggestion: buyers can
+    order the crop after the team has set its price.
+    """
     name_en = data.name_en.strip()
     slug = _slugify(name_en)
     existing = db.query(Crop).filter(or_(Crop.slug == slug, func.lower(Crop.name_en) == name_en.lower())).first()
@@ -167,21 +173,11 @@ def create_crop(
     db.flush()
 
     if data.price_low is not None and data.price_high is not None:
-        today = ist_today()
-        ref = round((data.price_low + data.price_high) / 2.0, 2)
-        for target_day in (today, today + timedelta(days=1)):
-            db.add(
-                PublishedPrice(
-                    date=target_day,
-                    crop_id=crop.id,
-                    low=round(data.price_low, 2),
-                    high=round(data.price_high, 2),
-                    reference=ref,
-                    overridden=True,
-                    override_reason="Initial indicative price provided at crop creation",
-                    published_by=current_user.id,
-                )
-            )
+        band = {"low": round(data.price_low * 100), "high": round(data.price_high * 100)}  # paise
+        if current_user.role == UserRole.FARMER:
+            suggest_price(db, current_user, crop, **band)
+        else:
+            publish_prices(db, current_user, ist_today() + timedelta(days=1), [PublishPriceItem(crop=str(crop.id), **band)])
 
     db.commit()
     db.refresh(crop)

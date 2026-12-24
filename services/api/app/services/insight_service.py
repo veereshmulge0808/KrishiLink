@@ -136,7 +136,12 @@ def list_alerts(db: Session, today: date) -> list[AlertOut]:
         add("PAYMENT", "high", "settlements", f"{unpaid} farmer payout{'s' if unpaid > 1 else ''} pending",
             "Farmers are promised payment the day after pickup.", None, "farmer", ("Open payments", "/admin/payments"))
 
-    active = db.query(Crop.id).filter(Crop.active.is_(True)).count()
+    never_priced = db.query(Crop.id).filter(
+        Crop.active.is_(True), Crop.id.notin_(db.query(PublishedPrice.crop_id))).count()
+    if never_priced:
+        add("PRICING", "medium", "new-crops", f"{never_priced} new crop{'s' if never_priced > 1 else ''} without a price",
+            "Buyers cannot order until you set the first price.", None, None, ("Open pricing", "/admin/pricing"))
+    active = db.query(Crop.id).filter(Crop.active.is_(True)).count() - never_priced
     current = db.query(PublishedPrice.crop_id).filter(PublishedPrice.date >= today).distinct().count()
     if current < active:
         add("PRICING", "medium", "prices", f"{active - current} of {active} crops have no current price",

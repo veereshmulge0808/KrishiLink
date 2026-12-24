@@ -86,6 +86,7 @@ export const AddCropSheet: React.FC<AddCropSheetProps> = ({ crops, startName, on
             <div className="grid grid-cols-2 gap-3">
               <TextField label={isKn ? 'ಬೆಲೆ ಇಷ್ಟರಿಂದ (₹/kg)' : 'Usual price from (₹/kg)'} type="number" min={1} value={low} onChange={setLow} />
               <TextField label={isKn ? 'ಇಷ್ಟರವರೆಗೆ (₹/kg)' : 'up to (₹/kg)'} type="number" min={1} value={high} onChange={setHigh} />
+              <p className="col-span-2 text-sm text-slate-500">{isKn ? 'ನಮ್ಮ ತಂಡ ಬೆಲೆ ನಿಗದಿ ಮಾಡಿದ ನಂತರ ಖರೀದಿದಾರರು ಆರ್ಡರ್ ಮಾಡಬಹುದು.' : 'Our team sets the final price. Buyers can order after that.'}</p>
             </div>
             <label className="flex min-h-[44px] items-center gap-3">
               <input type="checkbox" checked={organic} onChange={(event) => setOrganic(event.target.checked)} className="h-6 w-6 accent-primary" />

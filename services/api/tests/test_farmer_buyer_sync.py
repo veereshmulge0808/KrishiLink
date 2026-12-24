@@ -1,3 +1,4 @@
+import uuid
 from datetime import date, timedelta
 
 import pytest
@@ -50,8 +51,7 @@ def test_farmer_adds_crop_posts_listing_and_buyer_views_live(api, db_session, se
     crop = created.json()
     crop_id = crop["id"]
     assert crop["name_en"] == "Brinjal"
-    assert crop["price"]["low"] == 3000
-    assert crop["price"]["high"] == 4200
+    assert crop["price"] is None and crop["latest_price"] is None  # the farmer's price is only a suggestion
     assert crop["availability"] == "OUT"
     assert crop["farmer_available_kg"] == 0
 
@@ -115,6 +115,40 @@ def test_farmer_adds_crop_posts_listing_and_buyer_views_live(api, db_session, se
     assert cancel.status_code == 200
     assert api.get(f"/api/v1/catalog/crops/{crop_id}/listings").json()["total"] == 0
     assert api.get(f"/api/v1/catalog/crops/{crop_id}").json()["availability"] == "OUT"
+
+
+def test_a_new_crop_can_be_ordered_only_after_the_team_sets_its_price(api, db_session, seed_data):
+    farmer, buyer, admin = (make_auth_headers(seed_data[f"{role}_user"]) for role in ("farmer", "buyer", "admin"))
+    crop = api.post("/api/v1/crops", headers=farmer, json={"name_en": "Brinjal", "price_low": 30, "price_high": 420}).json()
+
+    def order():
+        return api.post("/api/v1/orders/checkout", headers=buyer, json={
+            "slot": "07:00-08:00", "payment_mode": "PREPAID", "address": "HSR Layout", "items": [{"crop_id": crop["id"], "qty_kg": 10}]})
+
+    def missing():
+        rows = api.get("/api/v1/admin/prices", headers=admin).json()["missing"]
+        return next((row for row in rows if row["slug"] == "brinjal"), None)
+
+    assert order().status_code == 409
+    waiting = missing()
+    assert (waiting["suggestion"], waiting["suggested_by"], waiting["last_price"]) == ({"low": 3000, "high": 42000}, "Ramesh Gowda", None)
+    alerts = api.get("/api/v1/admin/alerts", headers=admin).json()["items"]
+    assert any("without a price" in alert["title"] for alert in alerts)
+
+    price = {"items": [{"crop": crop["id"], "low": 3000, "high": 4200, "reference": 3500}]}
+    assert api.post("/api/v1/admin/prices", headers=farmer, json=price).status_code == 403
+    assert api.post("/api/v1/admin/prices", headers=admin, json=price).json()["published"] == 1
+    assert missing() is None
+    assert order().json()["items"][0]["price_per_kg_locked"] == 3500
+    # The first price also counts for today, so a load collected today can be paid
+    days = db_session.query(PublishedPrice.date).filter_by(crop_id=uuid.UUID(crop["id"])).order_by(PublishedPrice.date).all()
+    assert [day for day, in days] == [ist_today(), ist_today() + timedelta(days=1)]
+
+
+def test_the_team_can_add_a_crop_with_its_price(api, seed_data):
+    admin = make_auth_headers(seed_data["admin_user"])
+    crop = api.post("/api/v1/crops", headers=admin, json={"name_en": "Radish", "price_low": 20, "price_high": 30}).json()
+    assert (crop["price"]["low"], crop["price"]["reference"]) == (2000, 2500)
 
 
 def test_below_threshold_listing_hidden_from_buyer_marketplace(api, seed_data):

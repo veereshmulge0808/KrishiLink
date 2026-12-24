@@ -1327,8 +1327,20 @@ export async function getPricingForecasts(): Promise<MLPriceForecast[]> {
   return [...mockDb.priceForecasts];
 }
 
+/** A crop that still needs a price for the day. */
+export interface MissingPrice {
+  slug: string;
+  name_en: string;
+  name_kn: string;
+  last_price: { low: number; high: number; reference: number; date: string } | null; // paise per kg
+  suggestion: { low: number; high: number } | null; // from the farmer who added the crop, paise per kg
+  suggested_by: string | null;
+}
+
 export interface PublishedPrice {
   slug: string; // crop key with dashes, such as "french-beans"
+  name_en?: string;
+  name_kn?: string;
   low: number; // paise per kg
   high: number;
   reference: number; // the price buyers pay
@@ -1336,10 +1348,10 @@ export interface PublishedPrice {
   override_reason: string | null;
 }
 
-/** Prices already published for tomorrow. */
-export async function getPublishedPrices(): Promise<{ date: string; items: PublishedPrice[] }> {
+/** Prices already published for tomorrow, and the crops still without one. */
+export async function getPublishedPrices(): Promise<{ date: string; items: PublishedPrice[]; missing: MissingPrice[] }> {
   if (!API_DEMO_MODE) return requestApi('/admin/prices');
-  return { date: getIstDateString(1), items: demoPublished };
+  return { date: getIstDateString(1), items: demoPublished, missing: [] };
 }
 
 let demoPublished: PublishedPrice[] = [];

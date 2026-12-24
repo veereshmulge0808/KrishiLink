@@ -233,6 +233,31 @@ try {
   await done(farmer, 'farmer sees the money');
   await farmer.keyboard.press('Escape');
 
+  // A farmer adds a new crop. Buyers can order it only after the team has set its price
+  await farmer.goto(`${SITE}/farmer`);
+  await farmer.getByRole('button', { name: 'Other crop' }).click();
+  await farmer.getByLabel('Name in English').fill('Ivy Gourd');
+  await farmer.getByLabel('Usual price from').fill('30');
+  await farmer.getByLabel('up to').fill('44');
+  await farmer.getByRole('button', { name: /count the crates/ }).click();
+  await farmer.getByText('no price yet').first().waitFor();
+  await done(farmer, 'farmer adds a new crop');
+  await farmer.keyboard.press('Escape');
+  await buyer.goto(`${SITE}/buyer`);
+  await buyer.getByRole('heading', { name: 'Ivy Gourd', exact: true }).first().click();
+  await buyer.getByText('You can order once it is').waitFor();
+  await admin.goto(`${SITE}/admin/pricing`);
+  await admin.getByText(/Ramesh Gowda suggests/).waitFor();
+  await done(admin, 'admin sees the new crop');
+  await admin.getByRole('button', { name: 'Set price: Ivy Gourd' }).click();
+  await admin.getByLabel('Price per kg').fill('35');
+  await done(admin, 'admin sets the first price');
+  await admin.getByRole('button', { name: 'Publish this price' }).click();
+  await admin.getByText('Ivy Gourd published at ₹35.00 per kg.').waitFor();
+  await admin.getByRole('button', { name: 'Change: Ivy Gourd' }).waitFor();
+  await buyer.reload();
+  await buyer.getByText('Fixed when you order').waitFor();
+
   await admin.goto(`${SITE}/admin`);
   await admin.getByText('Weighed at farms').waitFor();
   await done(admin, 'control tower after the journey');
