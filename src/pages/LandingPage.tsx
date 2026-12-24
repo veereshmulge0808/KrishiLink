@@ -58,7 +58,7 @@ export const LandingPage: React.FC = () => {
     <div className="bg-white text-ink">
       <NightRoad isKn={isKn} header={header}>
         <h1 className="lettered max-w-[15ch] text-[clamp(2.6rem,min(8.2vw,11svh),6.25rem)] leading-[.98] text-white [text-shadow:.035em_.035em_0_rgb(var(--trim))]">
-          <Painted text={isKn ? 'ಕೋಲಾರದ ತರಕಾರಿ, ಬೆಳಿಗ್ಗೆ ನಿಮ್ಮ ಅಡುಗೆಮನೆಗೆ' : 'Kolar vegetables, in your kitchen by morning'} />
+          <Painted text={isKn ? 'ತಾಜಾ ತರಕಾರಿ, ಬೆಳಿಗ್ಗೆ ನಿಮ್ಮ ಅಡುಗೆಮನೆಗೆ' : 'Fresh vegetables, in your kitchen by morning'} />
         </h1>
         <p className="mt-4 max-w-lg text-lg leading-snug [text-shadow:0_1px_3px_rgb(0_0_0/.45)] sm:text-xl">
           {isKn
