@@ -1,17 +1,100 @@
 # KrishiLink (ಕೃಷಿಲಿಂಕ್)
 
-KrishiLink helps small farms near Bengaluru sell vegetables to bulk kitchens. Farmers list what is ready, kitchens order the evening before, and the team collects, weighs and delivers the next morning.
+**Fresh vegetables from small farms near Bengaluru, in restaurant and hostel kitchens by morning.**
 
-One web app with four areas, in English and Kannada:
+Farmers list what they will harvest. Kitchens order in the evening at a price fixed for the day. Overnight the team plans the lorry routes, and the next morning the vegetables are collected, weighed twice and delivered. KrishiLink is the website that runs all of it, in English and Kannada.
 
-| Area | What people do there |
+![The KrishiLink landing page: scrolling drives a painted lorry from the evening order to the morning delivery](docs/images/one-night.webp)
+
+[What it solves](#what-it-solves) · [One night, step by step](#one-night-step-by-step) · [Who uses it](#who-uses-it) · [Built-in checks](#built-in-checks) · [Start it](#start-it-on-your-computer) · [Test it](#test-it) · [How it is built](#how-it-is-built)
+
+## What it solves
+
+| Problem | What KrishiLink does |
 |---|---|
-| **Buyer** `/buyer` | Order vegetables, pay by UPI, follow the delivery on a map |
-| **Farmer** `/farmer` | List today's harvest, see the pickup, check weights and payments |
-| **Driver** `/driver` | Run the trip stop by stop, weigh produce, deliver with a code, also with weak network |
-| **Admin and hub staff** `/admin` | Publish prices, confirm orders, plan routes, weigh loads, pay farmers |
+| A small harvest is not worth a lorry of its own | Farms near each other share one lorry, on a planned route |
+| Farmers cannot see how their money was worked out | The weight is agreed at the farm. The statement shows the accepted weight, the price and every deduction |
+| Kitchens do not know what will arrive, or when | They order from what is really available, and follow the lorry on a map |
+| Prices change between ordering and paying | The price per kg is fixed when the order is placed. Buyers pay only for the weight they accept |
 
-**Status:** the full path from a farmer's listing to the farmer's payout works and is tested. Online payment, bank payouts, text messages and hidden-number calls are **not connected**, so those steps are done by hand. Check which trade licence you need before taking a paid order.
+## One night, step by step
+
+| Time | What happens |
+|---|---|
+| By 6 pm | **Farmers** list tomorrow's harvest by counting crates of 20 kg |
+| By 8 pm | **Kitchens** place their orders and pay by UPI. The team checks the payment and confirms the weights |
+| Night | **The team** plans the routes and gives each one to a driver |
+| From 5 am | **The driver** weighs the crates at the farm. The farmer agrees to the weight before it is saved |
+| At the hub | **Hub staff** weigh and grade the load again |
+| In the chosen time slot | **The buyer** checks the goods and gives the driver a four-digit code. Returned vegetables come off the bill |
+| Afterwards | **The farmer** gets a statement and is paid for the accepted weight |
+
+## Who uses it
+
+<table>
+<tr>
+<td width="25%"><img src="docs/images/buyer.webp" alt="Buyer screen: the order arrives about 1:45 pm, 48 km to go, with the lorry on a map"></td>
+<td width="25%"><img src="docs/images/farmer.webp" alt="Farmer screen in Kannada: 180 kg of tomatoes listed for tomorrow, and pictures of crops to add"></td>
+<td width="25%"><img src="docs/images/driver.webp" alt="Driver screen: 2 kg returned as damaged, and the buyer's four-digit delivery code"></td>
+<td width="25%"><img src="docs/images/statement.webp" alt="Farmer statement: accepted weight, commission, transport share and net amount, stamped Paid"></td>
+</tr>
+<tr>
+<td align="center"><b>Buyer</b><br>follows the lorry</td>
+<td align="center"><b>Farmer</b><br>lists a harvest, in Kannada</td>
+<td align="center"><b>Driver</b><br>delivers with a code</td>
+<td align="center"><b>Farmer</b><br>sees every deduction</td>
+</tr>
+</table>
+
+*Screens from a test run with sample data. The people, orders and amounts are made up.*
+
+**Buyers** (`/buyer`)
+- See today's prices, with the delivery cost included, and which vegetables come from farmers
+- Repeat the last order in one tap
+- Follow the lorry on the real road, with the kilometres left and the arrival time
+- See refunds for anything returned or cancelled after payment
+
+**Farmers** (`/farmer`)
+- List a harvest by tapping a picture and counting crates, or suggest a new crop
+- Set the smallest load worth a pickup, for all crops or for each one
+- See which lorry is coming, and call the driver
+- Open a printed-looking slip for every day's money
+
+**Drivers** (`/driver`)
+- Get one large button for the next step, with directions and a call button at each stop
+- Keep working on a weak network: arrivals, farm weights and skipped stops are saved on the phone and sent later. A delivery needs a connection, because the buyer's code is checked at once
+
+**Admin and hub staff** (`/admin`)
+- See open work, live vehicles and anything that needs attention on one page
+- Review suggested prices and publish them. Nothing is published without a person
+- Confirm orders, plan routes on a map, weigh loads and move stock between hubs
+- Record farmer payouts and buyer refunds
+- Change cut-off times, fees and limits without touching the code
+
+![Admin screen: two farms chosen, one route planned on the map, and a button to give it to a driver](docs/images/plan-routes.webp)
+
+### The look
+
+The site is painted like a Karnataka lorry, with signboard lettering, crates, a weighing dial and yellow printed slips. The lorry sways on its springs, and in the app things move to show what just happened: a crop flies into the basket, a paid statement is stamped. There are four paint sets to choose from. All movement stops for people who ask their device for less motion.
+
+## Built-in checks
+
+| Check | How it works |
+|---|---|
+| Arrival | The driver's phone must be near the stop (150 m, plus some room for a weak GPS signal). Only the team can record an arrival without this, with a written reason |
+| Weight | Weighed at the farm and again at the hub. A difference of more than 2% raises an alert |
+| Delivery | Needs the buyer's four-digit code. Five wrong codes lock it until the buyer asks for a new one |
+| Money | 5% commission and 3% transport share for farmers, ₹1.50 per kg delivery for buyers, all shown on screen |
+| Privacy | Buyers and farmers see only the road from the lorry to their own address, never the other stops |
+| Access | Each role opens only its own area. Hub staff handle loads and stock only at their own hubs |
+
+These numbers are the starting values. An admin can change the distance, the difference, the fees and the cut-off times in Settings.
+
+## What works today
+
+The full path from a farmer's listing to the farmer's payout works and is tested.
+
+**Not connected yet:** online payment, bank payouts, text messages and hidden-number calls. Those steps are done by hand: buyers pay by UPI and the team records it. Check which trade licence you need before taking a paid order.
 
 ## Start it on your computer
 
@@ -58,22 +141,24 @@ Sample logins, password `123456`: buyer `9876543201`, farmer `9876543202`, drive
 
 The journey and screen tests open Google Chrome. All of the last three need the app running. `test:journey` also needs **fresh sample data**. Set `APP_URL` if the app is not on port 5173.
 
-## How it fits together
+## How it is built
 
 ```mermaid
 flowchart LR
-    Web["Web app, 5173"] --> API["API, 8000"]
-    API --> DB[("Database")]
-    API --> ML["Forecasts and routes, 8001"]
+    Web["Web app<br/>React, TypeScript"] --> API["API<br/>FastAPI"]
+    API --> DB[("SQLite or PostgreSQL")]
+    API --> ML["Forecasts and routes<br/>LightGBM, OR-Tools"]
+    ML --> Roads["Road distances<br/>OSRM"]
+    Web --> Map["Map pictures<br/>OpenStreetMap"]
 ```
 
-```text
-src/              web app (React, TypeScript, Tailwind)
-services/api/     API, business rules, database migrations (FastAPI)
-krishilink-ml/    price and demand forecasts, travel times, route planning
-infra/            PostgreSQL for production-like testing
-e2e/              browser tests
-```
+| Part | Port | Folder | Built with |
+|---|---|---|---|
+| Web app | 5173 | `src/` | React, TypeScript, Vite, Tailwind, TanStack Query, Leaflet |
+| API and business rules | 8000 | `services/api/` | FastAPI, SQLAlchemy, Alembic |
+| Forecasts and routes | 8001 | `krishilink-ml/` | LightGBM, Google OR-Tools, FastAPI |
+| Production-like database | 5432 | `infra/` | PostgreSQL with PostGIS, in Docker |
+| Browser tests | | `e2e/` | Playwright with Google Chrome |
 
 ## How good are the forecasts?
 
@@ -87,6 +172,8 @@ Seven of the ten crops have no real price after April 2026. A free data.gov.in k
 
 ## Go live
 
+Use PostgreSQL, and copy `services/api/.env.example` to `services/api/.env` with your own secret key. The API refuses to start in production with the sample key. OSRM and OpenStreetMap run public servers that are for light use only, so plan your own or a paid service for real traffic.
+
 The first administrator is created on the server:
 
 ```bash
@@ -94,12 +181,18 @@ cd services/api
 ../../.venv/bin/python -m app.create_admin --phone 9XXXXXXXXX --name "Full Name"
 ```
 
-## Documents
+## More documents
 
-`services/api/*.md` covers development, database setup, providers, screens and API calls.
+| File in `services/api/` | About |
+|---|---|
+| [DEV_OPERATIONS.md](services/api/DEV_OPERATIONS.md) | Settings, commands and rules for changing the API |
+| [DATABASE_INTEGRATION_REQUIREMENTS.md](services/api/DATABASE_INTEGRATION_REQUIREMENTS.md) | Setting up PostgreSQL |
+| [INTEGRATION_REPORT.md](services/api/INTEGRATION_REPORT.md) | Outside services, connected and not |
+| [FRONTEND_CONTRACT_AUDIT.md](services/api/FRONTEND_CONTRACT_AUDIT.md) | Which screen uses which API call |
 
 ## Data credits
 
 - **Prices:** AGMARKNET, Ministry of Agriculture & Farmers Welfare, Government of India, through data.gov.in, under the Government Open Data License – India. History came from public compilations: [mandi-india-daily-prices-2001-2026](https://huggingface.co/datasets/DHIVAKARNAIDUSUNKARI/mandi-india-daily-prices-2001-2026) (compiled by Manas Khandelwal, [Kaggle](https://www.kaggle.com/datasets/khandelwalmanas/daily-commodity-prices-india)) and [india-onion-tomato-potato-mandi-prices](https://www.kaggle.com/datasets/adrianmcmahon/india-onion-tomato-potato-mandi-prices).
 - **Weather:** [Open-Meteo](https://open-meteo.com). Check its terms before commercial use.
 - **Holidays:** the Python `holidays` package.
+- **Maps and roads:** © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors, with routes by [OSRM](https://project-osrm.org).
