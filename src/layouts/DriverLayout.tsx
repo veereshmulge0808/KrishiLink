@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { History, MapPinOff, RefreshCw, Truck, User, WifiOff } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { offlineQueue } from '../lib/offlineQueue';
+import { useCrops } from '../features/catalog/hooks';
 import { useDriverTrips, useOfflineQueue } from '../features/trips/hooks';
 import { useTripGps } from '../features/trips/useTripGps';
 import { PortalLayout, PortalTab } from './PortalLayout';
@@ -11,6 +12,7 @@ export const DriverLayout: React.FC = () => {
   const isKn = i18n.language === 'kn';
   const queue = useOfflineQueue();
   const [isOnline, setIsOnline] = useState(navigator.onLine);
+  useCrops(); // fetched before the driver leaves the network: the weighing form needs the crop names
 
   useEffect(() => {
     const update = () => setIsOnline(navigator.onLine);
