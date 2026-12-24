@@ -1,6 +1,7 @@
 from datetime import date
 
-from sqlalchemy import select
+from sqlalchemy import delete, select
+from sqlalchemy.exc import IntegrityError
 
 from app.core.clock import ist_today
 from app.models.enums import Grade, LedgerReason, TransferStatus, TripType, TripStatus, StopType, OrderStatus
@@ -19,7 +20,10 @@ from app.routers.hubs import api_hub_weigh_in
 from app.routers.auth import api_demo_login, DemoLoginIn
 from app.config import settings
 from app.models.enums import UserRole
-from app.models.user import User
+from app.models.crop import Crop
+from app.models.order import Order, OrderItem
+from app.models.trip import Trip
+from app.models.user import Buyer, User, Vehicle
 from app.seed_dev import require_demo_database, DEMO_DB
 from fastapi import HTTPException
 import pytest
@@ -135,3 +139,25 @@ def test_demo_seed_refuses_non_demo_sqlite_database(monkeypatch):
     monkeypatch.setattr(settings, "DATABASE_URL", "sqlite+pysqlite:///:memory:")
     with pytest.raises(SystemExit, match="Refusing demo seed"):
         require_demo_database()
+
+
+def test_deleting_people_or_crops_never_deletes_business_records(db_session, seed_data):
+    buyer, driver, tomato = seed_data["buyer_user"].id, seed_data["driver_user"].id, seed_data["tomato"].id
+    order = Order(buyer_id=buyer, delivery_date=ist_today(), total=100)
+    order.items.append(OrderItem(crop_id=tomato, qty_kg=10))
+    trip = Trip(driver_id=driver, vehicle_id=seed_data["vehicle"].id, type=TripType.LAST_MILE,
+                assigned_by=seed_data["admin_user"].id)
+    unused = User(phone="+919800000099", role=UserRole.BUYER, name="Never ordered")
+    unused.buyer_profile = Buyer(business_name="Never ordered")
+    db_session.add_all([order, trip, unused])
+    db_session.commit()
+
+    for table, key in ((User, buyer), (User, driver), (Crop, tomato), (Vehicle, seed_data["vehicle"].id)):
+        with pytest.raises(IntegrityError):
+            db_session.execute(delete(table).where(table.id == key))
+        db_session.rollback()
+    assert (db_session.query(Order).count(), db_session.query(Trip).count()) == (1, 1)
+
+    db_session.execute(delete(User).where(User.id == unused.id))  # nothing depends on this account
+    db_session.commit()
+    assert db_session.query(Buyer).filter_by(business_name="Never ordered").count() == 0

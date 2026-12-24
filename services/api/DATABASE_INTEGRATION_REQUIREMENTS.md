@@ -26,6 +26,7 @@ The sample data script does not run on PostgreSQL, so invented accounts cannot r
 |---|---|
 | `0001`–`0005` | Accounts, hubs, listings, orders, trips, stock, logins, delivery records, settlements |
 | `0006` | Remaining platform tables, map points and indexes |
+| `0007` | People, crops, hubs and vehicles cannot be deleted while orders, trips, stock or payments name them |
 
 - `alembic current` shows the version of the database.
 - `alembic check` confirms that models and migrations agree.

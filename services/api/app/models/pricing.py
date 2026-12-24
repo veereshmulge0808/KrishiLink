@@ -77,7 +77,7 @@ class PublishedPrice(Base):
     )
 
     date: Mapped[date] = mapped_column(Date, nullable=False)
-    crop_id: Mapped[uuid.UUID] = mapped_column(Uuid, ForeignKey("crops.id", ondelete="CASCADE"), nullable=False)
+    crop_id: Mapped[uuid.UUID] = mapped_column(Uuid, ForeignKey("crops.id", ondelete="RESTRICT"), nullable=False)
     low: Mapped[float] = mapped_column(Numeric(8, 2), nullable=False)  # in ₹ or paise formatted
     high: Mapped[float] = mapped_column(Numeric(8, 2), nullable=False)
     reference: Mapped[float] = mapped_column(Numeric(8, 2), nullable=False)

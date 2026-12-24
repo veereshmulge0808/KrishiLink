@@ -15,8 +15,8 @@ class FarmerListing(Base):
     )
 
     id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
-    farmer_id: Mapped[uuid.UUID] = mapped_column(Uuid, ForeignKey("farmers.user_id", ondelete="CASCADE"), nullable=False, index=True)
-    crop_id: Mapped[uuid.UUID] = mapped_column(Uuid, ForeignKey("crops.id", ondelete="CASCADE"), nullable=False, index=True)
+    farmer_id: Mapped[uuid.UUID] = mapped_column(Uuid, ForeignKey("farmers.user_id", ondelete="RESTRICT"), nullable=False, index=True)
+    crop_id: Mapped[uuid.UUID] = mapped_column(Uuid, ForeignKey("crops.id", ondelete="RESTRICT"), nullable=False, index=True)
     listing_date: Mapped[date] = mapped_column(Date, nullable=False, index=True)
     est_kg: Mapped[float] = mapped_column(Numeric(8, 2), nullable=False)
     ready_from: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
@@ -34,9 +34,9 @@ class PickupReceipt(Base):
     __tablename__ = "pickup_receipts"
 
     id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
-    trip_stop_id: Mapped[uuid.UUID] = mapped_column(Uuid, ForeignKey("trip_stops.id", ondelete="CASCADE"), nullable=False, index=True)
+    trip_stop_id: Mapped[uuid.UUID] = mapped_column(Uuid, ForeignKey("trip_stops.id", ondelete="RESTRICT"), nullable=False, index=True)
     listing_id: Mapped[Optional[uuid.UUID]] = mapped_column(Uuid, ForeignKey("farmer_listings.id", ondelete="SET NULL"), nullable=True)
-    crop_id: Mapped[uuid.UUID] = mapped_column(Uuid, ForeignKey("crops.id", ondelete="CASCADE"), nullable=False)
+    crop_id: Mapped[uuid.UUID] = mapped_column(Uuid, ForeignKey("crops.id", ondelete="RESTRICT"), nullable=False)
     kg_received: Mapped[float] = mapped_column(Numeric(8, 2), nullable=False)
     grade: Mapped[Optional[Grade]] = mapped_column(database_enum(Grade, "grade"), nullable=True)
     photo_url: Mapped[Optional[str]] = mapped_column(String(500), nullable=True)
