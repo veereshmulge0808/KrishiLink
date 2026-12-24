@@ -127,6 +127,8 @@ try {
   const order = Object.keys(farms).sort((a, b) => listed.indexOf(a) - listed.indexOf(b));
   for (let stop = 0; stop < 2; stop += 1) {
     await collecting.context().setGeolocation(farms[order[stop]]);
+    // The second farm has no network: arrival and weight wait on the phone
+    if (stop === 1) await collecting.context().setOffline(true);
     await collecting.getByRole('button', { name: 'I have arrived' }).click();
     await collecting.getByRole('button', { name: 'Record the weight' }).click();
     const expected = amount((await collecting.getByText(/Farmer expected/).innerText()));
@@ -135,6 +137,13 @@ try {
     if (stop === 0) await done(collecting, 'driver weighs the harvest');
     await collecting.getByRole('button', { name: /Save weight/ }).click();
     await collecting.waitForURL(tripUrl);
+    if (stop === 1) {
+      const saved = collecting.getByText('3 saved on this phone, waiting to send');
+      await saved.waitFor();
+      await done(collecting, 'driver works without a network');
+      await collecting.context().setOffline(false);
+      await saved.waitFor({ state: 'detached' });
+    }
   }
   await collecting.getByRole('button', { name: 'I have reached the hub' }).click();
   await collecting.getByText('after the hub staff record the weight').waitFor();

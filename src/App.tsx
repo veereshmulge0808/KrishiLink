@@ -11,6 +11,8 @@ const queryClient = new QueryClient({
       refetchOnWindowFocus: false,
       retry: 1,
     },
+    // Without this, actions wait silently while the phone is offline and never reach the driver's saved list
+    mutations: { networkMode: 'always' },
   },
 });
 
