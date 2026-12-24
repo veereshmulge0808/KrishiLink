@@ -143,6 +143,8 @@ try {
       await done(collecting, 'driver works without a network');
       await collecting.context().setOffline(false);
       await saved.waitFor({ state: 'detached' });
+      // The farm must not look unfinished while the server's trip catches up
+      if (await collecting.getByRole('button', { name: 'I have arrived' }).count()) throw new Error('A finished farm asks for the arrival again');
     }
   }
   await collecting.getByRole('button', { name: 'I have reached the hub' }).click();

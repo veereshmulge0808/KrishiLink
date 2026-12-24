@@ -23,6 +23,8 @@ export interface QueueState {
   rejected: RejectedAction[];
   /** Status of each stop after the saved actions, by stop id */
   stops: Record<string, StopStatus>;
+  /** Status of each stop whose saved actions the server has accepted. Its trip can be a few seconds behind. */
+  sentStops: Record<string, StopStatus>;
 }
 
 const STORAGE_KEY = 'krishilink_offline_actions';
@@ -42,6 +44,7 @@ const currentUserId = (): string => {
 class OfflineQueue {
   private actions: QueuedAction[] = [];
   private rejected: RejectedAction[] = [];
+  private sentStops: Record<string, StopStatus> = {};
   private sending = false;
   private listeners = new Set<(state: QueueState) => void>();
 
@@ -68,6 +71,7 @@ class OfflineQueue {
       sending: this.sending,
       rejected: this.rejected,
       stops: Object.fromEntries(mine.flatMap(({ stop }) => (stop ? [[stop.id, stop.status]] : []))),
+      sentStops: { ...this.sentStops },
     };
   }
 
@@ -82,6 +86,12 @@ class OfflineQueue {
     this.changed();
   }
 
+  private accepted(stop: QueuedAction['stop']): void {
+    if (!stop) return;
+    this.sentStops[stop.id] = stop.status;
+    this.changed();
+  }
+
   private changed(): void {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(this.actions));
     this.listeners.forEach((listener) => listener(this.getState()));
@@ -91,7 +101,9 @@ class OfflineQueue {
   async send<T>(label: string, path: string, body?: unknown, stop?: QueuedAction['stop']): Promise<T | undefined> {
     if (this.mine().length === 0) {
       try {
-        return await requestApi<T>(path, 'POST', body);
+        const result = await requestApi<T>(path, 'POST', body);
+        this.accepted(stop);
+        return result;
       } catch (error) {
         if (!(error instanceof ApiError) || !RETRY_CODES.includes(error.code)) throw error;
       }
@@ -111,6 +123,7 @@ class OfflineQueue {
         const action = next;
         try {
           await requestApi(action.path, 'POST', action.body);
+          this.accepted(action.stop);
         } catch (error) {
           if (isRetryable(error)) return; // keep it and everything after it
           this.rejected.push({ label: action.label, reason: error instanceof Error ? error.message : 'Unknown problem' });
