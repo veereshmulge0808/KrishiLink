@@ -149,7 +149,7 @@ def seed() -> None:
 
         for user, slug, kg in zip(farmers, ("tomato", "french-beans", "cabbage", "carrot"), (180, 60, 240, 15)):
             find = {"farmer_id": user.id, "crop_id": crops[slug].id, "listing_date": tomorrow}
-            ready = datetime.combine(tomorrow, time(6), tzinfo=IST).astimezone(timezone.utc)
+            ready = datetime.combine(tomorrow, time(5), tzinfo=IST).astimezone(timezone.utc)
             _get_or_add(db, FarmerListing, find, est_kg=kg, ready_by=ready, min_kg_applied=20,
                         status=ListingStatus.ELIGIBLE if kg >= 20 else ListingStatus.INELIGIBLE)
 
@@ -164,7 +164,7 @@ def seed() -> None:
             ]
             subtotal, fee = sum(round(i.price_per_kg_locked * i.qty_kg) for i in items), sum(lines.values()) * 150
             order = Order(buyer_id=user.id, delivery_hub_id=buyer.delivery_hub_id, delivery_date=tomorrow,
-                          slot_start=time(7), slot_end=time(9), status=OrderStatus.PLACED, subtotal=subtotal,
+                          slot_start=time(8, 30), slot_end=time(11, 30), status=OrderStatus.PLACED, subtotal=subtotal,
                           delivery_fee=fee, total=subtotal + fee, payment_mode=PaymentMode.PREPAID,
                           delivery_address=buyer.address, items=items)
             db.add(order)

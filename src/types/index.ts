@@ -230,7 +230,7 @@ export interface Order {
   id: string;
   buyer_id: string;
   delivery_date: string;
-  slot: string; // e.g. "07:00-08:00"
+  slot: string; // e.g. "08:30-11:30"
   payment_mode: 'PREPAID' | 'CREDIT' | 'UPI';
   payment_status: 'PENDING' | 'SUCCESS' | 'FAILED' | 'REFUNDED';
   refund?: number; // paise to give back after a cancellation or a return

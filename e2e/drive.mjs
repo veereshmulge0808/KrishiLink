@@ -37,7 +37,7 @@ if (!trip) {
   const hub = hubs.find(({ name }) => name === KOLAR);
   const suresh = drivers.find(({ phone }) => phone.endsWith('9876543203'));
   const order = await buyer('/orders/checkout', {
-    slot: '07:00-08:00', payment_mode: 'PREPAID', address: '14th Main, HSR Layout, Bengaluru', items: [{ crop_id: crop.id, qty_kg: 40 }],
+    slot: '08:30-11:30', payment_mode: 'PREPAID', address: '14th Main, HSR Layout, Bengaluru', items: [{ crop_id: crop.id, qty_kg: 40 }],
   });
   await admin(`/hubs/${hub.id}/stock-adjust`, { crop_id: crop.id, delta_kg: 40, reason: 'ADJUSTMENT', notes: 'Stock for a test drive' });
   await admin(`/admin/orders/${order.id}/allocate`, { items: [{ crop_id: crop.id, confirmed_kg: 40 }], payment_reference: `TEST-${order.id.slice(0, 8)}` });

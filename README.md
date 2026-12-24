@@ -2,7 +2,7 @@
 
 **Fresh vegetables from small farms near Bengaluru, in restaurant and hostel kitchens by morning.**
 
-Farmers list what they will harvest. Kitchens order in the evening at a price fixed for the day. Overnight the team plans the lorry routes, and the next morning the vegetables are collected, weighed twice and delivered. KrishiLink is the website that runs all of it, in English and Kannada.
+Farmers list what they will harvest. Kitchens order in the evening at a price fixed for the day. Overnight the team plans the lorry routes, and by 11:30 the next morning the vegetables are collected, weighed twice and delivered. KrishiLink is the website that runs all of it, in English and Kannada.
 
 ![The KrishiLink landing page: scrolling drives a painted lorry from the evening order to the morning delivery](docs/images/one-night.webp)
 
@@ -23,17 +23,19 @@ Farmers list what they will harvest. Kitchens order in the evening at a price fi
 |---|---|
 | By 6 pm | **Farmers** list tomorrow's harvest by counting crates of 20 kg |
 | By 8 pm | **Kitchens** place their orders and pay by UPI. The team checks the payment and confirms the weights |
-| Night | **The team** plans the routes and gives each one to a driver |
-| From 5 am | **The driver** weighs the crates at the farm. The farmer agrees to the weight before it is saved |
-| At the hub | **Hub staff** weigh and grade the load again |
-| In the chosen time slot | **The buyer** checks the goods and gives the driver a four-digit code. Returned vegetables come off the bill |
+| By 10 pm | **The team** plans the routes and gives each one to a driver |
+| From 4:30 am | **The driver** sets out, and weighs the crates at the first farm about 5 am. The farmer agrees to the weight before it is saved |
+| About 7:30 am | **Hub staff** weigh and grade the load again, and pack it for each kitchen |
+| 8:30 to 11:30 am | **The buyer** checks the goods and gives the driver a four-digit code. Returned vegetables come off the bill |
 | Afterwards | **The farmer** gets a statement and is paid for the accepted weight |
+
+These hours come from the route planner: one vehicle, five farms near Kolar and five kitchens in Bengaluru, in slow traffic and rain. The roads are real, but the traffic is an estimate until the first trips have been driven.
 
 ## Who uses it
 
 <table>
 <tr>
-<td width="25%"><img src="docs/images/buyer.webp" alt="Buyer screen: the order arrives about 1:45 pm, 48 km to go, with the lorry on a map"></td>
+<td width="25%"><img src="docs/images/buyer.webp" alt="Buyer screen: the order arrives about 9:30 am, 50 km to go, with the lorry on a map"></td>
 <td width="25%"><img src="docs/images/farmer.webp" alt="Farmer screen in Kannada: 180 kg of tomatoes listed for tomorrow, and pictures of crops to add"></td>
 <td width="25%"><img src="docs/images/driver.webp" alt="Driver screen: 2 kg returned as damaged, and the buyer's four-digit delivery code"></td>
 <td width="25%"><img src="docs/images/statement.webp" alt="Farmer statement: accepted weight, commission, transport share and net amount, stamped Paid"></td>

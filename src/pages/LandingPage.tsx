@@ -63,8 +63,8 @@ export const LandingPage: React.FC = () => {
         </h1>
         <p className="mt-4 max-w-lg text-lg leading-snug [text-shadow:0_1px_3px_rgb(0_0_0/.45)] sm:text-xl">
           {isKn
-            ? 'ಸಣ್ಣ ರೈತರಿಂದ ಬೆಂಗಳೂರಿನ ಹೋಟೆಲ್, ಹಾಸ್ಟೆಲ್ ಮತ್ತು ಅಂಗಡಿಗಳಿಗೆ. ರಾತ್ರಿ 8ರೊಳಗೆ ಆರ್ಡರ್ ಮಾಡಿ, ಬೆಳಿಗ್ಗೆ 10ರೊಳಗೆ ಪಡೆಯಿರಿ.'
-            : 'Straight from small farms to restaurants, hostels and shops in Bengaluru. Order by 8 pm, delivered by 10 am.'}
+            ? 'ಸಣ್ಣ ರೈತರಿಂದ ಬೆಂಗಳೂರಿನ ಹೋಟೆಲ್, ಹಾಸ್ಟೆಲ್ ಮತ್ತು ಅಂಗಡಿಗಳಿಗೆ. ರಾತ್ರಿ 8ರೊಳಗೆ ಆರ್ಡರ್ ಮಾಡಿ, ಬೆಳಿಗ್ಗೆ 11:30ರೊಳಗೆ ಪಡೆಯಿರಿ.'
+            : 'Straight from small farms to restaurants, hostels and shops in Bengaluru. Order by 8 pm, delivered by 11:30 am.'}
         </p>
         <div className="mt-6 flex flex-wrap gap-3">
           <Link to={BUY} className={`${button} bg-sign-400 text-ink hover:bg-sign-300`}>{isKn ? 'ಅಡುಗೆಮನೆಗೆ ಆರ್ಡರ್ ಮಾಡಿ' : 'Order for my kitchen'}</Link>
