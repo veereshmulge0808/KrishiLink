@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
+import { clickable } from '../lib/clickable';
 import { useNavigate } from 'react-router-dom';
 import { LanguageSwitch } from '../components/common/LanguageSwitch';
-import { RoleSwitcher } from '../routes/RoleSwitcher';
 import { Button } from '../components/ui/button';
 import {
   ShoppingBag,
@@ -13,21 +13,7 @@ import {
   CheckCircle2,
   ChevronRight,
   Sparkles,
-  MapPin,
-  Clock,
   Warehouse,
-  TrendingUp,
-  Scale,
-  Zap,
-  Leaf,
-  Check,
-  Star,
-  Users,
-  Award,
-  Layers,
-  PhoneCall,
-  Activity,
-  ArrowLeftRight,
 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { APP_NAME, APP_TAGLINE } from '../lib/constants';
@@ -44,98 +30,98 @@ export const LandingPage: React.FC = () => {
       role: 'buyer' as const,
       title: isKn ? 'ಸಗಟು ಖರೀದಿದಾರರ ಮಾರುಕಟ್ಟೆ' : 'Bulk Buyer Portal',
       audience: 'Restaurants · Caterers · Hostels · Supermarkets',
-      badge: 'Responsive (Mobile & PC)',
+      badge: 'Phone and computer',
       badgeColor: 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300',
       description:
-        'Blinkit/Zepto-style bulk fresh produce purchasing with locked APMC-indexed prices, live vehicle map tracking, and 7 morning delivery slots.',
+        'Order vegetables in bulk, choose a delivery time and follow the vehicle on a map.',
       features: [
-        'Locked Mandi Price Ranges',
-        'Live Delivery Truck GPS & ETA',
-        '7 Flexible Morning Time Slots',
-        'In-Place Delivery Address Switching',
+        'A published price range every day',
+        'Vehicle position while it is on the way',
+        'A choice of delivery times',
+        'Weight and quality checked at your door',
       ],
       icon: <ShoppingBag className="h-6 w-6 text-emerald-600" />,
       path: '/auth/login?role=buyer',
       cta: 'Enter Buyer Market',
       accentColor: 'border-emerald-500/40 hover:border-emerald-500 hover:ring-2 hover:ring-emerald-500/20',
       btnColor: 'bg-emerald-600 hover:bg-emerald-700 text-white',
-      kpi: '₹18-₹45/kg wholesale APMC lock',
+      kpi: 'For restaurants, caterers, hostels and shops',
     },
     {
       role: 'farmer' as const,
       title: isKn ? 'ರೈತರ ಮೊಬೈಲ್ ಸೇವೆ' : 'Smallholder Farmer Portal',
       audience: 'Village Farmers (Kolar · Chikkaballapur · Hoskote)',
-      badge: 'Strictly Mobile First',
+      badge: 'Phone and computer',
       badgeColor: 'bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300',
       description:
-        'Kannada-first icon dashboard for smallholder farmers. Declare harvest quantity in kilograms, select custom ready times, and track mini-hub pickup trucks.',
+        'A simple app in Kannada and English. Post your harvest in kilograms, see your pickup and check every payment.',
       features: [
-        'Kannada-First Big Icon Touch UI',
-        'Custom Harvest Ready Times',
-        'Direct Pickup Window Arrival Alerts',
-        'Instant UPI / Bank Account Payouts',
+        'Kannada and English',
+        'Choose when the harvest is ready',
+        'See when the vehicle is coming',
+        'Daily statement for every accepted kilogram',
       ],
       icon: <Sprout className="h-6 w-6 text-amber-600" />,
       path: '/auth/login?role=farmer',
       cta: 'Open Farmer Portal (ಕೃಷಿ)',
       accentColor: 'border-amber-500/40 hover:border-amber-500 hover:ring-2 hover:ring-amber-500/20',
       btnColor: 'bg-emerald-700 hover:bg-emerald-800 text-white',
-      kpi: '25 kg minimum payload aggregation',
+      kpi: 'Small quantities are welcome',
     },
     {
       role: 'driver' as const,
       title: isKn ? 'ಚಾಲಕರ ಫ್ಲೀಟ್ ಕನ್ಸೋಲ್' : 'Driver Fleet Console',
       audience: 'First-Mile & Middle-Mile Logistics Pilots',
-      badge: 'Strictly Mobile First',
+      badge: 'Phone and computer',
       badgeColor: 'bg-blue-100 text-blue-800 dark:bg-blue-950 dark:text-blue-300',
       description:
-        'High-contrast sunlight-friendly console for drivers. Full GPS route map, stop-by-stop farmer pickups with digital weight receipts, and buyer OTP handover.',
+        'Your route on a map, each stop in order, weights recorded on the spot and a code to confirm each delivery.',
       features: [
-        'Full GPS Turn-by-Turn Route Map',
-        'Digital Weighing Scale Receipt Generator',
-        'Explicit Stop Locations & Contact Calls',
-        'Offline Queue & Instant Auto-Sync',
+        'Route map with navigation links',
+        'Record weight and grade at the farm',
+        'Call the farmer or buyer',
+        'Pickups are saved without network and sent later',
       ],
       icon: <Truck className="h-6 w-6 text-blue-600" />,
       path: '/auth/login?role=driver',
       cta: 'Launch Driver Console',
       accentColor: 'border-blue-500/40 hover:border-blue-500 hover:ring-2 hover:ring-blue-500/20',
       btnColor: 'bg-blue-600 hover:bg-blue-700 text-white',
-      kpi: 'Zero-empty-miles CVRP route optimization',
+      kpi: 'Accounts are created by our team',
     },
     {
       role: 'admin' as const,
       title: isKn ? 'ಆಪರೇಷನ್ಸ್ ಕಂಟ್ರೋಲ್ ಟವರ್' : 'Operations Control Tower',
       audience: 'Hub Managers · Fleet Dispatchers · Ops Admins',
-      badge: 'Strictly PC Workstation (≥1024px)',
+      badge: 'Best on a computer',
       badgeColor: 'bg-purple-100 text-purple-800 dark:bg-purple-950 dark:text-purple-300',
       description:
-        'Linear/Stripe-style desktop control tower. Live Karnataka hub telemetry, 3-state stock matrix, inter-hub lateral stock transfers, and ML pricing publish.',
+        'For the operations team: orders, vehicles, hubs, prices and payments in one place.',
       features: [
-        'Live Hub & Fleet Telemetry Map',
-        '3-State Lateral Inter-Hub Stock Transfers',
-        'CVRP Fleet Dispatch Engine',
-        'Audit Log & ML Price Publish Control',
+        'Vehicles and hubs on one map',
+        'Hub stock and transfers between hubs',
+        'Route planning by distance, load and time',
+        'Price suggestions that a person approves',
       ],
       icon: <Shield className="h-6 w-6 text-purple-600" />,
       path: '/auth/login?role=admin',
       cta: 'Open Admin Control Tower',
       accentColor: 'border-purple-500/40 hover:border-purple-500 hover:ring-2 hover:ring-purple-500/20',
       btnColor: 'bg-slate-900 hover:bg-black text-white dark:bg-white dark:text-slate-900',
-      kpi: '9 Karnataka hubs live synchronization',
+      kpi: 'Accounts are created by our team',
     },
   ];
 
   const hubs = [
-    { name: 'Kolar Village Mini-Hub', type: 'Village Aggregator', lat: '13.1360', lng: '78.1290', status: 'SUFFICIENT' },
-    { name: 'Chikkaballapur Mini-Hub', type: 'Village Aggregator', lat: '13.4355', lng: '77.7315', status: 'SUFFICIENT' },
-    { name: 'Doddaballapur Mini-Hub', type: 'Village Aggregator', lat: '13.2257', lng: '77.5750', status: 'LOW' },
-    { name: 'Hoskote Mini-Hub', type: 'Village Aggregator', lat: '13.0707', lng: '77.7982', status: 'SUFFICIENT' },
-    { name: 'Bengaluru Central Ops Hub (Yeshwanthpur)', type: 'Main Sorting Hub', lat: '13.0285', lng: '77.5400', status: 'SUFFICIENT' },
-    { name: 'Whitefield City Micro-Hub', type: 'City Last-Mile', lat: '12.9698', lng: '77.7500', status: 'LOW' },
-    { name: 'HSR Layout City Micro-Hub', type: 'City Last-Mile', lat: '12.9116', lng: '77.6389', status: 'SUFFICIENT' },
-    { name: 'Jayanagar City Micro-Hub', type: 'City Last-Mile', lat: '12.9308', lng: '77.5838', status: 'OUT' },
-    { name: 'Malleshwaram City Hub', type: 'City Last-Mile', lat: '13.0035', lng: '77.5647', status: 'SUFFICIENT' },
+    { name: 'Kolar Village Mini-Hub', type: 'Collects from farms' },
+    { name: 'Chikkaballapur Mini-Hub', type: 'Collects from farms' },
+    { name: 'Doddaballapur Mini-Hub', type: 'Collects from farms' },
+    { name: 'Hoskote Mini-Hub', type: 'Collects from farms' },
+    { name: 'Bengaluru Central Ops Hub (Yeshwanthpur)', type: 'Sorting and dispatch' },
+    { name: 'Whitefield City Micro-Hub', type: 'Delivers to kitchens' },
+    { name: 'HSR Layout City Micro-Hub', type: 'Delivers to kitchens' },
+    { name: 'Jayanagar City Micro-Hub', type: 'Delivers to kitchens' },
+    { name: 'Malleshwaram City Hub', type: 'Delivers to kitchens' },
   ];
 
   const scrollToSection = (id: string) => {
@@ -238,15 +224,15 @@ export const LandingPage: React.FC = () => {
 
           {/* Main Title (Headline from Image 2 reference) */}
           <h1 className="text-3xl sm:text-5xl md:text-6xl lg:text-7xl font-extrabold text-white tracking-tight leading-[1.12] drop-shadow-xl">
-            Cultivating Tomorrow
+            Fresh from the farm,
             <br />
-            with Precision Agri-Tech
+            weighed and tracked
           </h1>
 
           {/* Subtitle */}
           <p className="mt-5 text-sm sm:text-base md:text-lg text-slate-100 max-w-2xl mx-auto leading-relaxed font-medium drop-shadow-md">
-            Data-driven farming powered by AI insights and bioengineering to grow more, with less.
-            Connecting smallholder vegetable farmers in Kolar & Chikkaballapur directly to Bengaluru bulk buyers.
+            We collect vegetables from small farms around Kolar and Chikkaballapur, weigh them in front of the farmer
+            and deliver them to kitchens in Bengaluru the next morning.
           </p>
 
           {/* Center Pill Buttons */}
@@ -271,31 +257,7 @@ export const LandingPage: React.FC = () => {
         </div>
 
         {/* BOTTOM FLOATING OVERLAYS (Avatars on Left, Feature Pills on Right) */}
-        <div className="relative z-10 w-full px-4 sm:px-8 pb-6 flex flex-col sm:flex-row items-center justify-between gap-4">
-          {/* Bottom Left Pill */}
-          <div className="flex items-center gap-3 px-4 py-2 rounded-full bg-black/55 backdrop-blur-md border border-white/20 text-white shadow-xl">
-            <div className="flex -space-x-2 shrink-0">
-              <img
-                src="https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=80&q=80"
-                alt="Farmer Partner"
-                className="h-7 w-7 rounded-full border-2 border-white object-cover"
-              />
-              <img
-                src="https://images.unsplash.com/photo-1544005313-94ddf0286df2?auto=format&fit=crop&w=80&q=80"
-                alt="Buyer Client"
-                className="h-7 w-7 rounded-full border-2 border-white object-cover"
-              />
-            </div>
-            <div className="leading-tight text-left">
-              <span className="text-white text-xs font-extrabold block">
-                Already helped over 10K+ clients
-              </span>
-              <span className="text-[10px] text-slate-300 font-medium">
-                Karnataka Smallholders & Bengaluru Kitchens
-              </span>
-            </div>
-          </div>
-
+        <div className="relative z-10 w-full px-4 sm:px-8 pb-6 flex justify-center">
           {/* Bottom Right Pills: Efficiency, Sustainability, Growth */}
           <div className="flex items-center gap-2 sm:gap-2.5 flex-wrap justify-center">
             <div className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-black/55 backdrop-blur-md border border-white/20 text-white text-xs font-bold shadow-lg">
@@ -323,42 +285,18 @@ export const LandingPage: React.FC = () => {
       </section>
 
       {/* =========================================================================
-          ANIMATED STATS & TRUST RIBBON
-          ========================================================================= */}
-      <section className="py-8 bg-slate-900 border-b border-slate-800 text-white px-4 sm:px-6">
-        <div className="max-w-7xl mx-auto grid grid-cols-2 md:grid-cols-4 gap-4">
-          <div className="text-center p-3 border-r border-slate-800 last:border-none">
-            <span className="text-2xl sm:text-4xl font-black text-emerald-400 block tracking-tight">9 Hubs</span>
-            <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider mt-1 block">Karnataka Hub Network</span>
-          </div>
-          <div className="text-center p-3 border-r border-slate-800 last:border-none">
-            <span className="text-2xl sm:text-4xl font-black text-white block tracking-tight">100+</span>
-            <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider mt-1 block">Village Farmers Connected</span>
-          </div>
-          <div className="text-center p-3 border-r border-slate-800 last:border-none">
-            <span className="text-2xl sm:text-4xl font-black text-white block tracking-tight">48 Orders</span>
-            <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider mt-1 block">Daily Bulk Dispatches</span>
-          </div>
-          <div className="text-center p-3">
-            <span className="text-2xl sm:text-4xl font-black text-emerald-400 block tracking-tight">96.2%</span>
-            <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider mt-1 block">On-Time Morning Delivery</span>
-          </div>
-        </div>
-      </section>
-
-      {/* =========================================================================
           SECTION 2: ABOUT & COMPARISON (Why Precision Agri-Tech Matters)
           ========================================================================= */}
       <section id="about" className="py-20 px-4 sm:px-6 max-w-7xl mx-auto w-full">
         <div className="text-center max-w-3xl mx-auto mb-16">
           <span className="text-xs font-black text-emerald-600 dark:text-emerald-400 uppercase tracking-widest block mb-2">
-            The Logistics Revolution
+            Why KrishiLink
           </span>
           <h2 className="text-3xl sm:text-5xl font-black text-slate-900 dark:text-white tracking-tight">
-            Transforming Karnataka's Fresh Food Supply Chain
+            A shorter way from farm to kitchen
           </h2>
           <p className="mt-4 text-sm sm:text-base text-slate-600 dark:text-slate-300 leading-relaxed">
-            Traditional mandi routes lose 30–35% of harvested vegetables to spoilage, multiple middlemen commissions, and uncoordinated travel. KrishiLink replaces this with digital aggregation, smart routing, and direct wholesale delivery.
+            A small farm often has too little to fill a vehicle, and a kitchen cannot buy from fifty farms. KrishiLink combines small harvests on planned routes and delivers them as one order.
           </p>
         </div>
 
@@ -372,23 +310,23 @@ export const LandingPage: React.FC = () => {
               </span>
               <span className="text-xl">⚠️</span>
             </div>
-            <h3 className="text-xl font-black text-slate-900 dark:text-white">Fragile, Multi-Intermediary Flow</h3>
+            <h3 className="text-xl font-black text-slate-900 dark:text-white">Many steps, little information</h3>
             <div className="space-y-3.5 text-xs font-medium text-slate-600 dark:text-slate-300">
               <div className="flex items-start gap-2.5">
                 <span className="text-red-500 font-bold shrink-0">✕</span>
-                <span><strong>5–7 Middlemen Layers</strong>: Commission agents, loaders, brokers, sub-wholesalers, retailers.</span>
+                <span><strong>Many hands</strong>: agents, loaders and wholesalers each take a share.</span>
               </div>
               <div className="flex items-start gap-2.5">
                 <span className="text-red-500 font-bold shrink-0">✕</span>
-                <span><strong>30–35% Post-Harvest Waste</strong>: Produce stays in non-refrigerated sacks for up to 48 hours.</span>
+                <span><strong>Avoidable waste</strong>: produce waits in sacks before and after the market.</span>
               </div>
               <div className="flex items-start gap-2.5">
                 <span className="text-red-500 font-bold shrink-0">✕</span>
-                <span><strong>Delayed Physical Cash</strong>: Farmers wait weeks for final mandi commission slips and payouts.</span>
+                <span><strong>Unclear payment</strong>: the farmer often does not see how the final amount was reached.</span>
               </div>
               <div className="flex items-start gap-2.5">
                 <span className="text-red-500 font-bold shrink-0">✕</span>
-                <span><strong>Unpredictable Prices</strong>: High volatile markups for restaurants, rock-bottom rates for growers.</span>
+                <span><strong>Unpredictable prices</strong>: rates change every day for growers and kitchens.</span>
               </div>
             </div>
           </div>
@@ -396,31 +334,31 @@ export const LandingPage: React.FC = () => {
           {/* KrishiLink Precision Way */}
           <div className="p-8 rounded-3xl bg-emerald-50/70 dark:bg-emerald-950/30 border-2 border-emerald-500 shadow-xl space-y-5 relative overflow-hidden">
             <div className="absolute top-0 right-0 bg-emerald-600 text-white font-black text-[10px] uppercase tracking-wider px-4 py-1 rounded-bl-2xl">
-              KrishiLink Modern Way
+              KrishiLink
             </div>
             <div className="flex items-center justify-between">
               <span className="text-xs font-black uppercase tracking-wider text-emerald-700 dark:text-emerald-300 px-3 py-1 rounded-full bg-emerald-100 dark:bg-emerald-900/60">
-                Direct Farm-to-Buyer Tech
+                Direct from farms
               </span>
               <span className="text-xl">🌱</span>
             </div>
-            <h3 className="text-xl font-black text-slate-900 dark:text-white">Automated Hub & Route Telemetry</h3>
+            <h3 className="text-xl font-black text-slate-900 dark:text-white">Planned, weighed and recorded</h3>
             <div className="space-y-3.5 text-xs font-medium text-slate-700 dark:text-slate-200">
               <div className="flex items-start gap-2.5">
                 <CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0 mt-0.5" />
-                <span><strong>Zero-Intermediary Aggregation</strong>: Electric & diesel fleets collect directly from village mini-hubs.</span>
+                <span><strong>Direct collection</strong>: one planned vehicle collects from several farms.</span>
               </div>
               <div className="flex items-start gap-2.5">
                 <CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0 mt-0.5" />
-                <span><strong>Under 2% Spoilage</strong>: Temperature-buffered morning transit from Kolar/Chikkaballapur to city.</span>
+                <span><strong>Harvest to order</strong>: we collect what kitchens have ordered, so less is left over.</span>
               </div>
               <div className="flex items-start gap-2.5">
                 <CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0 mt-0.5" />
-                <span><strong>Same-Day Cashless Settlements</strong>: Direct UPI and bank transfers triggered on delivery OTP scan.</span>
+                <span><strong>Clear statements</strong>: farmers see the accepted weight, price, commission and transport share.</span>
               </div>
               <div className="flex items-start gap-2.5">
                 <CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0 mt-0.5" />
-                <span><strong>Locked Mandi APMC Index</strong>: Transparent daily price bands locked upon order confirmation.</span>
+                <span><strong>Published prices</strong>: a price range every day, and an exact price when you order.</span>
               </div>
             </div>
           </div>
@@ -438,10 +376,10 @@ export const LandingPage: React.FC = () => {
               <span>Tailored Interfaces</span>
             </div>
             <h2 className="text-3xl sm:text-5xl font-black text-slate-900 dark:text-white tracking-tight">
-              Four Unified Dashboards in One System
+              One place for everyone in the chain
             </h2>
             <p className="text-xs sm:text-sm text-slate-500 mt-2 max-w-xl mx-auto">
-              Engineered specifically for each user's context: lightweight mobile-first for rural farmers & drivers, comprehensive workstation view for operations managers.
+              One view for each person's work, on a phone or a computer.
             </p>
           </div>
 
@@ -450,7 +388,7 @@ export const LandingPage: React.FC = () => {
             {portals.map((p) => (
               <div
                 key={p.role}
-                onClick={() => navigate(p.path)}
+                {...clickable(() => navigate(p.path))}
                 className={`group p-6 rounded-3xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm hover:shadow-2xl transition-all cursor-pointer flex flex-col justify-between ${p.accentColor}`}
               >
                 <div>
@@ -517,10 +455,10 @@ export const LandingPage: React.FC = () => {
             Inter-Hub Grid
           </span>
           <h2 className="text-3xl sm:text-5xl font-black text-slate-900 dark:text-white tracking-tight">
-            Karnataka's 9-Hub Logistics Grid
+            Planned hub network
           </h2>
           <p className="mt-3 text-sm text-slate-500 max-w-2xl mx-auto">
-            Our multi-tier network connects village mini-hubs to the central sorting terminal and city micro-hubs with real-time 3-state stock balancing (<strong className="text-emerald-600">SUFFICIENT</strong>, <strong className="text-amber-500">LOW</strong>, <strong className="text-red-500">OUT</strong>).
+            Village hubs collect from farms and city hubs deliver to kitchens. We start with one route and add hubs as orders grow.
           </p>
         </div>
 
@@ -537,48 +475,9 @@ export const LandingPage: React.FC = () => {
                   <span className="font-extrabold text-sm text-slate-900 dark:text-white">{h.name}</span>
                 </div>
                 <p className="text-[11px] font-bold text-slate-400">{h.type}</p>
-                <span className="text-[10px] font-mono text-slate-400">GPS: {h.lat}, {h.lng}</span>
-              </div>
-
-              <div className="text-right">
-                <span
-                  className={`inline-block px-2.5 py-1 rounded-full text-[10px] font-black tracking-wider ${
-                    h.status === 'SUFFICIENT'
-                      ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300'
-                      : h.status === 'LOW'
-                      ? 'bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300'
-                      : 'bg-red-100 text-red-800 dark:bg-red-950 dark:text-red-300'
-                  }`}
-                >
-                  {h.status}
-                </span>
-                <span className="block text-[9px] text-slate-400 font-semibold mt-1">Live Telemetry ✓</span>
               </div>
             </div>
           ))}
-        </div>
-
-        {/* 3-State Stock Transfer Callout */}
-        <div className="mt-8 p-6 rounded-3xl bg-slate-900 text-white flex flex-col md:flex-row items-center justify-between gap-6 shadow-xl">
-          <div className="flex items-center gap-4">
-            <div className="h-12 w-12 rounded-2xl bg-emerald-500/20 text-emerald-400 flex items-center justify-center text-xl shrink-0">
-              <ArrowLeftRight className="h-6 w-6" />
-            </div>
-            <div>
-              <h4 className="font-black text-base">Lateral Stock Rebalancing in Action</h4>
-              <p className="text-xs text-slate-400 mt-0.5">
-                When a city hub hits <span className="text-red-400 font-bold">OUT</span> or <span className="text-amber-400 font-bold">LOW</span>, the admin tower triggers lateral inter-hub transfers from donor hubs with <span className="text-emerald-400 font-bold">SUFFICIENT</span> inventory.
-              </p>
-            </div>
-          </div>
-
-          <Button
-            onClick={() => navigate('/admin/transfers')}
-            className="bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs px-5 py-2.5 rounded-xl shrink-0"
-          >
-            <span>View Transfer Matrix</span>
-            <ChevronRight className="h-4 w-4 ml-1" />
-          </Button>
         </div>
       </section>
 
@@ -606,10 +505,10 @@ export const LandingPage: React.FC = () => {
                 STEP 01
               </span>
               <div className="mt-3 space-y-2">
-                <span className="text-xs font-bold text-emerald-600 uppercase tracking-wider block">6:00 PM Daily</span>
+                <span className="text-xs font-bold text-emerald-600 uppercase tracking-wider block">By 6:00 PM</span>
                 <h4 className="font-black text-lg text-slate-900 dark:text-white">Harvest Declaration</h4>
                 <p className="text-xs text-slate-500 leading-relaxed font-medium">
-                  Smallholder farmers use the Kannada mobile app to enter vegetable quantity in kg and specify custom ready times.
+                  Farmers enter what will be ready, in kilograms. Kitchens place their orders the same evening.
                 </p>
               </div>
             </div>
@@ -620,10 +519,10 @@ export const LandingPage: React.FC = () => {
                 STEP 02
               </span>
               <div className="mt-3 space-y-2">
-                <span className="text-xs font-bold text-blue-600 uppercase tracking-wider block">7:00 PM – 10:00 PM</span>
-                <h4 className="font-black text-lg text-slate-900 dark:text-white">Village Mini-Hub Weighing</h4>
+                <span className="text-xs font-bold text-blue-600 uppercase tracking-wider block">Evening</span>
+                <h4 className="font-black text-lg text-slate-900 dark:text-white">Planning</h4>
                 <p className="text-xs text-slate-500 leading-relaxed font-medium">
-                  Solar & electric collection vans visit farm gates, weigh crates digitally, generate receipts, and aggregate at the mini-hub.
+                  We match orders with harvests, confirm the weights and plan the routes for the morning.
                 </p>
               </div>
             </div>
@@ -634,10 +533,10 @@ export const LandingPage: React.FC = () => {
                 STEP 03
               </span>
               <div className="mt-3 space-y-2">
-                <span className="text-xs font-bold text-purple-600 uppercase tracking-wider block">11:00 PM – 4:00 AM</span>
-                <h4 className="font-black text-lg text-slate-900 dark:text-white">Middle-Mile Sorting</h4>
+                <span className="text-xs font-bold text-purple-600 uppercase tracking-wider block">Early morning</span>
+                <h4 className="font-black text-lg text-slate-900 dark:text-white">Collection and weighing</h4>
                 <p className="text-xs text-slate-500 leading-relaxed font-medium">
-                  Heavy trucks transfer aggregated produce to Yeshwanthpur Central Hub. Lateral balancing requests eliminate stockouts.
+                  Vehicles collect from the farms. The weight is recorded with the farmer and checked again at the hub.
                 </p>
               </div>
             </div>
@@ -648,81 +547,11 @@ export const LandingPage: React.FC = () => {
                 STEP 04
               </span>
               <div className="mt-3 space-y-2">
-                <span className="text-xs font-bold text-amber-600 uppercase tracking-wider block">5:30 AM – 9:00 AM</span>
-                <h4 className="font-black text-lg text-slate-900 dark:text-white">Kitchen Handover & UPI</h4>
+                <span className="text-xs font-bold text-amber-600 uppercase tracking-wider block">Morning</span>
+                <h4 className="font-black text-lg text-slate-900 dark:text-white">Delivery</h4>
                 <p className="text-xs text-slate-500 leading-relaxed font-medium">
-                  Restaurants receive fresh vegetables during their chosen slot. Driver scans OTP; payouts settle instantly to farmers.
+                  Kitchens check the produce and give the driver a code. Farmers then get a statement for the accepted weight.
                 </p>
-              </div>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* =========================================================================
-          SECTION 6: VERIFIED TESTIMONIALS
-          ========================================================================= */}
-      <section className="py-20 px-4 sm:px-6 max-w-7xl mx-auto w-full">
-        <div className="text-center max-w-3xl mx-auto mb-14">
-          <span className="text-xs font-black text-emerald-600 dark:text-emerald-400 uppercase tracking-widest block mb-2">
-            Real Impact
-          </span>
-          <h2 className="text-3xl sm:text-5xl font-black text-slate-900 dark:text-white tracking-tight">
-            Loved by Farmers, Drivers & Kitchens
-          </h2>
-        </div>
-
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-          <div className="p-6 rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm space-y-4">
-            <div className="flex items-center gap-1 text-amber-500">
-              {[...Array(5)].map((_, i) => (
-                <Star key={i} className="h-4 w-4 fill-current" />
-              ))}
-            </div>
-            <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed italic font-medium">
-              "Before KrishiLink, 30% of my tomato harvest spoiled on the way to market or had arbitrary deductions. Now the pickup vehicle arrives at my farm gate at 7:30 PM with digital weight slips."
-            </p>
-            <div className="pt-2 border-t border-slate-100 dark:border-slate-800 flex items-center gap-3">
-              <div className="h-9 w-9 rounded-full bg-emerald-100 dark:bg-emerald-950 flex items-center justify-center text-lg">👨‍🌾</div>
-              <div>
-                <p className="font-black text-xs text-slate-900 dark:text-white">Ramesh Gowda</p>
-                <p className="text-[10px] text-slate-400">Smallholder Farmer · Vemgal, Kolar</p>
-              </div>
-            </div>
-          </div>
-
-          <div className="p-6 rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm space-y-4">
-            <div className="flex items-center gap-1 text-amber-500">
-              {[...Array(5)].map((_, i) => (
-                <Star key={i} className="h-4 w-4 fill-current" />
-              ))}
-            </div>
-            <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed italic font-medium">
-              "Locked morning prices and guaranteed delivery before 8:00 AM saves us 15% on daily procurements. Having live truck tracking and in-place address change makes catering events seamless."
-            </p>
-            <div className="pt-2 border-t border-slate-100 dark:border-slate-800 flex items-center gap-3">
-              <div className="h-9 w-9 rounded-full bg-blue-100 dark:bg-blue-950 flex items-center justify-center text-lg">👨‍🍳</div>
-              <div>
-                <p className="font-black text-xs text-slate-900 dark:text-white">Chef Kiran Kumar</p>
-                <p className="text-[10px] text-slate-400">Managing Partner · Udupi Upahar Chain</p>
-              </div>
-            </div>
-          </div>
-
-          <div className="p-6 rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm space-y-4">
-            <div className="flex items-center gap-1 text-amber-500">
-              {[...Array(5)].map((_, i) => (
-                <Star key={i} className="h-4 w-4 fill-current" />
-              ))}
-            </div>
-            <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed italic font-medium">
-              "The driver app gives me clear farmer pickup coordinates and lets me generate weight receipts offline in rural areas. When I return to the hub, everything syncs instantly."
-            </p>
-            <div className="pt-2 border-t border-slate-100 dark:border-slate-800 flex items-center gap-3">
-              <div className="h-9 w-9 rounded-full bg-purple-100 dark:bg-purple-950 flex items-center justify-center text-lg">🚚</div>
-              <div>
-                <p className="font-black text-xs text-slate-900 dark:text-white">Suresh Kumar</p>
-                <p className="text-[10px] text-slate-400">First-Mile Logistics Pilot · Chikkaballapur</p>
               </div>
             </div>
           </div>
@@ -739,7 +568,7 @@ export const LandingPage: React.FC = () => {
               Ready to modernise your fresh produce logistics?
             </h3>
             <p className="text-xs sm:text-sm text-emerald-100 font-medium leading-relaxed">
-              Sign up today with your phone number and start trading with locked APMC prices and guaranteed morning dispatches.
+              Create an account with your phone number. Our team will contact you to set up your first pickup or delivery.
             </p>
           </div>
 
@@ -775,10 +604,10 @@ export const LandingPage: React.FC = () => {
               <span className="font-black text-lg text-white">KrishiLink</span>
             </div>
             <p className="text-xs text-slate-400 leading-relaxed">
-              Bengaluru & Karnataka Farm-to-Buyer Fresh Logistics Network. Empowering smallholder farmers with village mini-hub aggregation and restaurants with guaranteed morning wholesale delivery.
+              Bengaluru & Karnataka Farm-to-Buyer Fresh Logistics Network. We collect from small farms and deliver to kitchens.
             </p>
             <p className="text-[11px] text-slate-500 font-mono">
-              APMC Yeshwanthpur · Kolar · Chikkaballapur · Doddaballapur · Hoskote
+              Bengaluru · Kolar · Chikkaballapur · Doddaballapur · Hoskote
             </p>
           </div>
 
@@ -815,12 +644,7 @@ export const LandingPage: React.FC = () => {
         </div>
 
         <div className="max-w-7xl mx-auto mt-10 pt-6 border-t border-slate-900 flex flex-col sm:flex-row items-center justify-between gap-4 text-[11px] text-slate-500">
-          <span>© 2026 KrishiLink Technologies Pvt. Ltd. All rights reserved.</span>
-          <div className="flex items-center gap-4">
-            <span className="text-emerald-500 font-bold">100% Cashless Payouts</span>
-            <span>·</span>
-            <span>Karnataka APMC Compliant</span>
-          </div>
+          <span>© 2026 KrishiLink</span>
         </div>
       </footer>
     </div>

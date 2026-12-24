@@ -81,6 +81,7 @@ class BuyerOrderResponse(OrderResponse):
     slot: str
     payment_status: PaymentStatus
     location: dict | None = None
+    payment_upi_id: str | None = None
 
 
 class BuyerOrderHistory(BaseModel):
@@ -118,3 +119,20 @@ class DeliveryItemExpected(BaseModel):
 class ConfirmDeliveryRequest(BaseModel):
     otp: str = Field(..., min_length=4, max_length=8)
     items: List[DeliveryItemReport] = Field(..., min_length=1)
+
+
+class AdminOrderResponse(BuyerOrderResponse):
+    buyer_name: str
+    buyer_phone: str | None = None
+    delivery_hub_name: str | None = None
+    payment_reference: str | None = None
+
+
+class AllocationItem(BaseModel):
+    crop_id: uuid.UUID
+    confirmed_kg: float = Field(..., ge=0)
+
+
+class AllocateOrderRequest(BaseModel):
+    items: list[AllocationItem] = Field(min_length=1)
+    payment_reference: str | None = Field(default=None, max_length=80)

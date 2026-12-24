@@ -6,13 +6,18 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from app.models.enums import TripType, TripStatus, StopType, StopStatus, Grade
 from app.schemas.order import DeliveryItemExpected, DeliveryItemReport
+from app.schemas.types import UtcDatetime
 
 
 # ─── Trip Stop ───────────────────────────────────────────────────────────────
 
+class DutyUpdate(BaseModel):
+    on_duty: bool
+
+
 class StopLocationIn(BaseModel):
-    lat: float
-    lng: float
+    lat: float = Field(ge=-90, le=90)
+    lng: float = Field(ge=-180, le=180)
 
 
 class TripStopOut(BaseModel):
@@ -35,6 +40,7 @@ class TripStopOut(BaseModel):
     crop_id: Optional[uuid.UUID] = None
     name: Optional[str] = None
     address: Optional[str] = None
+    phone: Optional[str] = None
     expected_kg: Optional[float] = None
     receipt_lines: list[dict] = Field(default_factory=list)
 
@@ -65,9 +71,22 @@ class TripDetail(TripSummary):
     vehicle: Optional[dict] = None
     origin: Optional[dict] = None
     destination: Optional[dict] = None
+    driver: Optional[dict] = None
+    current_location: Optional[dict] = None
+    hub_receipts: list[dict] = Field(default_factory=list)
 
 
 # ─── Admin Assign ─────────────────────────────────────────────────────────────
+
+class AssignStopIn(BaseModel):
+    type: StopType = StopType.PICKUP
+    listing_id: Optional[uuid.UUID] = None
+    farmer_id: Optional[uuid.UUID] = None
+    buyer_order_id: Optional[uuid.UUID] = None
+    hub_id: Optional[uuid.UUID] = None
+    location: Optional[StopLocationIn] = None
+    eta: Optional[UtcDatetime] = None
+
 
 class AssignTripIn(BaseModel):
     driver_user_id: uuid.UUID
@@ -75,11 +94,11 @@ class AssignTripIn(BaseModel):
     type: TripType = TripType.FIRST_MILE
     origin_hub_id: Optional[uuid.UUID] = None
     dest_hub_id: Optional[uuid.UUID] = None
-    planned_start: Optional[datetime] = None
+    planned_start: Optional[UtcDatetime] = None
     planned_km: Optional[float] = None
     planned_minutes: Optional[int] = None
     # At least one stop must be provided for meaningful trips
-    stops: List[dict] = Field(default_factory=list)
+    stops: List[AssignStopIn] = Field(default_factory=list)
 
 
 class DriverAvailableOut(BaseModel):
@@ -102,8 +121,9 @@ class DriverAvailableOut(BaseModel):
 class ArriveStopIn(BaseModel):
     lat: float = Field(ge=-90, le=90)
     lng: float = Field(ge=-180, le=180)
-    admin_override: bool = False
-    override_reason: Optional[str] = None
+    accuracy_m: Optional[float] = Field(default=None, ge=0, description="How far off the phone thinks its position may be")
+    admin_override: bool = False  # operations team only
+    override_reason: Optional[str] = Field(default=None, max_length=200)
 
 
 class ReceiptIn(BaseModel):
@@ -159,7 +179,7 @@ class LocationPingIn(BaseModel):
     speed_kmh: Optional[float] = None
     heading: Optional[float] = None
     accuracy_m: Optional[float] = None
-    ts: Optional[datetime] = None  # client timestamp; server validates
+    ts: Optional[UtcDatetime] = None  # client timestamp; server validates
 
     @field_validator("speed_kmh")
     @classmethod

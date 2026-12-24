@@ -1,41 +1,20 @@
-#!/bin/bash
-# KrishiLink - Universal Startup (PostgreSQL + FastAPI Backend + Vite Frontend)
-set -e
-PROJECT_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-cd "$PROJECT_ROOT"
+#!/usr/bin/env bash
+# Start the whole platform for local development. Press Ctrl+C to stop everything.
+set -euo pipefail
+source "$(dirname "${BASH_SOURCE[0]}")/scripts/env.sh"
+[ -d "$ROOT/node_modules" ] || { echo "Run 'npm install' first."; exit 1; }
 
-echo "======================================================================"
-echo "  KRISHILINK PLATFORM — STARTING LIVE SERVICES"
-echo "======================================================================"
+pids=()
+stop() { trap - EXIT INT TERM; for pid in "${pids[@]}"; do kill "$pid" 2>/dev/null || true; done; wait; }
+trap stop EXIT INT TERM
 
-# 1. PostgreSQL
-if /usr/lib/postgresql/18/bin/pg_ctl -D /home/sujeet/pgdata status > /dev/null 2>&1; then
-  echo "✓ PostgreSQL Database is RUNNING on port 5432 (krishilink)"
-else
-  echo "🌱 Starting PostgreSQL on 0.0.0.0:5432..."
-  /usr/lib/postgresql/18/bin/pg_ctl -D /home/sujeet/pgdata -l /home/sujeet/pgdata/logfile start
-  sleep 1
-  echo "✓ PostgreSQL Database started."
-fi
+(cd "$ROOT/krishilink-ml" && exec "$PYTHON" -m uvicorn integration.api_server:app --host 127.0.0.1 --port 8001) & pids+=($!)
+"$ROOT/start_backend.sh" & pids+=($!)
+"$ROOT/start_frontend.sh" & pids+=($!)
 
-# 2. Start FastAPI Backend in background
-echo "🚀 Starting FastAPI Core Backend (0.0.0.0:8000)..."
-nohup ./venv/bin/uvicorn services.api.main:app --host 0.0.0.0 --port 8000 > backend.log 2>&1 &
-BACKEND_PID=$!
-echo "✓ Backend running with PID $BACKEND_PID"
-
-# 3. Detect IP for cross-device access
-HOST_IP=$(hostname -I | awk '{print $1}')
-echo ""
-echo "======================================================================"
-echo "  KrishiLink is LIVE for all devices on your local network!"
-echo "  - Local URL:        http://localhost:3000"
-if [ -n "$HOST_IP" ]; then
-  echo "  - Mobile / Devices: http://$HOST_IP:3000"
-  echo "  - Backend API:      http://$HOST_IP:8000/docs"
-fi
-echo "======================================================================"
-echo ""
-
-# 4. Start Vite Frontend in foreground
-exec npm run dev -- --host 0.0.0.0 --port 3000
+echo
+echo "  App      http://localhost:5173"
+echo "  API docs http://localhost:8000/docs"
+echo "  Sample logins (password 123456): buyer 9876543201, farmer 9876543202, driver 9876543203, admin 9876543204"
+echo
+wait -n  # if one service stops, stop the rest so the problem is not missed

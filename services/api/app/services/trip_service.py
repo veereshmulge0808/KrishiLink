@@ -10,9 +10,9 @@ import math
 from datetime import datetime, timezone
 from typing import Optional, List
 
-from sqlalchemy import select, and_, or_
+from sqlalchemy import func, select, and_, or_
 from sqlalchemy.exc import IntegrityError
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, joinedload
 
 from app.models.enums import (
     TripStatus, StopStatus, StopType, LedgerReason, Grade, UserRole, OrderStatus, TripType, ListingStatus
@@ -28,9 +28,9 @@ from app.core.exceptions import (
     BusinessRuleException
 )
 from app.services.stock_service import lock_hub_inventory
-from app.services.order_service import confirm_order_delivery
+from app.services.order_service import confirm_order_delivery, record_order_shipped, return_order_stock
+from app.services.settings_service import get_setting
 
-GEOFENCE_RADIUS_M = 150.0
 MAX_SPEED_KMH = 150.0
 
 # ── Allowed state transitions ─────────────────────────────────────────────────
@@ -84,13 +84,12 @@ def _now_utc() -> datetime:
 
 # ── Trip Queries ──────────────────────────────────────────────────────────────
 
-def get_driver_trips(db: Session, driver_user_id: uuid.UUID) -> List[Trip]:
-    return (
-        db.query(Trip)
-        .filter(Trip.driver_id == driver_user_id)
-        .order_by(Trip.created_at.desc())
-        .all()
-    )
+def get_driver_trips(db: Session, driver_user_id: uuid.UUID, active: Optional[bool] = None) -> List[Trip]:
+    query = db.query(Trip).filter(Trip.driver_id == driver_user_id)
+    if active is not None:
+        finished = Trip.status.in_([TripStatus.RETURNED, TripStatus.CLOSED, TripStatus.CANCELLED])
+        query = query.filter(~finished if active else finished)
+    return query.order_by(Trip.created_at.desc()).limit(100).all()
 
 
 def get_trip_or_404(db: Session, trip_id: uuid.UUID) -> Trip:
@@ -98,6 +97,22 @@ def get_trip_or_404(db: Session, trip_id: uuid.UUID) -> Trip:
     if not trip:
         raise NotFoundException("Trip", trip_id)
     return trip
+
+
+def last_known_location(db: Session, trip: Trip) -> Optional[dict]:
+    """The assigned driver's latest GPS report for this trip, or None if there is none."""
+    ping = (
+        db.query(LocationPing)
+        .filter(LocationPing.trip_id == trip.id, LocationPing.driver_id == trip.driver_id)
+        .order_by(LocationPing.ts.desc())
+        .first()
+    )
+    if not ping or not ping.location or not {"lat", "lng"} <= ping.location.keys():
+        return None
+    return {
+        "lat": ping.location["lat"], "lng": ping.location["lng"],
+        "heading": ping.heading or 0, "speed_kmh": ping.speed_kmh or 0, "updated_at": ping.ts,
+    }
 
 
 def get_stop_or_404(db: Session, trip_id: uuid.UUID, stop_id: uuid.UUID) -> TripStop:
@@ -118,37 +133,33 @@ def assert_driver_owns_trip(trip: Trip, driver_user_id: uuid.UUID) -> None:
 # ── Admin: Available Drivers ──────────────────────────────────────────────────
 
 def list_available_drivers(db: Session) -> list:
-    """Return drivers with no STARTED or AT_HUB trips right now."""
-    busy_driver_ids = (
-        db.query(Trip.driver_id)
-        .filter(Trip.status.in_([TripStatus.STARTED, TripStatus.AT_HUB]))
-        .all()
+    """Drivers with an active account, whether they are on duty, and how many unfinished trips they have."""
+    unfinished = dict(
+        db.query(Trip.driver_id, func.count(Trip.id))
+        .filter(Trip.status.in_([TripStatus.ASSIGNED, TripStatus.ACKNOWLEDGED, TripStatus.STARTED, TripStatus.AT_HUB]))
+        .group_by(Trip.driver_id).all()
     )
-    busy_set = {row[0] for row in busy_driver_ids}
-
-    drivers = db.query(Driver).all()
-    result = []
-    for d in drivers:
-        u = db.query(User).filter(User.id == d.user_id).first()
-        v = db.query(Vehicle).filter(Vehicle.id == d.vehicle_id).first() if d.vehicle_id else None
-        active_trips = db.query(Trip).filter(
-            Trip.driver_id == d.user_id,
-            Trip.status.in_([TripStatus.ASSIGNED, TripStatus.ACKNOWLEDGED, TripStatus.STARTED, TripStatus.AT_HUB])
-        ).count()
-        result.append({
+    drivers = (
+        db.query(Driver).join(User, User.id == Driver.user_id).filter(User.is_active.is_(True))
+        .options(joinedload(Driver.user), joinedload(Driver.vehicle)).order_by(User.name).all()
+    )
+    return [
+        {
             "user_id": d.user_id,
-            "name": u.name if u else "",
-            "phone": u.phone if u else "",
+            "name": d.user.name or "",
+            "phone": d.user.phone,
             "licence_no": d.licence_no,
-            "on_duty": d.user_id not in busy_set,
+            "on_duty": d.on_duty,
             "vehicle_id": d.vehicle_id,
-            "vehicle_reg": v.reg_no if v else None,
-            "vehicle_capacity_kg": float(v.capacity_kg) if v else None,
-            "active_trips": active_trips,
-            "vehicle": {"id": v.id, "reg_no": v.reg_no, "type": v.type, "capacity_kg": float(v.capacity_kg),
-                        "ownership": v.ownership, "active": v.active} if v and v.active else None,
-        })
-    return result
+            "vehicle_reg": d.vehicle.reg_no if d.vehicle else None,
+            "vehicle_capacity_kg": float(d.vehicle.capacity_kg) if d.vehicle else None,
+            "active_trips": unfinished.get(d.user_id, 0),
+            "vehicle": {"id": d.vehicle.id, "reg_no": d.vehicle.reg_no, "type": d.vehicle.type,
+                        "capacity_kg": float(d.vehicle.capacity_kg), "ownership": d.vehicle.ownership,
+                        "active": True} if d.vehicle and d.vehicle.active else None,
+        }
+        for d in drivers
+    ]
 
 
 # ── Admin: Create & Assign Trip ───────────────────────────────────────────────
@@ -291,7 +302,14 @@ def transition_trip(db: Session, trip_id: uuid.UUID, to: TripStatus, actor: User
                 if stop.buyer_order_id:
                     order = db.query(Order).filter(Order.id == stop.buyer_order_id).with_for_update().first()
                     if order and order.status == OrderStatus.ASSIGNED:
+                        record_order_shipped(db, order, trip.origin_hub_id, actor)
                         order.status = OrderStatus.OUT_FOR_DELIVERY
+    elif to == TripStatus.CANCELLED:
+        for stop in trip.stops:
+            _release_stop(db, stop, actor)
+            stop.status = StopStatus.SKIPPED
+            stop.skip_reason = "Trip cancelled"
+        trip.ended_at = now
     elif to in (TripStatus.RETURNED, TripStatus.CLOSED):
         if trip.ended_at is None:
             trip.ended_at = now
@@ -302,6 +320,9 @@ def transition_trip(db: Session, trip_id: uuid.UUID, to: TripStatus, actor: User
 
 # ── Stop Lifecycle ────────────────────────────────────────────────────────────
 
+MAX_GPS_ERROR_M = 200
+
+
 def arrive_stop(
     db: Session,
     trip_id: uuid.UUID,
@@ -311,11 +332,18 @@ def arrive_stop(
     actor: User,
     admin_override: bool = False,
     override_reason: Optional[str] = None,
+    accuracy_m: Optional[float] = None,
 ) -> TripStop:
     trip = get_trip_or_404(db, trip_id)
     _assert_trip_actor(trip, actor)
+    if admin_override and actor.role not in (UserRole.ADMIN, UserRole.SUPER_ADMIN):
+        raise ForbiddenException("Only the operations team can record an arrival without GPS")
+    if admin_override and not (override_reason or "").strip():
+        raise BusinessRuleException("Write why the arrival is recorded without GPS")
 
     stop = get_stop_or_404(db, trip_id, stop_id)
+    if stop.status == StopStatus.ARRIVED:
+        return stop  # the phone may send this again after a weak connection
     _assert_stop_transition(stop, StopStatus.ARRIVED)
 
     # Geofence check
@@ -323,14 +351,17 @@ def arrive_stop(
         stop_lat = stop.location.get("lat", 0.0)
         stop_lng = stop.location.get("lng", 0.0)
         dist = _haversine_m(lat, lng, stop_lat, stop_lng)
-        if dist > GEOFENCE_RADIUS_M:
+        # A weak signal gets some extra room, up to a limit
+        radius = float(get_setting(db, "arrival_geofence_m")) + min(accuracy_m or 0, MAX_GPS_ERROR_M)
+        if dist > radius:
             if not admin_override:
+                away = f"{dist / 1000:.1f} km" if dist >= 1000 else f"{dist:.0f} m"
                 raise BusinessRuleException(
-                    f"Driver is {dist:.0f}m from stop (max {GEOFENCE_RADIUS_M}m). "
-                    "Use admin_override=true with an override_reason for GPS failures."
+                    f"You are {away} from this stop. Go closer and try again. "
+                    "If you are already there, call the operations team."
                 )
             # Audited override — log it in skip_reason as audit note (best-effort)
-            stop.skip_reason = f"[GPS_OVERRIDE] dist={dist:.0f}m reason={override_reason or 'unspecified'}"
+            stop.skip_reason = f"[GPS_OVERRIDE] dist={dist:.0f}m reason={override_reason}"
 
     stop.status = StopStatus.ARRIVED
     stop.arrived_at = _now_utc()
@@ -455,7 +486,10 @@ def deliver_stop(
     if stop.type != StopType.DELIVERY:
         raise BusinessRuleException("deliver can only be called on DELIVERY stops")
 
-    _assert_stop_transition(stop, StopStatus.COMPLETED)
+    if stop.status == StopStatus.COMPLETED:
+        return stop
+    if trip.status != TripStatus.STARTED or stop.status not in (StopStatus.ARRIVED, StopStatus.IN_PROGRESS):
+        raise BusinessRuleException("Start the trip and mark arrival before recording a delivery")
 
     if not stop.buyer_order_id:
         raise BusinessRuleException("Delivery stop is missing its buyer order")
@@ -464,12 +498,30 @@ def deliver_stop(
     return stop
 
 
+def _release_stop(db: Session, stop: TripStop, actor: User) -> None:
+    """Put an unvisited stop's listing or order back in the dispatch pool."""
+    if stop.listing_id:
+        listing = db.get(FarmerListing, stop.listing_id)
+        if listing and listing.status == ListingStatus.SCHEDULED:
+            listing.status = ListingStatus.ELIGIBLE
+    if stop.buyer_order_id:
+        order = db.query(Order).filter(Order.id == stop.buyer_order_id).with_for_update().first()
+        if order and order.status in (OrderStatus.ASSIGNED, OrderStatus.OUT_FOR_DELIVERY):
+            return_order_stock(db, order, actor)
+            order.status = OrderStatus.CONFIRMED
+
+
 def skip_stop(db: Session, trip_id: uuid.UUID, stop_id: uuid.UUID, reason: str, actor: User) -> TripStop:
     trip = get_trip_or_404(db, trip_id)
     _assert_trip_actor(trip, actor)
     stop = get_stop_or_404(db, trip_id, stop_id)
     if stop.status == StopStatus.COMPLETED:
         raise BusinessRuleException("Cannot skip an already completed stop")
+    if stop.status == StopStatus.SKIPPED:
+        return stop
+    if stop.receipts:
+        raise BusinessRuleException("This stop already has a recorded weight and cannot be skipped")
+    _release_stop(db, stop, actor)
     stop.status = StopStatus.SKIPPED
     stop.skip_reason = reason
     db.commit()
@@ -570,6 +622,10 @@ def record_location_ping(
     client_ts: Optional[datetime],
 ) -> None:
     now = _now_utc()
+    trip = get_trip_or_404(db, trip_id)
+    assert_driver_owns_trip(trip, driver_id)
+    if trip.status != TripStatus.STARTED:
+        raise BusinessRuleException("Location is only recorded while a trip is running")
     # Reject future timestamps (>30s ahead)
     if client_ts and (client_ts.replace(tzinfo=timezone.utc) - now).total_seconds() > 30:
         raise BusinessRuleException("Location timestamp is in the future")

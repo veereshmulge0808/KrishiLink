@@ -1,228 +1,201 @@
-import { API_DEMO_MODE } from '../../lib/api/client';
 import React, { useState } from 'react';
-import { useParams, useNavigate } from 'react-router-dom';
-import { useOrderTracking } from '../../features/tracking/hooks';
-import { useChannel } from '../../lib/realtime/useChannel';
-import { LiveMap } from '../../components/map/LiveMap';
-import { EtaBadge } from '../../components/map/EtaBadge';
-import { CallButton } from '../../components/call/CallButton';
-import { Button } from '../../components/ui/button';
-import { ArrowLeft, CheckCircle2, ShieldCheck, AlertCircle, Camera, Phone } from 'lucide-react';
-import { Dialog, DialogHeader, DialogTitle, DialogDescription } from '../../components/ui/dialog';
+import { useNavigate, useParams } from 'react-router-dom';
+import { ArrowLeft, Check, Truck } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import { CallButton } from '../../components/call/CallButton';
+import { ErrorState } from '../../components/common/ErrorState';
+import { Notice } from '../../components/common/Notice';
+import { PaymentDue } from '../../components/common/PaymentDue';
+import { StatusBadge } from '../../components/common/StatusBadge';
+import { EtaBadge } from '../../components/map/EtaBadge';
+import { LiveMap } from '../../components/map/LiveMap';
+import { Button } from '../../components/ui/button';
+import { useCancelOrder, useDeliveryCode, useOrders } from '../../features/orders/hooks';
+import { useOrderTracking } from '../../features/tracking/hooks';
+import { formatDate, formatPaiseToRupees } from '../../lib/format';
+import { lineTotals, orderStatusText, slotLabel } from '../../lib/orderText';
+import { useChannel } from '../../lib/realtime/useChannel';
+import { OrderStatus, Trip } from '../../types';
+
+const STEPS: { label: string; reached: OrderStatus[] }[] = [
+  { label: 'Order sent', reached: ['PLACED', 'CONFIRMED', 'ASSIGNED', 'OUT_FOR_DELIVERY', 'DELIVERED'] },
+  { label: 'Confirmed', reached: ['CONFIRMED', 'ASSIGNED', 'OUT_FOR_DELIVERY', 'DELIVERED'] },
+  { label: 'On the way', reached: ['OUT_FOR_DELIVERY', 'DELIVERED'] },
+  { label: 'Delivered', reached: ['DELIVERED'] },
+];
 
 export const OrderTracking: React.FC = () => {
-  const { id } = useParams<{ id: string }>();
+  const { id = '' } = useParams<{ id: string }>();
   const navigate = useNavigate();
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const isKn = i18n.language === 'kn';
 
-  const { data: tracking, isLoading, error } = useOrderTracking(id || '');
-  const [liveLocation, setLiveLocation] = useState<any>(null);
-  const [liveEta, setLiveEta] = useState<number | null>(null);
-  const [issueDialogOpen, setIssueDialogOpen] = useState(false);
-  const [issueReported, setIssueReported] = useState(false);
+  const orders = useOrders();
+  const { data: tracking, isLoading, error, refetch } = useOrderTracking(id);
+  const code = useDeliveryCode();
+  const cancel = useCancelOrder();
+  const [confirmingCancel, setConfirmingCancel] = useState(false);
+  const [demo, setDemo] = useState<{ location: Trip['current_location']; eta?: number } | null>(null);
 
-  // Subscribe to realtime trip updates
-  useChannel(API_DEMO_MODE && tracking?.trip_id ? `trip:${tracking.trip_id}` : null, (msg) => {
-    if (msg.event === 'location' && msg.data?.location) {
-      setLiveLocation(msg.data.location);
-      if (msg.data.eta_minutes !== undefined) setLiveEta(msg.data.eta_minutes);
-    }
+  useChannel(tracking?.trip_id ? `trip:${tracking.trip_id}` : null, (msg) => {
+    if (msg.event === 'location' && msg.data?.location) setDemo({ location: msg.data.location, eta: msg.data.eta_minutes });
   });
 
-  if (error) return <p role="alert" className="p-8 text-center text-slate-500">{error.message}</p>;
-
-  if (isLoading || !tracking) {
-    return <div className="p-8 text-center text-slate-500">{t('common.loading')}</div>;
+  if (isLoading || orders.isLoading) return <div className="p-8 text-center text-slate-500">{t('common.loading')}</div>;
+  const order = orders.data?.find((item) => item.id === id);
+  if (!order || !tracking) {
+    return (
+      <div className="p-4 sm:p-6">
+        <ErrorState title="Could not open this order" message={(error ?? orders.error)?.message ?? ''} onRetry={() => { void refetch(); void orders.refetch(); }} />
+      </div>
+    );
   }
 
-  const activeVehicleLocation = liveLocation || tracking.vehicle;
-  const etaMinutes = liveEta ?? tracking.eta_minutes;
-
-  const steps = [
-    { label: t('buyer.driverAssigned'), done: Boolean(tracking.driver) },
-    { label: t('buyer.driverOnTheWay'), done: tracking.status === 'OUT_FOR_DELIVERY' || tracking.status === 'DELIVERED', active: tracking.status === 'OUT_FOR_DELIVERY' },
-    { label: t('buyer.delivered'), done: tracking.status === 'DELIVERED' },
-  ];
+  const status = tracking.status;
+  const text = orderStatusText(status, isKn);
+  const onTheWay = status === 'OUT_FOR_DELIVERY';
+  const vehicle = onTheWay ? demo?.location ?? tracking.vehicle : null;
+  const destination = tracking.destination ?? order.location;
+  const eta = onTheWay ? demo?.eta ?? tracking.eta_minutes : null;
+  const canCancel = status === 'PLACED' || status === 'CONFIRMED';
+  const showCode = status !== 'DELIVERED' && status !== 'CANCELLED';
+  const deliveryCode = code.data ?? tracking.delivery_otp ?? order.delivery_otp;
+  const card = 'p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800';
 
   return (
-    <div className="flex flex-col gap-4 p-4 sm:p-5">
-      {/* Top Bar */}
-      <div className="flex items-center justify-between">
-        <button
-          onClick={() => navigate('/buyer/orders')}
-          className="flex items-center gap-1.5 text-xs font-bold text-slate-600 hover:text-slate-900"
-        >
-          <ArrowLeft className="h-4 w-4" />
-          <span>My Orders</span>
-        </button>
-        <span className="font-mono text-xs font-bold text-slate-400">Order #{id}</span>
-      </div>
+    <div className="p-4 sm:p-6 max-w-6xl mx-auto flex flex-col gap-4">
+      <button type="button" onClick={() => navigate('/buyer/orders')} className="self-start min-h-[44px] flex items-center gap-1.5 text-sm font-bold text-slate-600 dark:text-slate-300">
+        <ArrowLeft className="h-4 w-4" />
+        {t('buyer.ordersTitle')}
+      </button>
 
-      {/* ETA & Status Header */}
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 className="text-xl font-black text-slate-900 dark:text-white">Live Tracking</h2>
-          <p className="text-xs text-slate-500 mt-0.5">{tracking.status}</p>
+          <h2 className="text-xl sm:text-2xl font-black">{formatDate(order.delivery_date)}, {slotLabel(order.slot)}</h2>
+          <p className="text-sm text-slate-500">Order #{order.id.slice(0, 8)}</p>
         </div>
-        {etaMinutes == null ? <span className="text-xs text-slate-500">ETA unavailable</span> : <EtaBadge minutes={etaMinutes} />}
-      </div>
-
-      {/* Live Map Display */}
-      <div className="rounded-3xl overflow-hidden shadow-md border border-slate-200 dark:border-slate-800">
-        {activeVehicleLocation || tracking.destination ? <LiveMap
-          center={(activeVehicleLocation || tracking.destination)!}
-          zoom={13}
-          vehicles={activeVehicleLocation ? [
-            {
-              id: 'v_delivery',
-              name: tracking.driver?.name,
-              location: activeVehicleLocation,
-              speed_kmh: activeVehicleLocation.speed_kmh,
-              eta_minutes: etaMinutes ?? undefined,
-            },
-          ] : []}
-          stops={tracking.destination ? [
-            {
-              id: 'dest',
-              type: 'DELIVERY',
-              name: 'Your Delivery Location',
-              location: tracking.destination,
-              status: 'EN_ROUTE',
-            },
-          ] : []}
-          routePolyline={tracking.route_polyline}
-          followVehicle={true}
-          className="h-72 w-full"
-        /> : <p className="h-72 grid place-items-center text-xs text-slate-500">GPS unavailable</p>}
-      </div>
-
-      {/* Delivery Driver Info & Masked Call Button */}
-      <div className="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm flex items-center justify-between gap-3">
-        <div className="flex items-center gap-3">
-          <div className="h-12 w-12 rounded-2xl bg-blue-100 dark:bg-blue-950 flex items-center justify-center text-2xl">
-            👨‍✈️
-          </div>
-          <div>
-            <h4 className="font-bold text-sm text-slate-900 dark:text-white">
-              {tracking.driver?.name || 'Driver unavailable'}
-            </h4>
-            <p className="text-xs text-slate-500 font-mono mt-0.5">
-              Vehicle: {tracking.driver?.vehicle_no || 'Unavailable'}
-            </p>
-          </div>
-        </div>
-
-        <CallButton
-          orderId={id}
-          tripId={tracking.trip_id}
-          target="driver"
-          targetName={tracking.driver?.name}
-          targetPhone={tracking.driver?.phone}
-          className="bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm"
-        />
-      </div>
-
-      {/* Delivery Handover OTP */}
-      <div className="p-4 rounded-2xl bg-blue-50 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-800 text-center space-y-1">
-        <span className="text-xs font-bold uppercase tracking-wider text-blue-700 dark:text-blue-300">
-          Delivery Verification OTP
-        </span>
-        <p className="text-3xl font-black text-blue-900 dark:text-blue-100 tracking-widest font-mono">
-          {tracking.delivery_otp || 'Unavailable'}
-        </p>
-        <p className="text-[11px] text-blue-600 dark:text-blue-400">
-          Driver will request this 4-digit OTP upon unloading produce
-        </p>
-      </div>
-
-      {/* Status Stepper */}
-      <div className="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-3">
-        <span className="text-xs font-bold uppercase tracking-wider text-slate-400 block">
-          Dispatch Progress
-        </span>
-        <div className="flex items-center justify-between relative before:absolute before:left-4 before:right-4 before:top-3 before:h-0.5 before:bg-slate-200 dark:before:bg-slate-700">
-          {steps.map((st, i) => (
-            <div key={i} className="relative z-10 flex flex-col items-center text-center">
-              <div
-                className={`flex h-6 w-6 items-center justify-center rounded-full text-xs font-bold ${
-                  st.done
-                    ? 'bg-emerald-600 text-white'
-                    : st.active
-                    ? 'bg-blue-600 text-white ring-4 ring-blue-100 animate-pulse'
-                    : 'bg-white border-2 border-slate-300 text-slate-400 dark:bg-slate-800'
-                }`}
-              >
-                {st.done ? <CheckCircle2 className="h-4 w-4" /> : i + 1}
-              </div>
-              <span className="text-[10px] font-bold mt-1 text-slate-700 dark:text-slate-300 max-w-[80px]">
-                {st.label}
-              </span>
-            </div>
-          ))}
+        <div className="flex items-center gap-2">
+          {eta != null && <EtaBadge minutes={eta} />}
+          <StatusBadge status={text.label} variant={text.tone} />
         </div>
       </div>
 
-      {/* Report Issue Action */}
-      {API_DEMO_MODE && <button
-        onClick={() => setIssueDialogOpen(true)}
-        className="text-xs text-center text-slate-500 hover:text-red-500 font-semibold py-2 underline"
-      >
-        {t('buyer.reportIssue')}
-      </button>}
+      {status !== 'CANCELLED' && (
+        <ol className={`${card} grid grid-cols-4 gap-2`}>
+          {STEPS.map(({ label, reached }) => {
+            const done = reached.includes(status);
+            return (
+              <li key={label} className="flex flex-col items-center text-center gap-1.5">
+                <span className={`h-8 w-8 rounded-full flex items-center justify-center ${done ? 'bg-emerald-600 text-white' : 'border-2 border-slate-300 dark:border-slate-700'}`}>
+                  {done && <Check className="h-4 w-4" />}
+                </span>
+                <span className={`text-xs sm:text-sm ${done ? 'font-bold' : 'text-slate-500'}`}>{label}</span>
+              </li>
+            );
+          })}
+        </ol>
+      )}
 
-      {/* Report Issue Dialog */}
-      <Dialog open={issueDialogOpen} onOpenChange={setIssueDialogOpen}>
-        <DialogHeader>
-          <DialogTitle className="flex items-center gap-2">
-            <AlertCircle className="h-5 w-5 text-red-500" />
-            <span>Report Quality Issue</span>
-          </DialogTitle>
-          <DialogDescription>
-            Submit damaged or wilted produce photos directly to the Ops team for instant credit adjustment.
-          </DialogDescription>
-        </DialogHeader>
-
-        {issueReported ? (
-          <div className="py-6 text-center space-y-2">
-            <CheckCircle2 className="h-12 w-12 text-emerald-600 mx-auto" />
-            <p className="font-bold text-sm">Issue Recorded Successfully</p>
-            <p className="text-xs text-slate-500">
-              Ops will review weight adjustment on confirmation.
-            </p>
-          </div>
-        ) : (
-          <div className="space-y-4 my-2">
-            <div>
-              <label className="text-xs font-bold uppercase text-slate-500 block mb-1">
-                Select Affected Crop
-              </label>
-              <select className="w-full rounded-xl border border-slate-200 p-2.5 text-xs font-bold dark:bg-slate-800">
-                <option>French Beans (Wilted / Broken pods)</option>
-                <option>Tomato (Bruised)</option>
-              </select>
-            </div>
-
-            <div>
-              <label className="text-xs font-bold uppercase text-slate-500 block mb-1">
-                Rejected Weight (kg)
-              </label>
-              <input
-                type="number"
-                defaultValue={2}
-                className="w-full rounded-xl border border-slate-200 p-2.5 text-xs font-bold dark:bg-slate-800"
+      <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_380px] lg:items-start">
+        <div className="space-y-4">
+          {onTheWay && (vehicle || destination) && (
+            <div className="rounded-2xl overflow-hidden border border-slate-200 dark:border-slate-800">
+              <LiveMap
+                center={(vehicle || destination)!}
+                zoom={13}
+                vehicles={vehicle ? [{ id: 'delivery', name: tracking.driver?.name, location: vehicle, speed_kmh: vehicle.speed_kmh, eta_minutes: eta ?? undefined }] : []}
+                stops={destination ? [{ id: 'destination', type: 'DELIVERY', name: 'Your address', location: destination, status: 'EN_ROUTE' }] : []}
+                routePolyline={tracking.route_polyline ?? undefined}
+                followVehicle
+                className="h-72 sm:h-96 w-full"
               />
+              {!vehicle && <p className="p-3 text-sm text-slate-500">The vehicle's position has not arrived yet.</p>}
             </div>
+          )}
 
-            <Button
-              onClick={() => setIssueReported(true)}
-              className="w-full font-bold bg-red-600 hover:bg-red-700 text-white"
-            >
-              Submit Inspection Claim
-            </Button>
-          </div>
-        )}
-      </Dialog>
+          <section className={card}>
+            <h3 className="font-black mb-2">Produce</h3>
+            <ul className="divide-y divide-slate-100 dark:divide-slate-800 text-sm">
+              {order.items.map((item) => {
+                const line = lineTotals(item, status);
+                return (
+                  <li key={item.crop_id} className="py-2.5 flex justify-between gap-3">
+                    <span>
+                      <span className="font-bold block">{(isKn ? item.crop?.name_kn : item.crop?.name_en) ?? item.crop_name}</span>
+                      <span className="text-slate-500">
+                        {line.kg} kg × {formatPaiseToRupees(line.price)}
+                        {line.kg !== item.qty_kg && ` · ordered ${item.qty_kg} kg`}
+                        {item.rejected_kg ? ` · returned ${item.rejected_kg} kg` : ''}
+                      </span>
+                    </span>
+                    <span className="font-bold">{formatPaiseToRupees(line.total)}</span>
+                  </li>
+                );
+              })}
+            </ul>
+            <div className="pt-3 mt-1 border-t border-slate-200 dark:border-slate-700 text-sm space-y-1">
+              {order.delivery_fee !== undefined && (
+                <p className="flex justify-between"><span>Delivery</span><span className="font-bold">{formatPaiseToRupees(order.delivery_fee)}</span></p>
+              )}
+              <p className="flex justify-between text-base font-black"><span>Total</span><span>{formatPaiseToRupees(order.total)}</span></p>
+            </div>
+            <p className="text-sm text-slate-500 mt-3">Delivered to {order.address}</p>
+          </section>
+        </div>
+
+        <div className="space-y-4">
+          <PaymentDue order={order} />
+
+          {tracking.driver && showCode && (
+            <section className={`${card} space-y-3`}>
+              <div className="flex items-center gap-3">
+                <Truck className="h-6 w-6 text-emerald-600 shrink-0" />
+                <div>
+                  <p className="font-bold">{tracking.driver.name}</p>
+                  <p className="text-sm text-slate-500">{tracking.driver.vehicle_no}</p>
+                </div>
+              </div>
+              <CallButton name={tracking.driver.name} phone={tracking.driver.phone} label="Call driver" className="w-full" />
+            </section>
+          )}
+
+          {showCode && (
+            <section className={`${card} space-y-3 text-center`}>
+              <h3 className="font-black">Delivery code</h3>
+              {deliveryCode ? (
+                <p className="text-4xl font-black tracking-[0.3em] font-mono">{deliveryCode}</p>
+              ) : (
+                <Button variant="outline" onClick={() => code.mutate(id)} disabled={code.isPending} className="w-full h-11">Show my code</Button>
+              )}
+              <p className="text-sm text-slate-500">Give this code to the driver only after you have checked and weighed the produce.</p>
+              {code.error && <Notice tone="error">{code.error.message}</Notice>}
+            </section>
+          )}
+
+          {canCancel && (
+            <section className="space-y-2">
+              {cancel.error && <Notice tone="error">{cancel.error.message}</Notice>}
+              {confirmingCancel ? (
+                <div className="flex gap-2">
+                  <Button variant="outline" onClick={() => setConfirmingCancel(false)} className="flex-1 h-11">Keep order</Button>
+                  <Button
+                    variant="destructive"
+                    disabled={cancel.isPending}
+                    onClick={() => cancel.mutate(id, { onSuccess: () => { setConfirmingCancel(false); void refetch(); } })}
+                    className="flex-1 h-11"
+                  >
+                    Yes, cancel it
+                  </Button>
+                </div>
+              ) : (
+                <button type="button" onClick={() => setConfirmingCancel(true)} className="w-full min-h-[44px] text-sm font-bold text-slate-500 hover:text-red-600 underline underline-offset-4">
+                  Cancel this order
+                </button>
+              )}
+            </section>
+          )}
+        </div>
+      </div>
     </div>
   );
 };

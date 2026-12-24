@@ -1,6 +1,6 @@
 import * as React from 'react';
-import { X } from 'lucide-react';
 import { cn } from './button';
+import { Modal } from './modal';
 
 interface DialogProps {
   open: boolean;
@@ -10,26 +10,10 @@ interface DialogProps {
 
 export function Dialog({ open, onOpenChange, children }: DialogProps) {
   if (!open) return null;
-
   return (
-    <div className="fixed inset-0 z-[9999] flex items-center justify-center p-4">
-      {/* Backdrop */}
-      <div
-        className="fixed inset-0 bg-black/60 backdrop-blur-sm transition-opacity"
-        onClick={() => onOpenChange(false)}
-      />
-      {/* Modal Card */}
-      <div className="relative z-[10000] w-full max-w-lg rounded-2xl bg-white p-6 shadow-2xl transition-all dark:bg-slate-900 border dark:border-slate-800">
-        <button
-          onClick={() => onOpenChange(false)}
-          className="absolute right-4 top-4 rounded-full p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-600 dark:hover:bg-slate-800"
-          aria-label="Close dialog"
-        >
-          <X className="h-5 w-5" />
-        </button>
-        {children}
-      </div>
-    </div>
+    <Modal onClose={() => onOpenChange(false)} className="m-auto w-[calc(100%-2rem)] max-w-lg max-h-[90vh] rounded-2xl border dark:border-slate-800">
+      {children}
+    </Modal>
   );
 }
 

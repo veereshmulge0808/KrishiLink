@@ -10,3 +10,14 @@ dist/
 *.local
 .DS_Store
 Thumbs.db
+
+# ML: daily downloads, generated tables and published forecasts are rebuilt on each machine
+krishilink-ml/data/live/
+krishilink-ml/data/processed/
+krishilink-ml/artifacts/published/*
+!krishilink-ml/artifacts/published/eta_zone_profile.json
+*.egg-info/
+
+# Local databases may hold real people's details
+*.db
+*.db-journal

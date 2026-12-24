@@ -2,6 +2,7 @@ from datetime import date
 
 from sqlalchemy import select
 
+from app.core.clock import ist_today
 from app.models.enums import Grade, LedgerReason, TransferStatus, TripType, TripStatus, StopType, OrderStatus
 from app.models.listing import FarmerListing, PickupReceipt
 from app.models.payment import LedgerEntry, Payment, Settlement
@@ -52,7 +53,7 @@ def test_transfer_lifecycle_reconciles_both_hub_ledgers(db_session, seed_data):
 
 def test_settlement_is_verified_and_payout_remains_pending(db_session, seed_data):
     f = seed_data
-    today = date.today()
+    today = ist_today()
     listing = FarmerListing(farmer_id=f["farmer_user"].id, crop_id=f["tomato"].id, listing_date=today, est_kg=20, status="COLLECTED", min_kg_applied=20)
     db_session.add(listing)
     db_session.flush()
@@ -86,7 +87,7 @@ def test_delivery_uses_secret_code_and_verified_quantities(db_session, seed_data
     f = seed_data
     db_session.add(StockLedger(hub_id=f["main_hub"].id, crop_id=f["tomato"].id, delta_kg=40, reason=LedgerReason.ADJUSTMENT))
     db_session.commit()
-    order = create_buyer_order(db_session, f["buyer_user"].id, OrderCreate(delivery_date=date.today(), items=[OrderItemCreate(crop_id=f["tomato"].id, qty_kg=10)]))
+    order = create_buyer_order(db_session, f["buyer_user"].id, OrderCreate(delivery_date=ist_today(), items=[OrderItemCreate(crop_id=f["tomato"].id, qty_kg=10)]))
     code = order.delivery_code
     assert code and len(code) == 4
     order.status = OrderStatus.OUT_FOR_DELIVERY

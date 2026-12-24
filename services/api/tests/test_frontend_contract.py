@@ -4,6 +4,7 @@ from uuid import uuid4
 import pytest
 from fastapi.testclient import TestClient
 
+from app.core.clock import ist_today
 from app.config import settings
 from app.database import get_db
 from app.main import app
@@ -45,7 +46,7 @@ def test_live_catalog_and_published_prices(api, db_session, seed_data):
     detail = api.get(f"/api/v1/catalog/crops/{crop.id}").json()
     assert detail["shelf_life_hours"] == 48
     assert detail["price"]["reference"] == 2600
-    assert api.get("/api/v1/prices/today").json()["items"][0]["date"] == date.today().isoformat()
+    assert api.get("/api/v1/prices/today").json()["items"][0]["date"] == ist_today().isoformat()
 
 
 def test_farmer_thresholds_and_listings_persist(api, seed_data):
@@ -66,7 +67,7 @@ def test_farmer_thresholds_and_listings_persist(api, seed_data):
     assert api.put(path, headers=headers, json={"default_min_kg": 33}).status_code == 200
     assert api.get(path, headers=headers).json() == {"default_min_kg": 33, "per_crop": [override]}
 
-    listing_date = date.today() + timedelta(days=3)
+    listing_date = ist_today() + timedelta(days=3)
     listings = "/api/v1/farmers/me/listings"
     response = api.post(listings, headers=headers, json={
         "crop_id": crop_id, "est_kg": 40, "listing_date": listing_date.isoformat(),
@@ -125,7 +126,7 @@ def test_driver_acknowledgement_and_start_contract(api, db_session, seed_data):
 def test_settlement_approval_persists_without_marking_paid(api, db_session, seed_data):
     farmer = seed_data["farmer_user"]
     draft = Settlement(
-        farmer_id=farmer.id, settle_date=date.today(), accepted_kg=40,
+        farmer_id=farmer.id, settle_date=ist_today(), accepted_kg=40,
         gross=100_000, commission=6_000, logistics_share=5_000, net=89_000,
     )
     db_session.add(draft)
@@ -225,7 +226,7 @@ def test_tracking_returns_only_persisted_telemetry(api, db_session, seed_data):
 
     buyer = seed_data["buyer_user"]
     driver = seed_data["driver_user"]
-    order = Order(buyer_id=buyer.id, delivery_date=date.today(), status=OrderStatus.OUT_FOR_DELIVERY)
+    order = Order(buyer_id=buyer.id, delivery_date=ist_today(), status=OrderStatus.OUT_FOR_DELIVERY)
     trip = Trip(type=TripType.LAST_MILE, status=TripStatus.STARTED, driver_id=driver.id,
                 vehicle_id=seed_data["vehicle"].id, assigned_by=seed_data["admin_user"].id)
     db_session.add_all([order, trip])
@@ -269,7 +270,7 @@ def test_pickup_assignment_completion_and_hub_grades(api, seed_data):
     staff = make_auth_headers(seed_data["hub_staff_user"])
     crop_id = str(seed_data["tomato"].id)
     listing = api.post("/api/v1/farmers/me/listings", headers=farmer, json={
-        "crop_id": crop_id, "est_kg": 25, "listing_date": date.today().isoformat(),
+        "crop_id": crop_id, "est_kg": 25, "listing_date": ist_today().isoformat(),
     }).json()
     assert listing["status"] == "ELIGIBLE"
     location = {"lat": 13.2, "lng": 77.8}
@@ -297,6 +298,6 @@ def test_pickup_assignment_completion_and_hub_grades(api, seed_data):
     weights = {"crop_id": crop_id, "kg_hub": 19, "kg_driver": 20, "grade_a_kg": 17, "grade_b_kg": 1, "reject_kg": 1}
     assert api.post(receipt_url, headers=staff, json={**weights, "reject_kg": 2}).status_code == 422
     assert api.post(receipt_url, headers=staff, json=weights).status_code == 201
-    calculated = api.post(f"/api/v1/admin/settlements/calculate?settle_date={date.today()}", headers=admin)
+    calculated = api.post(f"/api/v1/admin/settlements/calculate?settle_date={ist_today()}", headers=admin)
     assert calculated.status_code == 200
     assert calculated.json()["items"][0]["accepted_kg"] == 18

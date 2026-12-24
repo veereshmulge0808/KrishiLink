@@ -1,10 +1,15 @@
 numpy>=1.26.0
 pandas>=2.2.0
-scikit-learn>=1.5.0
+pyarrow>=16.0
 lightgbm>=4.5.0
+scikit-learn>=1.5  # needed by LightGBM's regressor classes
+ortools>=9.10
+fastapi>=0.111.0
+uvicorn>=0.30.0
 pydantic>=2.8.0
 joblib>=1.4.0
 requests>=2.32.0
+holidays>=0.60
 sqlalchemy>=2.0.30
 psycopg2-binary>=2.9.9
 pytest>=8.2.0

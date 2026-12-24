@@ -6,6 +6,7 @@ from typing import Optional
 from fastapi import APIRouter, Depends, Query, status
 from sqlalchemy.orm import Session
 from sqlalchemy import func, or_
+from app.core.clock import ist_today
 from app.database import get_db
 from app.models.crop import Crop
 from app.models.listing import FarmerListing
@@ -27,6 +28,7 @@ from app.schemas.crop import (
 from app.core.dependencies import require_roles
 from app.core.exceptions import NotFoundException, ConflictException
 from app.services.events import publish_marketplace_event
+from app.services.pricing_service import quoted_prices
 
 router = APIRouter(prefix="", tags=["Catalog & Prices"])
 
@@ -56,36 +58,10 @@ def _serialize_price(p: PublishedPrice) -> dict:
 
 
 def _load_price_maps(db: Session, crop_ids: list[uuid.UUID], today: date) -> tuple[dict, dict]:
-    if not crop_ids:
-        return {}, {}
-    today_prices = (
-        db.query(PublishedPrice)
-        .filter(PublishedPrice.date == today, PublishedPrice.crop_id.in_(crop_ids))
-        .all()
-    )
-    today_map = {p.crop_id: p for p in today_prices}
-
-    missing_ids = [cid for cid in crop_ids if cid not in today_map]
-    latest_map: dict[uuid.UUID, PublishedPrice] = {}
-    if missing_ids:
-        latest_dates_sq = (
-            db.query(PublishedPrice.crop_id, func.max(PublishedPrice.date).label("max_date"))
-            .filter(PublishedPrice.crop_id.in_(missing_ids))
-            .group_by(PublishedPrice.crop_id)
-            .subquery()
-        )
-        rows = (
-            db.query(PublishedPrice)
-            .join(
-                latest_dates_sq,
-                (PublishedPrice.crop_id == latest_dates_sq.c.crop_id)
-                & (PublishedPrice.date == latest_dates_sq.c.max_date),
-            )
-            .all()
-        )
-        latest_map = {p.crop_id: p for p in rows}
-
-    return today_map, latest_map
+    """Split quoted prices into current ones and older, indicative ones."""
+    quotes = quoted_prices(db, crop_ids, today)
+    current = {crop_id: price for crop_id, price in quotes.items() if price.date >= today}
+    return current, {crop_id: price for crop_id, price in quotes.items() if crop_id not in current}
 
 
 def _load_farmer_supply(db: Session, crop_ids: list[uuid.UUID], today: date) -> dict[uuid.UUID, dict]:
@@ -191,7 +167,7 @@ def create_crop(
     db.flush()
 
     if data.price_low is not None and data.price_high is not None:
-        today = date.today()
+        today = ist_today()
         ref = round((data.price_low + data.price_high) / 2.0, 2)
         for target_day in (today, today + timedelta(days=1)):
             db.add(
@@ -227,7 +203,7 @@ def _catalog_items(db: Session, crops: list[Crop]) -> list[dict]:
     if not crops:
         return []
     crop_ids = [crop.id for crop in crops]
-    today = date.today()
+    today = ist_today()
     price_map, latest_price_map = _load_price_maps(db, crop_ids, today)
     farmer_supply = _load_farmer_supply(db, crop_ids, today)
 
@@ -307,7 +283,7 @@ def _query_marketplace_listings(
     organic: Optional[bool] = None,
     include_all: bool = False,
 ) -> list[MarketplaceListingItem]:
-    today = date.today()
+    today = ist_today()
     q = (
         db.query(FarmerListing, Crop, Farmer, User)
         .join(Crop, Crop.id == FarmerListing.crop_id)
@@ -415,7 +391,7 @@ def get_crop_detail(id: uuid.UUID, db: Session = Depends(get_db)):
 
 @router.get("/prices/today", response_model=TodayPricesResponse)
 def get_today_prices(db: Session = Depends(get_db)):
-    today = date.today()
+    today = ist_today()
     prices = db.query(PublishedPrice).filter(PublishedPrice.date == today).all()
     return {
         "date": str(today),

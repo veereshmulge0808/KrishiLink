@@ -1,74 +1,66 @@
 import React from 'react';
+import { History } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
+import { EmptyState } from '../../components/common/EmptyState';
+import { ErrorState } from '../../components/common/ErrorState';
+import { CardSkeleton } from '../../components/common/Skeletons';
+import { TripStatusPill } from '../../components/trip/TripStatusPill';
 import { useDriverTrips } from '../../features/trips/hooks';
 import { formatDate } from '../../lib/format';
-import { CheckCircle2, History, Clock } from 'lucide-react';
+import { Trip } from '../../types';
+
+const utc = (value: string) => Date.parse(/Z|[+-]\d\d:\d\d$/.test(value) ? value : `${value}Z`);
+
+function duration(trip: Trip): string {
+  if (!trip.start_time || !trip.end_time) return '';
+  const minutes = Math.round((utc(trip.end_time) - utc(trip.start_time)) / 60_000);
+  return minutes >= 0 ? `${Math.floor(minutes / 60)}h ${minutes % 60}m` : '';
+}
 
 export const DriverHistory: React.FC = () => {
-  const { data: trips = [] } = useDriverTrips('u_driver_1');
-
-  const historyTrips = [
-    {
-      id: 'trip_1089',
-      date: '2026-11-19',
-      type: 'FIRST_MILE',
-      stops: 4,
-      total_kg: 810,
-      duration: '2h 15m',
-    },
-    {
-      id: 'trip_1074',
-      date: '2026-11-18',
-      type: 'FIRST_MILE',
-      stops: 5,
-      total_kg: 920,
-      duration: '2h 40m',
-    },
-    {
-      id: 'trip_1052',
-      date: '2026-11-17',
-      type: 'FIRST_MILE',
-      stops: 3,
-      total_kg: 640,
-      duration: '1h 50m',
-    },
-  ];
+  const { i18n } = useTranslation();
+  const isKn = i18n.language === 'kn';
+  const { data: trips = [], isLoading, error, refetch } = useDriverTrips(false);
 
   return (
-    <div className="flex flex-col gap-4 text-slate-900">
-      <div>
-        <h2 className="text-xl sm:text-2xl font-black text-slate-900">Completed Trip History</h2>
-        <p className="text-xs text-slate-500 mt-0.5">Logs of delivered and returned routes</p>
-      </div>
+    <div className="flex flex-col gap-4">
+      <h2 className="text-xl sm:text-2xl font-black">{isKn ? 'ಹಿಂದಿನ ಟ್ರಿಪ್‌ಗಳು' : 'Past trips'}</h2>
 
-      <div className="space-y-3">
-        {historyTrips.map((h) => (
-          <div
-            key={h.id}
-            className="p-4 rounded-3xl bg-white border border-slate-200 shadow-sm space-y-2"
-          >
-            <div className="flex items-center justify-between text-xs">
-              <span className="font-mono font-bold text-blue-700 bg-blue-50 px-2 py-0.5 rounded">#{h.id}</span>
-              <span className="text-emerald-700 font-bold flex items-center gap-1 bg-emerald-50 px-2 py-0.5 rounded-full">
-                <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />
-                Completed
-              </span>
-            </div>
-
-            <div className="flex justify-between items-baseline">
-              <span className="text-base font-black text-slate-900">{formatDate(h.date)}</span>
-              <span className="text-lg font-black text-emerald-600">{h.total_kg} kg</span>
-            </div>
-
-            <div className="flex items-center justify-between text-xs text-slate-500 pt-1 border-t border-slate-100">
-              <span>{h.stops} Stops Visited</span>
-              <span className="flex items-center gap-1">
-                <Clock className="h-3 w-3" />
-                <span>{h.duration}</span>
-              </span>
-            </div>
-          </div>
-        ))}
-      </div>
+      {isLoading ? (
+        <CardSkeleton count={3} />
+      ) : error ? (
+        <ErrorState title={isKn ? 'ಇತಿಹಾಸ ತೆರೆಯಲಾಗಲಿಲ್ಲ' : 'Could not load your past trips'} message={error.message} onRetry={() => refetch()} />
+      ) : trips.length === 0 ? (
+        <EmptyState
+          icon={<History className="h-8 w-8" />}
+          title={isKn ? 'ಇನ್ನೂ ಟ್ರಿಪ್ ಮುಗಿದಿಲ್ಲ' : 'No finished trips yet'}
+          description={isKn ? 'ಮುಗಿದ ಟ್ರಿಪ್‌ಗಳು ಇಲ್ಲಿ ಕಾಣುತ್ತವೆ.' : 'Trips you finish are listed here.'}
+        />
+      ) : (
+        <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+          {trips.map((trip) => {
+            const done = trip.stops.filter((stop) => stop.status === 'COMPLETED').length;
+            const kg = trip.type === 'LAST_MILE' ? trip.total_planned_kg : trip.total_actual_kg;
+            return (
+              <article key={trip.id} className="p-4 rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-2">
+                <div className="flex items-center justify-between gap-3">
+                  <h3 className="font-black">{formatDate(trip.end_time ?? trip.date)}</h3>
+                  <TripStatusPill status={trip.status} />
+                </div>
+                <p className="text-sm text-slate-500">
+                  {trip.type === 'LAST_MILE' ? (isKn ? 'ಡೆಲಿವರಿ' : 'Deliveries') : trip.type === 'FIRST_MILE' ? (isKn ? 'ಸಂಗ್ರಹ' : 'Collection') : isKn ? 'ವರ್ಗಾವಣೆ' : 'Transfer'}
+                  {trip.vehicle && ` · ${trip.vehicle.reg_no}`}
+                </p>
+                <p className="text-sm font-bold">
+                  {done}/{trip.stops.length} {isKn ? 'ನಿಲುಗಡೆ' : 'stops done'}
+                  {kg ? ` · ${kg} kg` : ''}
+                  {duration(trip) && ` · ${duration(trip)}`}
+                </p>
+              </article>
+            );
+          })}
+        </div>
+      )}
     </div>
   );
 };

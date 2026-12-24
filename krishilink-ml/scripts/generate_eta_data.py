@@ -1,10 +1,14 @@
-"""Generate realistic Bengaluru trip-leg timing logs joined with real Open-Meteo weather."""
+"""Generate SIMULATED Bengaluru trip-leg timings joined with real Open-Meteo weather.
 
-from pathlib import Path
+These are not real trips. They keep the ETA model working until drivers have completed enough
+trips in the app for it to learn from recorded arrival times.
+"""
+
 import numpy as np
 import pandas as pd
 
-RAW_DIR = Path("data/raw")
+from ml.config import DATA_RAW_DIR as RAW_DIR
+
 WEATHER_PATH = RAW_DIR / "weather_daily.csv"
 OUT_PATH = RAW_DIR / "trip_legs.csv"
 
@@ -17,6 +21,8 @@ ZONES = {
     "kolar_corridor": 0.98,           # Hoskote / Kolar highway
     "chikkaballapur_corridor": 0.96,  # Doddaballapur / Chikkaballapur
 }
+
+NOISE_SD = 0.09  # trip-to-trip variation no model can predict
 
 ROUTE_KINDS = ["pickup", "delivery", "transfer"]
 
@@ -55,7 +61,7 @@ def generate_eta_logs(n_legs_per_day: int = 24, seed: int = 42) -> None:
 
     for _, wrow in weather.iterrows():
         dt = wrow[date_col]
-        dow = int(dt.dayofweek)
+        dow = int(dt.day_of_week)
         is_weekend = int(dow >= 5)
         rain_mm = float(wrow[rain_col]) if pd.notna(wrow[rain_col]) else 0.0
 
@@ -91,7 +97,7 @@ def generate_eta_logs(n_legs_per_day: int = 24, seed: int = 42) -> None:
                 mult *= (1.0 + rain_factor)
 
             # Realistic trip-to-trip noise (signals, loading friction)
-            noise = rng.normal(0.0, 0.09)
+            noise = rng.normal(0.0, NOISE_SD)
             actual_mult = float(np.clip(mult + noise, 0.85, 2.80))
             actual_minutes = round(osrm_minutes * actual_mult, 2)
 
@@ -112,7 +118,7 @@ def generate_eta_logs(n_legs_per_day: int = 24, seed: int = 42) -> None:
     df = pd.DataFrame(rows)
     OUT_PATH.parent.mkdir(parents=True, exist_ok=True)
     df.to_csv(OUT_PATH, index=False)
-    print(f"Saved {len(df)} realistic Bengaluru trip legs to {OUT_PATH}")
+    print(f"Saved {len(df)} simulated Bengaluru trip legs to {OUT_PATH}")
     print(df.head(3))
 
 

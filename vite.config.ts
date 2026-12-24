@@ -17,7 +17,7 @@ export default defineConfig({
           groups: [
             {
               name: 'vendor',
-              test: /node_modules[\\/](?:react|react-dom|react-router-dom|@tanstack[\\/]react-query|zustand)(?:[\\/]|$)/,
+              test: /node_modules[\\/](?:react|react-dom|react-router-dom|@tanstack[\\/]react-query|zustand|use-sync-external-store|clsx|tailwind-merge|class-variance-authority)(?:[\\/]|$)/,
             },
             {
               name: 'leaflet',

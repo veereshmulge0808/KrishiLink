@@ -1,86 +1,127 @@
+import { StopStatus } from '../types';
+import { ApiError, requestApi } from './api/client';
+
+/** Driver actions saved on the phone while there is no network, then sent in the same order. */
 export interface QueuedAction {
   id: string;
-  type: string;
-  endpoint: string;
-  method: 'POST' | 'PUT';
-  payload: any;
-  timestamp: string;
+  userId: string;
+  label: string;
+  path: string;
+  body?: unknown;
+  /** What the stop will look like once this is sent. Lets the driver carry on meanwhile. */
+  stop?: { id: string; status: StopStatus };
 }
 
-const STORAGE_KEY = 'krishilink_offline_queue';
+interface RejectedAction {
+  label: string;
+  reason: string;
+}
+
+export interface QueueState {
+  pending: number;
+  sending: boolean;
+  rejected: RejectedAction[];
+  /** Status of each stop after the saved actions, by stop id */
+  stops: Record<string, StopStatus>;
+}
+
+const STORAGE_KEY = 'krishilink_offline_actions';
+const RETRY_CODES = ['NETWORK_ERROR', 'TIMEOUT'];
+
+const isRetryable = (error: unknown) =>
+  error instanceof ApiError && (RETRY_CODES.includes(error.code) || error.status === 401 || (error.status ?? 0) >= 500);
+
+const currentUserId = (): string => {
+  try {
+    return JSON.parse(localStorage.getItem('krishilink_user') ?? '{}').id ?? '';
+  } catch {
+    return '';
+  }
+};
 
 class OfflineQueue {
-  private queue: QueuedAction[] = [];
-  private listeners: ((count: number) => void)[] = [];
+  private actions: QueuedAction[] = [];
+  private rejected: RejectedAction[] = [];
+  private sending = false;
+  private listeners = new Set<(state: QueueState) => void>();
 
   constructor() {
-    this.loadFromStorage();
-    if (typeof window !== 'undefined') {
-      window.addEventListener('online', () => {
-        this.processQueue();
-      });
-    }
-  }
-
-  private loadFromStorage() {
     try {
-      const stored = localStorage.getItem(STORAGE_KEY);
-      if (stored) {
-        this.queue = JSON.parse(stored);
-      }
+      this.actions = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? '[]');
     } catch {
-      this.queue = [];
+      this.actions = [];
     }
+    window.addEventListener('online', () => void this.processQueue());
+    window.setInterval(() => void this.processQueue(), 30_000);
   }
 
-  private saveToStorage() {
+  /** Only the signed-in driver's own actions are shown and sent. */
+  private mine(): QueuedAction[] {
+    const userId = currentUserId();
+    return this.actions.filter((action) => action.userId === userId);
+  }
+
+  getState(): QueueState {
+    const mine = this.mine();
+    return {
+      pending: mine.length,
+      sending: this.sending,
+      rejected: this.rejected,
+      stops: Object.fromEntries(mine.flatMap(({ stop }) => (stop ? [[stop.id, stop.status]] : []))),
+    };
+  }
+
+  subscribe(listener: (state: QueueState) => void): () => void {
+    this.listeners.add(listener);
+    listener(this.getState());
+    return () => this.listeners.delete(listener);
+  }
+
+  clearRejected(): void {
+    this.rejected = [];
+    this.changed();
+  }
+
+  private changed(): void {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(this.actions));
+    this.listeners.forEach((listener) => listener(this.getState()));
+  }
+
+  /** Sends now when possible. Returns undefined when the action was saved for later. */
+  async send<T>(label: string, path: string, body?: unknown, stop?: QueuedAction['stop']): Promise<T | undefined> {
+    if (this.mine().length === 0) {
+      try {
+        return await requestApi<T>(path, 'POST', body);
+      } catch (error) {
+        if (!(error instanceof ApiError) || !RETRY_CODES.includes(error.code)) throw error;
+      }
+    }
+    this.actions.push({ id: crypto.randomUUID(), userId: currentUserId(), label, path, body, stop });
+    this.changed();
+    void this.processQueue();
+    return undefined;
+  }
+
+  async processQueue(): Promise<void> {
+    if (this.sending || !navigator.onLine || this.mine().length === 0) return;
+    this.sending = true;
+    this.changed();
     try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(this.queue));
-      this.notifyListeners();
-    } catch (e) {
-      console.error('Error saving offline queue', e);
+      for (let next = this.mine()[0]; next; next = this.mine()[0]) {
+        const action = next;
+        try {
+          await requestApi(action.path, 'POST', action.body);
+        } catch (error) {
+          if (isRetryable(error)) return; // keep it and everything after it
+          this.rejected.push({ label: action.label, reason: error instanceof Error ? error.message : 'Unknown problem' });
+        }
+        this.actions = this.actions.filter(({ id }) => id !== action.id);
+        this.changed();
+      }
+    } finally {
+      this.sending = false;
+      this.changed();
     }
-  }
-
-  public enqueue(action: Omit<QueuedAction, 'id' | 'timestamp'>) {
-    const item: QueuedAction = {
-      ...action,
-      id: 'offline_' + Math.random().toString(36).substring(2, 9),
-      timestamp: new Date().toISOString(),
-    };
-    this.queue.push(item);
-    this.saveToStorage();
-    return item.id;
-  }
-
-  public getPendingCount(): number {
-    return this.queue.length;
-  }
-
-  public getQueue(): QueuedAction[] {
-    return [...this.queue];
-  }
-
-  public subscribe(listener: (count: number) => void) {
-    this.listeners.push(listener);
-    listener(this.getPendingCount());
-    return () => {
-      this.listeners = this.listeners.filter((l) => l !== listener);
-    };
-  }
-
-  private notifyListeners() {
-    this.listeners.forEach((listener) => listener(this.getPendingCount()));
-  }
-
-  public async processQueue(): Promise<number> {
-    if (this.queue.length === 0) return 0;
-    const count = this.queue.length;
-    // Simulate flushing items
-    await new Promise((r) => setTimeout(r, 600));
-    this.queue = [];
-    this.saveToStorage();
-    return count;
   }
 }
 

@@ -1,16 +1,23 @@
 import React, { useState } from 'react';
+import { clickable } from '../../lib/clickable';
 import { useFarmerPayments } from '../../features/payments/hooks';
 import { formatPaiseToRupees, formatDate } from '../../lib/format';
 import { Sheet, SheetHeader, SheetTitle, SheetDescription } from '../../components/ui/sheet';
-import { IndianRupee, CheckCircle2, Clock, ChevronRight } from 'lucide-react';
+import { CardSkeleton } from '../../components/common/Skeletons';
+import { EmptyState } from '../../components/common/EmptyState';
+import { ErrorState } from '../../components/common/ErrorState';
+import { ChevronRight } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { FarmerSettlement } from '../../types';
+
+/** The rate actually charged on this statement, for example " (5%)". */
+const share = (part: number, whole: number) => (whole > 0 ? ` (${Math.round((part / whole) * 1000) / 10}%)` : '');
 
 export const FarmerPayments: React.FC = () => {
   const { t, i18n } = useTranslation();
   const isKn = i18n.language === 'kn';
 
-  const { data: payments = [], isLoading } = useFarmerPayments('u_farmer_1');
+  const { data: payments = [], isLoading, error, refetch } = useFarmerPayments();
   const [selectedStatement, setSelectedStatement] = useState<FarmerSettlement | null>(null);
 
   const totalPaid = payments
@@ -28,7 +35,7 @@ export const FarmerPayments: React.FC = () => {
       </h2>
 
       {/* Summary KPI Cards */}
-      <div className="grid grid-cols-2 gap-3">
+      <div className="grid grid-cols-2 gap-3 md:max-w-2xl">
         <div className="p-4 rounded-3xl bg-emerald-600 text-white shadow-md">
           <span className="text-xs font-bold uppercase tracking-wider text-emerald-100 block">
             {t('farmer.paid')}
@@ -36,7 +43,7 @@ export const FarmerPayments: React.FC = () => {
           <span className="text-2xl font-black block mt-1">
             {formatPaiseToRupees(totalPaid)}
           </span>
-          <span className="text-[11px] text-emerald-100 mt-1 block">Transferred to Bank</span>
+          <span className="text-[11px] text-emerald-100 mt-1 block">{isKn ? 'ನಿಮ್ಮ UPI / ಬ್ಯಾಂಕ್‌ಗೆ ಕಳುಹಿಸಲಾಗಿದೆ' : 'Sent to your UPI or bank'}</span>
         </div>
 
         <div className="p-4 rounded-3xl bg-amber-500 text-slate-950 shadow-md">
@@ -47,21 +54,28 @@ export const FarmerPayments: React.FC = () => {
             {formatPaiseToRupees(totalDue)}
           </span>
           <span className="text-[11px] text-amber-950 mt-1 block font-semibold">
-            Settles by tomorrow
+            {isKn ? 'ಪಾವತಿ ಬಾಕಿ ಇದೆ' : 'Waiting to be paid'}
           </span>
         </div>
       </div>
 
       {/* Settlements List */}
-      <div className="space-y-2 mt-2">
-        <span className="text-xs font-bold uppercase tracking-wider text-slate-400 block px-1">
-          Settlement Statements
-        </span>
-
+      <h3 className="text-sm font-bold text-slate-600 dark:text-slate-300 mt-2">
+        {isKn ? 'ದಿನದ ಲೆಕ್ಕ' : 'Daily statements'}
+      </h3>
+      {isLoading && <CardSkeleton count={3} />}
+      {error && <ErrorState title={isKn ? 'ಲೆಕ್ಕ ತೆರೆಯಲಾಗಲಿಲ್ಲ' : 'Could not load your statements'} message={error.message} onRetry={() => refetch()} />}
+      {!isLoading && !error && payments.length === 0 && (
+        <EmptyState
+          title={isKn ? 'ಇನ್ನೂ ಪಾವತಿ ಇಲ್ಲ' : 'No payments yet'}
+          description={isKn ? 'ನಿಮ್ಮ ಬೆಳೆ ಹಬ್‌ನಲ್ಲಿ ತೂಗಿದ ನಂತರ ಲೆಕ್ಕ ಇಲ್ಲಿ ಕಾಣುತ್ತದೆ.' : 'A statement appears here after your harvest is weighed at the hub.'}
+        />
+      )}
+      <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
         {payments.map((p) => (
           <div
             key={p.id}
-            onClick={() => setSelectedStatement(p)}
+            {...clickable(() => setSelectedStatement(p))}
             className="p-4 rounded-2xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900 shadow-sm hover:shadow cursor-pointer transition-all flex items-center justify-between"
           >
             <div className="flex items-center gap-3">
@@ -79,7 +93,7 @@ export const FarmerPayments: React.FC = () => {
                   {formatDate(p.date)}
                 </p>
                 <p className="text-xs text-slate-500 font-semibold">
-                  {p.accepted_kg} kg Accepted Produce
+                  {p.accepted_kg} kg {isKn ? 'ಸ್ವೀಕರಿಸಲಾಗಿದೆ' : 'accepted'}
                 </p>
               </div>
             </div>
@@ -113,28 +127,28 @@ export const FarmerPayments: React.FC = () => {
           <div className="space-y-4">
             <SheetHeader>
               <SheetTitle>
-                Settlement Statement · {formatDate(selectedStatement.date)}
+                {isKn ? 'ದಿನದ ಲೆಕ್ಕ' : 'Statement'} · {formatDate(selectedStatement.date)}
               </SheetTitle>
               <SheetDescription>
-                Accepted harvest weight and transparent commission breakdown.
+                {selectedStatement.accepted_kg} kg {isKn ? 'ಸ್ವೀಕರಿಸಲಾಗಿದೆ' : 'accepted at the hub'}
               </SheetDescription>
             </SheetHeader>
 
             <div className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 space-y-2.5 text-xs">
               <div className="flex justify-between font-medium">
-                <span className="text-slate-500">Gross Harvest Value:</span>
+                <span className="text-slate-500">{isKn ? 'ಬೆಳೆಯ ಮೌಲ್ಯ' : 'Value of your harvest'}:</span>
                 <span className="font-bold text-slate-900 dark:text-white">
                   {formatPaiseToRupees(selectedStatement.gross_amount)}
                 </span>
               </div>
               <div className="flex justify-between font-medium text-slate-500">
-                <span>Platform Commission (6%):</span>
+                <span>{isKn ? 'ಕಮಿಷನ್' : 'Commission'}{share(selectedStatement.commission_amount, selectedStatement.gross_amount)}:</span>
                 <span className="text-red-500 font-bold">
                   - {formatPaiseToRupees(selectedStatement.commission_amount)}
                 </span>
               </div>
               <div className="flex justify-between font-medium text-slate-500">
-                <span>Farm-Gate Logistics Share:</span>
+                <span>{isKn ? 'ಸಾಗಾಣಿಕೆ ಪಾಲು' : 'Transport share'}{share(selectedStatement.logistics_share, selectedStatement.gross_amount)}:</span>
                 <span className="text-red-500 font-bold">
                   - {formatPaiseToRupees(selectedStatement.logistics_share)}
                 </span>
@@ -149,7 +163,7 @@ export const FarmerPayments: React.FC = () => {
 
             {selectedStatement.utr && (
               <div className="p-3 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 text-xs text-emerald-800 dark:text-emerald-300">
-                <p className="font-bold">Bank Transfer Reference (UTR):</p>
+                <p className="font-bold">{isKn ? 'ಪಾವತಿ ಉಲ್ಲೇಖ (UTR)' : 'Payment reference (UTR)'}:</p>
                 <p className="font-mono mt-0.5">{selectedStatement.utr}</p>
               </div>
             )}

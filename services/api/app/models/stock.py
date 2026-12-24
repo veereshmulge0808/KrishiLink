@@ -1,7 +1,7 @@
 import uuid
 from datetime import datetime
 from typing import Optional
-from sqlalchemy import String, Numeric, BigInteger, Integer, ForeignKey, DateTime
+from sqlalchemy import String, Numeric, BigInteger, Index, Integer, ForeignKey, DateTime
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from sqlalchemy.types import Uuid
 from app.models.base import Base, utc_now
@@ -38,6 +38,7 @@ class HubStockStatusHistory(Base):
 
 class StockLedger(Base):
     __tablename__ = "stock_ledger"
+    __table_args__ = (Index("ix_stock_ledger_hub_crop_date", "hub_id", "crop_id", "created_at"),)
 
     id: Mapped[int] = mapped_column(Integer().with_variant(BigInteger, "postgresql"), primary_key=True, autoincrement=True)
     hub_id: Mapped[uuid.UUID] = mapped_column(Uuid, ForeignKey("hubs.id", ondelete="CASCADE"), nullable=False, index=True)

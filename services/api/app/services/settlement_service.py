@@ -13,10 +13,17 @@ from app.models.payment import LedgerEntry, Payment, Settlement
 from app.models.pricing import PublishedPrice
 from app.models.user import Farmer, User
 from app.models.trip import HubReceipt, TripStop
+from app.models.base import utc_now
+from app.services.audit_service import audit
+from app.services.settings_service import get_setting
 
 
 def _paise(amount_rupees: Decimal) -> int:
     return int((amount_rupees * 100).quantize(Decimal("1"), rounding=ROUND_HALF_UP))
+
+
+def _rate(db: Session, key: str) -> Decimal:
+    return Decimal(str(get_setting(db, key))) / 100
 
 
 def calculate_settlements(db: Session, settle_date: date) -> list[Settlement]:
@@ -73,8 +80,8 @@ def calculate_settlements(db: Session, settle_date: date) -> list[Settlement]:
         if farmer_id in pending_farmers:
             continue
         gross = _paise(gross_rupees)
-        commission = int((Decimal(gross) * Decimal("0.05")).quantize(Decimal("1"), rounding=ROUND_HALF_UP))
-        logistics = int((Decimal(gross) * Decimal("0.03")).quantize(Decimal("1"), rounding=ROUND_HALF_UP))
+        commission = int((Decimal(gross) * _rate(db, "commission_pct")).quantize(Decimal("1"), rounding=ROUND_HALF_UP))
+        logistics = int((Decimal(gross) * _rate(db, "logistics_share_pct")).quantize(Decimal("1"), rounding=ROUND_HALF_UP))
         settlement = db.scalar(select(Settlement).where(Settlement.farmer_id == farmer_id, Settlement.settle_date == settle_date))
         if settlement is None:
             settlement = Settlement(farmer_id=farmer_id, settle_date=settle_date, accepted_kg=accepted_kg, gross=gross, commission=commission, logistics_share=logistics, net=gross-commission-logistics, status="DRAFT")
@@ -103,6 +110,44 @@ def approve_settlement(db: Session, settlement_id: uuid.UUID, actor: User) -> Se
         LedgerEntry(txn_id=txn_id, account="farmer_payable", party_id=settlement.farmer_id, credit=settlement.net, ref_type="settlement", ref_id=settlement.id),
         Payment(party_id=settlement.farmer_id, direction=PaymentDirection.OUT, amount=settlement.net, status=PaymentStatus.PENDING, settlement_id=settlement.id),
     ])
+    audit(db, actor, "settlement.approve", "settlement", settlement.id, {"status": "DRAFT"},
+          {"status": "APPROVED", "net": settlement.net})
     db.commit()
     db.refresh(settlement)
     return settlement
+
+
+def mark_settlement_paid(db: Session, settlement_id: uuid.UUID, actor: User, reference: str) -> Settlement:
+    """Record a payout that was already sent from the company's bank or UPI app."""
+    settlement = db.scalar(select(Settlement).where(Settlement.id == settlement_id).with_for_update())
+    if settlement is None:
+        raise NotFoundException("Settlement", settlement_id)
+    if settlement.status != "APPROVED":
+        raise ConflictException(f"Only APPROVED settlements can be marked paid (status={settlement.status})")
+    duplicate = db.scalar(select(Payment).where(Payment.gateway_ref == reference, Payment.direction == PaymentDirection.OUT))
+    if duplicate is not None:
+        raise ConflictException("This payment reference is already recorded for another payout")
+    payment = db.scalar(select(Payment).where(
+        Payment.settlement_id == settlement.id, Payment.status == PaymentStatus.PENDING))
+    if payment is None:
+        raise ConflictException("No pending payout exists for this settlement")
+    payment.status, payment.gateway_ref = PaymentStatus.SUCCESS, reference
+    settlement.status, settlement.paid_at = "PAID", utc_now()
+    txn_id = uuid.uuid4()
+    db.add_all([
+        LedgerEntry(txn_id=txn_id, account="farmer_payable", party_id=settlement.farmer_id, debit=settlement.net, ref_type="settlement", ref_id=settlement.id),
+        LedgerEntry(txn_id=txn_id, account="bank", party_id=None, credit=settlement.net, ref_type="settlement", ref_id=settlement.id),
+    ])
+    audit(db, actor, "settlement.paid", "settlement", settlement.id, {"status": "APPROVED"},
+          {"status": "PAID", "reference": reference})
+    db.commit()
+    db.refresh(settlement)
+    return settlement
+
+
+def payout_references(db: Session) -> dict[uuid.UUID, str]:
+    """Bank or UPI reference of each settlement already paid."""
+    return dict(
+        db.query(Payment.settlement_id, Payment.gateway_ref)
+        .filter(Payment.settlement_id.isnot(None), Payment.status == PaymentStatus.SUCCESS).all()
+    )

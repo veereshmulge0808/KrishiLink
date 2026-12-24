@@ -6,9 +6,27 @@ from app.models.user import User, Buyer
 from app.models.enums import UserRole
 from app.schemas.buyer import BuyerProfileUpdate, BuyerProfileResponse
 from app.core.dependencies import require_roles
-from app.core.exceptions import NotFoundException
+from app.services.settings_service import get_setting
 
 router = APIRouter(prefix="/buyers/me", tags=["Buyer"])
+
+
+def _profile_response(db: Session, buyer: Buyer) -> BuyerProfileResponse:
+    loc = buyer.location or {}
+    return BuyerProfileResponse(
+        user_id=buyer.user_id,
+        business_name=buyer.business_name,
+        business_type=buyer.business_type,
+        gstin=buyer.gstin,
+        address=buyer.address,
+        lat=loc.get("lat"),
+        lng=loc.get("lng"),
+        delivery_hub_id=buyer.delivery_hub_id,
+        credit_limit=buyer.credit_limit,
+        credit_days=buyer.credit_days,
+        approved=buyer.approved,
+        delivery_fee_per_kg=round(float(get_setting(db, "delivery_fee_per_kg")) * 100),
+    )
 
 
 @router.get("", response_model=BuyerProfileResponse)
@@ -23,20 +41,7 @@ def get_buyer_profile(
         db.commit()
         db.refresh(buyer)
 
-    loc = buyer.location or {}
-    return BuyerProfileResponse(
-        user_id=buyer.user_id,
-        business_name=buyer.business_name,
-        business_type=buyer.business_type,
-        gstin=buyer.gstin,
-        address=buyer.address,
-        lat=loc.get("lat"),
-        lng=loc.get("lng"),
-        delivery_hub_id=buyer.delivery_hub_id,
-        credit_limit=buyer.credit_limit,
-        credit_days=buyer.credit_days,
-        approved=buyer.approved
-    )
+    return _profile_response(db, buyer)
 
 
 @router.put("", response_model=BuyerProfileResponse)
@@ -65,17 +70,4 @@ def update_buyer_profile(
     db.commit()
     db.refresh(buyer)
 
-    loc = buyer.location or {}
-    return BuyerProfileResponse(
-        user_id=buyer.user_id,
-        business_name=buyer.business_name,
-        business_type=buyer.business_type,
-        gstin=buyer.gstin,
-        address=buyer.address,
-        lat=loc.get("lat"),
-        lng=loc.get("lng"),
-        delivery_hub_id=buyer.delivery_hub_id,
-        credit_limit=buyer.credit_limit,
-        credit_days=buyer.credit_days,
-        approved=buyer.approved
-    )
+    return _profile_response(db, buyer)

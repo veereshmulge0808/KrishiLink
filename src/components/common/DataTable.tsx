@@ -16,6 +16,7 @@ interface DataTableProps<T> {
   columns: Column<T>[];
   searchPlaceholder?: string;
   searchKey?: keyof T;
+  searchText?: (row: T) => string; // when one column is not enough
   isLoading?: boolean;
   filename?: string;
   pageSize?: number;
@@ -27,6 +28,7 @@ export function DataTable<T extends Record<string, any>>({
   columns,
   searchPlaceholder = 'Search...',
   searchKey,
+  searchText,
   isLoading = false,
   filename = 'export.csv',
   pageSize = 10,
@@ -39,13 +41,10 @@ export function DataTable<T extends Record<string, any>>({
 
   // Filter
   const filteredData = useMemo(() => {
-    if (!search || !searchKey) return data;
+    if (!search) return data;
     const q = search.toLowerCase();
-    return data.filter((item) => {
-      const val = item[searchKey];
-      return String(val || '').toLowerCase().includes(q);
-    });
-  }, [data, search, searchKey]);
+    return data.filter((item) => (searchText ? searchText(item) : String((searchKey && item[searchKey]) || '')).toLowerCase().includes(q));
+  }, [data, search, searchKey, searchText]);
 
   // Sort
   const sortedData = useMemo(() => {
@@ -78,23 +77,17 @@ export function DataTable<T extends Record<string, any>>({
 
   const handleExportCsv = () => {
     if (sortedData.length === 0) return;
-    const headers = columns.map((c) => c.header).join(',');
-    const rows = sortedData.map((row) =>
-      columns
-        .map((c) => {
-          const val = c.accessorKey ? row[c.accessorKey] : '';
-          return `"${String(val || '').replace(/"/g, '""')}"`;
-        })
-        .join(',')
-    );
-    const csvContent = 'data:text/csv;charset=utf-8,' + [headers, ...rows].join('\n');
-    const encodedUri = encodeURI(csvContent);
+    const exported = columns.filter((c) => c.accessorKey);
+    // A leading quote stops spreadsheets from running typed-in text as a formula
+    const quote = (value: unknown) => `"${String(value ?? '').replace(/^(?=[=+\-@\t\r])(?![+-]?[\d.]+$)/, "'").replace(/"/g, '""')}"`;
+    const lines = [exported.map((c) => quote(c.header)), ...sortedData.map((row) => exported.map((c) => quote(row[c.accessorKey!])))];
+    // The first character tells spreadsheets that the file is UTF-8, which Kannada names need
+    const file = new Blob(['\ufeff' + lines.map((line) => line.join(',')).join('\n')], { type: 'text/csv;charset=utf-8' });
     const link = document.createElement('a');
-    link.setAttribute('href', encodedUri);
-    link.setAttribute('download', filename);
-    document.body.appendChild(link);
+    link.href = URL.createObjectURL(file);
+    link.download = filename;
     link.click();
-    document.body.removeChild(link);
+    URL.revokeObjectURL(link.href);
   };
 
   if (isLoading) {
@@ -105,7 +98,7 @@ export function DataTable<T extends Record<string, any>>({
     <div className={`space-y-3 ${className}`}>
       {/* Table Toolbar */}
       <div className="flex flex-col sm:flex-row items-center justify-between gap-3">
-        {searchKey && (
+        {(searchKey || searchText) && (
           <div className="relative w-full sm:w-72">
             <Search className="absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
             <input
@@ -116,7 +109,7 @@ export function DataTable<T extends Record<string, any>>({
                 setCurrentPage(1);
               }}
               placeholder={searchPlaceholder}
-              className="w-full rounded-xl border border-slate-200 bg-white pl-9 pr-4 py-2 text-xs font-semibold text-slate-900 outline-none focus:border-primary dark:border-slate-800 dark:bg-slate-900 dark:text-white"
+              className="w-full rounded-xl border border-slate-200 bg-white pl-9 pr-4 py-2 text-sm text-slate-900 outline-none focus:border-primary dark:border-slate-800 dark:bg-slate-900 dark:text-white"
             />
           </div>
         )}
@@ -134,7 +127,7 @@ export function DataTable<T extends Record<string, any>>({
 
       {/* Table view */}
       {paginatedData.length === 0 ? (
-        <EmptyState title="No records found" description="Try adjusting your search or filters." />
+        <EmptyState title={search ? 'Nothing matches your search' : 'Nothing here yet'} />
       ) : (
         <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900">
           <table className="w-full text-left border-collapse text-xs sm:text-sm">
@@ -143,7 +136,7 @@ export function DataTable<T extends Record<string, any>>({
                 {columns.map((col, idx) => (
                   <th
                     key={idx}
-                    className="p-3.5 cursor-pointer select-none"
+                    className={`p-3.5 select-none ${col.sortable ? 'cursor-pointer' : ''}`}
                     onClick={() => col.sortable && handleSort(col.accessorKey)}
                   >
                     <div className="flex items-center gap-1">

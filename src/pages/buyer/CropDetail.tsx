@@ -4,7 +4,7 @@ import { useCropDetail, useCropMarketplaceListings } from '../../features/catalo
 import { useMarketplaceEvents } from '../../lib/realtime/marketplaceEvents';
 import { useCartStore } from '../../stores/cartStore';
 import { CropIcon } from '../../components/crop/CropIcon';
-import { PriceRangeBadge } from '../../components/crop/PriceRangeBadge';
+import { UnitPrice } from '../../components/crop/UnitPrice';
 import { QuantityStepper } from '../../components/crop/QuantityStepper';
 import { ArrowLeft, Sparkles, Clock, Leaf, Sprout, MapPin } from 'lucide-react';
 import { Button } from '../../components/ui/button';
@@ -44,7 +44,7 @@ export const CropDetail: React.FC = () => {
   const totalFarmerKg = crop.farmer_available_kg ?? 0;
 
   return (
-    <div className="flex flex-col gap-5 p-4 sm:p-5">
+    <div className="flex flex-col gap-5 p-4 sm:p-6 w-full max-w-3xl mx-auto">
       {/* Top back button */}
       <div>
         <button
@@ -69,22 +69,22 @@ export const CropDetail: React.FC = () => {
         {crop.is_organic && (
           <span className="inline-flex items-center gap-1 mt-2 text-xs font-bold text-emerald-700 bg-emerald-50 px-3 py-1 rounded-full border border-emerald-200">
             <Leaf className="h-3.5 w-3.5 text-emerald-600" />
-            <span>Certified Chemical-Free Organic</span>
+            <span>{t('buyer.organic')}</span>
           </span>
         )}
 
         {/* Price range display */}
         <div className="mt-5 p-4 bg-slate-50 dark:bg-slate-800 rounded-2xl w-full">
           <p className="text-xs font-bold text-slate-500 uppercase tracking-wider mb-1">
-            {crop.price_is_indicative ? 'Indicative Price Range' : "Today's Target Price Range"}
+            {crop.price_is_indicative ? 'Last known price' : 'Price'}
           </p>
           {hasPrice ? (
             <>
-              <PriceRangeBadge low={crop.price.low} high={crop.price.high} unit={crop.unit} />
+              <UnitPrice crop={crop} className="text-2xl" />
               <p className="text-xs text-emerald-700 dark:text-emerald-400 font-semibold mt-1">
                 {crop.price_is_indicative
-                  ? 'Latest published rate — confirmed at dispatch'
-                  : 'Locked at confirmation: min(ML forecast p90, hub spot price)'}
+                  ? 'The new price is not published yet'
+                  : 'Fixed when you place the order'}
               </p>
             </>
           ) : (
@@ -129,7 +129,7 @@ export const CropDetail: React.FC = () => {
                   <p className="text-slate-500 flex items-center gap-1 mt-0.5">
                     <MapPin className="h-3 w-3 shrink-0" />
                     <span className="truncate">
-                      {[listing.village, listing.taluk, listing.district].filter(Boolean).join(', ') || 'Bengaluru Rural'}
+                      {[listing.village, listing.taluk, listing.district].filter(Boolean).join(', ') || 'Village not recorded'}
                     </span>
                   </p>
                   <p className="text-slate-400 flex items-center gap-1 mt-0.5">
@@ -159,10 +159,10 @@ export const CropDetail: React.FC = () => {
       <div className="p-4 rounded-2xl bg-blue-50/70 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-900 text-xs text-blue-900 dark:text-blue-200 space-y-1.5">
         <div className="flex items-center gap-1.5 font-bold">
           <Sparkles className="h-4 w-4 text-blue-600" />
-          <span>Why does KrishiLink display a price range?</span>
+          <span>Why is the price a range?</span>
         </div>
         <p className="leading-relaxed">
-          Mandi auction rates fluctuate each morning based on weather and harvest arrivals. We collect directly from farms, locking your final price within this exact range upon dispatch confirmation.
+          Mandi prices change every day with the weather and the harvest. Our team publishes a range each day. Your exact price per kg is inside that range and is fixed when you place the order.
         </p>
       </div>
 
@@ -177,7 +177,7 @@ export const CropDetail: React.FC = () => {
         <div className="p-3 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800">
           <span className="text-slate-400 block font-semibold">Shelf Life</span>
           <span className="text-base font-black text-slate-900 dark:text-white mt-1 block">
-            {crop.shelf_life_days} days fresh
+            {crop.shelf_life_days} days
           </span>
         </div>
       </div>

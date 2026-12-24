@@ -30,8 +30,13 @@ class PriceBandRecord(BaseModel):
 
     # Measured rolling coverage (replaces hardcoded 92% Confidence)
     coverage_pct: float = Field(ge=0.0, le=100.0)
-    pricing_mode: Literal["ml_default", "derived_premium", "baseline_fallback"]
+    pricing_mode: Literal["ml_default", "derived_premium", "baseline_fallback", "late_data", "seasonal_fallback"]
     is_fallback: bool = False
+
+    # Freshness of the real mandi price behind this band
+    last_price_date: date
+    last_price_inr_per_kg: float = Field(ge=0.0)
+    data_age_days: int = Field(ge=1)
 
     # Optional admin override fields
     is_overridden: bool = False
@@ -70,6 +75,7 @@ class DemandForecastRecord(BaseModel):
 
     is_cold_start: bool = False
     model_type: Literal["v1_baseline", "v2_lgbm"]
+    orders_source: Literal["simulated", "app_database"]
     model_version: str
     generated_at: datetime
 

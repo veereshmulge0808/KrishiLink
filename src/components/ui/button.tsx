@@ -27,7 +27,7 @@ const buttonVariants = cva(
         default: 'h-10 px-4 py-2',
         sm: 'h-8 rounded-lg px-3 text-xs',
         lg: 'h-12 rounded-xl px-6 text-base font-semibold',
-        xl: 'h-14 rounded-2xl px-8 text-lg font-bold min-h-[52px]', // Accessible large tap target
+        xl: 'whitespace-normal leading-tight h-14 rounded-2xl px-8 text-lg font-bold min-h-[52px]', // Accessible large tap target
         icon: 'h-10 w-10',
       },
     },

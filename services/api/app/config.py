@@ -1,7 +1,7 @@
 from pathlib import Path
-from typing import List, Union
-from pydantic import AnyHttpUrl, field_validator
-from pydantic_settings import BaseSettings, SettingsConfigDict
+from typing import Annotated, List
+from pydantic import field_validator
+from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 
 _BASE_DIR = Path(__file__).resolve().parent.parent
 _DEFAULT_DB_FILE = str(_BASE_DIR / "krishilink.db").replace("\\", "/")
@@ -34,11 +34,8 @@ class Settings(BaseSettings):
     TEST_DATABASE_URL: str = "sqlite+pysqlite:///:memory:"
     DB_ECHO: bool = False
 
-    # Redis
-    REDIS_URL: str = "redis://localhost:6379/0"
-
     # CORS
-    ALLOWED_ORIGINS: List[str] = [
+    ALLOWED_ORIGINS: Annotated[List[str], NoDecode] = [
         "http://localhost:3000",
         "http://127.0.0.1:3000",
         "http://localhost:5173",

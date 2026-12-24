@@ -6,7 +6,7 @@ from app.routers.orders import router as orders_router
 from app.routers.hubs import router as hubs_router
 from app.routers.admin import router as admin_router
 from app.routers.driver import router as driver_router
-from app.routers.frontend_bridge import router as bridge_router
+from app.routers.directory import router as directory_router
 from app.routers.transfers import router as transfers_router
 from app.routers.events import router as events_router
 
@@ -19,7 +19,7 @@ __all__ = [
     "hubs_router",
     "admin_router",
     "driver_router",
-    "bridge_router",
+    "directory_router",
     "transfers_router",
     "events_router",
 ]

@@ -57,3 +57,5 @@ export const DEFAULT_THRESHOLDS = {
   VARIANCE_TOLERANCE_PERCENT: 2.0,
   FARMER_WAIT_TIME_MINUTES: 10,
 };
+
+export const BUYER_TYPES = ['Restaurant', 'Caterer', 'Cloud kitchen', 'Hostel or mess', 'Supermarket or shop', 'Wholesaler'];

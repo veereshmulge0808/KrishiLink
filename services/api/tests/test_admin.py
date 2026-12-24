@@ -1,5 +1,6 @@
 import pytest
 from datetime import date
+from app.core.clock import ist_today
 from app.schemas.farmer import FarmerListingCreate
 from app.schemas.admin import AdminSettingsUpdate
 from app.routers.farmers import submit_listing
@@ -13,7 +14,7 @@ def test_admin_control_tower_and_dispatch(db_session, seed_data):
     admin_user = seed_data["admin_user"]
     farmer_user = seed_data["farmer_user"]
     tomato_id = seed_data["tomato"].id
-    today = date.today()
+    today = ist_today()
 
     # 1. Create an eligible farmer listing for today
     submit_listing(

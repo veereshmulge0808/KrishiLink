@@ -12,10 +12,17 @@ from typing import Dict, List
 BASE_DIR = Path(__file__).resolve().parent.parent
 DATA_RAW_DIR = BASE_DIR / "data" / "raw"
 DATA_PROCESSED_DIR = BASE_DIR / "data" / "processed"
+DATA_LIVE_DIR = BASE_DIR / "data" / "live"  # daily downloads on this machine; not in git
 ARTIFACTS_DIR = BASE_DIR / "artifacts"
 
-for _d in (DATA_RAW_DIR, DATA_PROCESSED_DIR, ARTIFACTS_DIR):
+for _d in (DATA_RAW_DIR, DATA_PROCESSED_DIR, DATA_LIVE_DIR, ARTIFACTS_DIR):
     _d.mkdir(parents=True, exist_ok=True)
+
+
+def current_source(name: str) -> Path:
+    """The refreshed copy of a source file if this machine has one, else the committed copy."""
+    live = DATA_LIVE_DIR / name
+    return live if live.exists() else DATA_RAW_DIR / name
 
 # ---------------------------------------------------------------------------
 # Locked Operational & Business Rules
@@ -29,7 +36,7 @@ PUBLISH_TRIM_PCT: float = 0.08  # 8% inward trim from P10/P90 toward P50
 # Fix 2: Real measured P10-P90 coverage target (replaces hardcoded 92% badge)
 TARGET_COVERAGE_MIN: float = 0.80
 TARGET_COVERAGE_MAX: float = 0.95
-COVERAGE_WINDOW_DAYS: int = 30
+CALIBRATION_COVERAGE: float = 0.85  # what the P10-P90 band is calibrated to contain
 
 # Fix 3: Strict order-first default procurement buffer (0.0 = no speculative buying)
 # Formula: suggested_procurement_kg = q50 + buffer_lambda * (q90 - q50)
@@ -61,7 +68,7 @@ ORGANIC_PREMIUM_PCT: float = 0.35  # +35% over conventional Tomato band
 
 # Demand model cold-start & promotion thresholds
 MIN_DEMAND_HISTORY_DAYS: int = 14
-MIN_PRICE_HISTORY_DAYS: int = 90
+MIN_ORDER_DAYS_FOR_ML: int = 60
 
 
 # ---------------------------------------------------------------------------
@@ -135,37 +142,82 @@ ACTIVE_TRAINABLE_CROPS: List[str] = [
 ]
 ACTIVE_ALL_CROPS: List[str] = [cid for cid, cfg in CROPS.items() if cfg.is_active]
 
-# Raw Agmarknet / data.gov.in commodity string -> canonical crop_id
+# Raw Agmarknet / data.gov.in commodity string -> canonical crop_id (exact, case-insensitive)
 AGMARKNET_CROP_MAP: Dict[str, str] = {
     "tomato": "tomato",
-    "tomato (local)": "tomato",
-    "tomato (hybrid)": "tomato",
     "onion": "onion",
-    "onion (big)": "onion",
-    "onion (small)": "onion",
     "potato": "potato",
     "carrot": "carrot",
-    "french beans (frasbean)": "french_beans",
     "beans": "french_beans",
     "french beans": "french_beans",
+    "french beans (frasbean)": "french_beans",
+    "french beans(frasbean)": "french_beans",
     "cabbage": "cabbage",
     "cauliflower": "cauliflower",
     "brinjal": "brinjal",
     "green chilli": "green_chilli",
-    "chilli green": "green_chilli",
     "capsicum": "capsicum",
 }
 
-# Expected Agmarknet CSV columns (verify against your first real CSV download)
-AGMARKNET_COLUMN_MAP: Dict[str, str] = {
-    "State": "state",
-    "District": "district",
-    "Market": "market_name",
-    "Commodity": "raw_crop_name",
-    "Variety": "variety",
-    "Arrival_Date": "date",
-    "Min Price": "min_price_raw",
-    "Max Price": "max_price_raw",
-    "Modal Price": "modal_price_raw",
-    "Arrivals (Tonnes)": "arrival_raw",
+# ---------------------------------------------------------------------------
+# Markets
+# ---------------------------------------------------------------------------
+# Agmarknet has renamed markets several times ("Bangalore" -> "Bengaluru APMC").
+# Keys are compared after lower-casing and dropping the word "APMC".
+MARKET_ALIASES: Dict[str, str] = {
+    "bangalore": "Bengaluru",
+    "bengaluru": "Bengaluru",
+    "binny mill (f&v), bangalore": "Binny Mill",
+    "binny mill (f&v), bengaluru": "Binny Mill",
+    "binny mill (ff&v) bengaluru": "Binny Mill",
+    "kolar": "Kolar",
+    "chickkaballapura": "Chikkaballapur",
+    "chikkaballapura": "Chikkaballapur",
+    "chikkaballapur": "Chikkaballapur",
+    "chintamani": "Chintamani",
+    "ramanagara": "Ramanagara",
+    "bangarpet": "Bangarpet",
+    "malur": "Malur",
+    "mulabagilu": "Mulbagal",
+    "mulbagal": "Mulbagal",
+    "srinivasapur": "Srinivasapur",
+    "doddaballa pur": "Doddaballapur",
+    "doddaballapur": "Doddaballapur",
+    "hoskote": "Hoskote",
+    "gowribidanoor": "Gauribidanur",
+    "gauribidanur": "Gauribidanur",
 }
+
+# The Bengaluru market whose modal price we forecast. Onion and potato trade at the main
+# yard; the other vegetables trade at Binny Mill.
+REFERENCE_MARKET: Dict[str, str] = {
+    crop_id: ("Bengaluru" if crop_id in ("onion", "potato") else "Binny Mill")
+    for crop_id in ACTIVE_TRAINABLE_CROPS
+}
+
+# ---------------------------------------------------------------------------
+# Price data freshness. The age is counted from the last real price to the delivery date.
+# ---------------------------------------------------------------------------
+FRESH_MAX_GAP_DAYS: int = 4  # normal next-day model (covers weekends and holidays)
+LATE_MAX_GAP_DAYS: int = 45  # late-data model; beyond this only a seasonal estimate is honest
+
+# Backend hub names -> ML hub ids (first keyword found in the lower-cased name wins)
+BACKEND_HUB_KEYWORDS: Dict[str, str] = {
+    "whitefield": "hub_whitefield",
+    "hsr": "hub_hsr",
+    "electronic city": "hub_hsr",
+    "kolar": "hub_kolar",
+    "chikkaballapur": "hub_chikkaballapur",
+    "yeshwanthpur": "hub_blr_main",
+    "bengaluru": "hub_blr_main",
+}
+
+
+def backend_slug_to_crop_id(slug: str) -> str:
+    """Backend crop slugs use hyphens and may carry a demo prefix ("demo-tomato")."""
+    return slug.strip().lower().removeprefix("demo-").replace("-", "_")
+
+
+def backend_hub_to_hub_id(name: str) -> str | None:
+    lowered = name.lower()
+    return next((hub for key, hub in BACKEND_HUB_KEYWORDS.items() if key in lowered), None)

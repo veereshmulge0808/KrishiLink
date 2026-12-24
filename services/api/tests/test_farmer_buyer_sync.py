@@ -3,6 +3,7 @@ from datetime import date, timedelta
 import pytest
 from fastapi.testclient import TestClient
 
+from app.core.clock import ist_today
 from app.database import get_db
 from app.main import app
 from app.models.pricing import PublishedPrice
@@ -58,7 +59,7 @@ def test_farmer_adds_crop_posts_listing_and_buyer_views_live(api, db_session, se
     assert api.post("/api/v1/crops", headers=farmer_headers, json=new_crop_payload).status_code == 409
 
     # Farmer posts harvest for tomorrow (>= threshold -> ELIGIBLE)
-    target_date = (date.today() + timedelta(days=2)).isoformat()
+    target_date = (ist_today() + timedelta(days=2)).isoformat()
     post_resp = api.post(
         "/api/v1/farmers/me/listings",
         headers=farmer_headers,
@@ -119,7 +120,7 @@ def test_farmer_adds_crop_posts_listing_and_buyer_views_live(api, db_session, se
 def test_below_threshold_listing_hidden_from_buyer_marketplace(api, seed_data):
     farmer_headers = make_auth_headers(seed_data["farmer_user"])
     crop_id = str(seed_data["onion"].id)
-    target_date = (date.today() + timedelta(days=2)).isoformat()
+    target_date = (ist_today() + timedelta(days=2)).isoformat()
 
     resp = api.post(
         "/api/v1/farmers/me/listings",
@@ -135,7 +136,7 @@ def test_below_threshold_listing_hidden_from_buyer_marketplace(api, seed_data):
 
 def test_stale_price_falls_back_gracefully_for_catalog_and_checkout(api, db_session, seed_data):
     onion = seed_data["onion"]
-    yesterday = date.today() - timedelta(days=1)
+    yesterday = ist_today() - timedelta(days=1)
     db_session.add(
         PublishedPrice(date=yesterday, crop_id=onion.id, low=28, high=36, reference=32)
     )

@@ -1,4 +1,7 @@
+import { useEffect, useMemo, useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { Trip } from '../../types';
+import { offlineQueue } from '../../lib/offlineQueue';
 import {
   getDriverTrips,
   getDriverTripById,
@@ -13,22 +16,45 @@ import {
   getAdminTrips,
   getAdminTripById,
   assignTrip,
+  cancelTrip,
+  closeTrip,
+  confirmArrival,
+  releaseRemainingStops,
 } from '../../lib/api';
 
-export function useDriverTrips(driverId?: string) {
+/** Unfinished trips by default. Pass false for the history. */
+export function useDriverTrips(active = true) {
   return useQuery({
-    queryKey: ['driver_trips', driverId],
-    queryFn: () => getDriverTrips(driverId),
+    queryKey: ['driver_trips', active],
+    queryFn: () => getDriverTrips(active),
+    refetchInterval: active ? 15_000 : false,
   });
 }
 
+/** Driver actions waiting on this phone, updated as they are saved and sent. */
+export function useOfflineQueue() {
+  const [state, setState] = useState(offlineQueue.getState());
+  useEffect(() => offlineQueue.subscribe(setState), []);
+  return state;
+}
+
+/** One trip. Stops show actions saved on the phone even before the server has them. */
 export function useDriverTrip(id: string) {
-  return useQuery({
+  const query = useQuery({
     queryKey: ['driver_trip', id],
     queryFn: () => getDriverTripById(id),
     enabled: !!id,
-    refetchInterval: 3000,
+    refetchInterval: 5000,
   });
+  const saved = useOfflineQueue().stops;
+  const data = useMemo<Trip | undefined>(
+    () => query.data && {
+      ...query.data,
+      stops: query.data.stops.map((stop) => (saved[stop.id] ? { ...stop, status: saved[stop.id] } : stop)),
+    },
+    [query.data, saved],
+  );
+  return { ...query, data };
 }
 
 export function useAdminTrips(enabled = true) {
@@ -36,7 +62,7 @@ export function useAdminTrips(enabled = true) {
     queryKey: ['admin_trips'],
     queryFn: getAdminTrips,
     enabled,
-    refetchInterval: 5000,
+    refetchInterval: 10_000,
   });
 }
 
@@ -45,7 +71,7 @@ export function useAdminTrip(id: string) {
     queryKey: ['admin_trip', id],
     queryFn: () => getAdminTripById(id),
     enabled: !!id,
-    refetchInterval: 3000,
+    refetchInterval: 5000,
   });
 }
 
@@ -63,8 +89,11 @@ export function useAcknowledgeTrip() {
 export function useStartTrip() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: startTrip,
-    onSuccess: (_, id) => {
+    mutationFn: async ({ id, status }: Pick<Trip, 'id' | 'status'>) => {
+      if (status === 'ASSIGNED') await acknowledgeTrip(id);
+      return startTrip(id);
+    },
+    onSuccess: (_, { id }) => {
       qc.invalidateQueries({ queryKey: ['driver_trip', id] });
       qc.invalidateQueries({ queryKey: ['driver_trips'] });
     },
@@ -111,7 +140,7 @@ export function useSubmitDelivery() {
     }: {
       tripId: string;
       stopId: string;
-      data: any;
+      data: Parameters<typeof submitDelivery>[2];
     }) => submitDelivery(tripId, stopId, data),
     onSuccess: (_, vars) => {
       qc.invalidateQueries({ queryKey: ['driver_trip', vars.tripId] });
@@ -154,6 +183,7 @@ export function useReturnTrip() {
     mutationFn: returnTrip,
     onSuccess: (_, id) => {
       qc.invalidateQueries({ queryKey: ['driver_trip', id] });
+      qc.invalidateQueries({ queryKey: ['driver_trips'] });
     },
   });
 }
@@ -163,8 +193,27 @@ export function useAssignTrip() {
   return useMutation({
     mutationFn: assignTrip,
     onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['dispatch_pool'] });
+      qc.invalidateQueries({ queryKey: ['available_drivers'] });
       qc.invalidateQueries({ queryKey: ['admin_trips'] });
       qc.invalidateQueries({ queryKey: ['driver_trips'] });
     },
   });
 }
+
+function useTripAction<T>(mutationFn: (variables: T) => Promise<unknown>) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn,
+    onSettled: () => {
+      for (const key of ['admin_trip', 'admin_trips', 'dispatch_pool', 'available_drivers', 'admin_orders']) {
+        qc.invalidateQueries({ queryKey: [key] });
+      }
+    },
+  });
+}
+
+export const useCancelTrip = () => useTripAction(cancelTrip);
+export const useCloseTrip = () => useTripAction(closeTrip);
+export const useConfirmArrival = () => useTripAction(confirmArrival);
+export const useReleaseRemainingStops = () => useTripAction(releaseRemainingStops);

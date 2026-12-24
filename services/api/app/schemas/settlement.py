@@ -19,9 +19,11 @@ class SettlementResponse(BaseModel):
     net_amount: int
     status: Literal["DRAFT", "APPROVED", "PAID"]
     paid_at: datetime | None
+    utr: str | None = None
+    upi_id: str | None = None
 
     @classmethod
-    def from_record(cls, record: Settlement) -> "SettlementResponse":
+    def from_record(cls, record: Settlement, utr: str | None = None) -> "SettlementResponse":
         return cls(
             id=record.id,
             farmer_id=record.farmer_id,
@@ -34,6 +36,8 @@ class SettlementResponse(BaseModel):
             net_amount=record.net,
             status=record.status,
             paid_at=record.paid_at,
+            utr=utr,
+            upi_id=record.farmer.upi_id,
         )
 
 

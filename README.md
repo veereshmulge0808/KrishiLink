@@ -1,210 +1,104 @@
 # KrishiLink (ಕೃಷಿಲಿಂಕ್)
 
-> A full-stack agri-logistics platform connecting **smallholder farmers** across Karnataka with **bulk buyers** in Bengaluru through a network of **village mini hubs**, a **central Bengaluru hub**, **ML price/demand forecasting**, and **Google OR-Tools + OSRM route optimization**.
+KrishiLink helps small farms near Bengaluru sell vegetables to bulk kitchens. Farmers list what is ready, kitchens order the evening before, and the team collects, weighs and delivers the next morning.
 
-**Tech Stack:** React 18 · TypeScript · Vite · FastAPI · SQLAlchemy 2 · LightGBM · Google OR-Tools · OSRM · Leaflet · PostgreSQL/PostGIS · SQLite
+One web app with four areas, in English and Kannada:
 
----
+| Area | What people do there |
+|---|---|
+| **Buyer** `/buyer` | Order vegetables, pay by UPI, follow the delivery on a map |
+| **Farmer** `/farmer` | List today's harvest, see the pickup, check weights and payments |
+| **Driver** `/driver` | Run the trip stop by stop, weigh produce, deliver with a code, also with weak network |
+| **Admin and hub staff** `/admin` | Publish prices, confirm orders, plan routes, weigh loads, pay farmers |
 
-## System Architecture
+**Status:** the full path from a farmer's listing to the farmer's payout works and is tested. Online payment, bank payouts, text messages and hidden-number calls are **not connected**, so those steps are done by hand. Check which trade licence you need before taking a paid order.
 
-KrishiLink runs as a three-service stack behind a single Core API gateway (port `8000`):
+## Start it on your computer
 
-```mermaid
-flowchart LR
-    Web["React + Vite + Leaflet UI<br/>Port 5173"] -->|REST / JWT| Core["FastAPI Core Gateway<br/>Port 8000"]
-    Core -->|SQLAlchemy 2 / Alembic| DB[("PostgreSQL + PostGIS<br/>or SQLite krishilink.db")]
-    Core -->|Proxies /pricing, /demand, /ml, /routing| ML["ML & OR-Tools Worker<br/>Port 8001"]
-    ML -->|Road Matrix & Polylines| OSRM["OSRM Routing Engine<br/>(OpenStreetMap)"]
+You need Python 3.11 or newer and Node.js 22.12 or newer. No database setup is needed: sample data goes into a local SQLite file.
+
+**Linux or macOS**
+```bash
+python3 -m venv .venv
+.venv/bin/pip install -r services/api/requirements.txt -r krishilink-ml/requirements.txt
+npm ci
+./start_all.sh
 ```
 
-- **Daily Operating Rhythm:**
-  - **D-1 16:00 IST:** ML price bands published (P10 / P50 / P90) with admin review.
-  - **D-1 18:00 IST:** Farmer listing cutoff ("What I have today").
-  - **D-1 20:00 IST:** Bulk buyer order cutoff, stock reconciliation, and OR-Tools route assignment.
-  - **D 04:00–06:30 IST:** First-mile pickups (farms → village mini hubs) and middle-mile transfers to Yeshwanthpur Main Hub.
-  - **D 07:00–09:00 IST:** Last-mile deliveries to Bengaluru restaurants, caterers, hostels, and wholesalers.
-
----
-
-## Core Features by Role
-
-| Role | Workspace | Key Capabilities |
-|---|---|---|
-| **Buyer** | `/buyer` | Blinkit-style vegetable catalogue with search, category/organic filters, live P10–P90 price ranges, cart & delivery-slot checkout, and live order tracking with driver ETA & masked call. |
-| **Farmer** | `/farmer` | Kannada-first (`en` / `kn`) icon grid to declare ready kg, per-crop minimum threshold validation (`ELIGIBLE` / `INELIGIBLE`), live pickup tracking map, and settlement statements. |
-| **Driver** | `/driver` | Admin-assigned trip itinerary on Leaflet, stop-by-stop status progression (`ACKNOWLEDGE` → `START` → `ARRIVED` → `PICKED` / `DELIVERED`), and actual kg + grade (`A` / `B` / `REJECT`) entry. |
-| **Admin / Ops** | `/admin` | Multi-tier **Control Tower** map with live OSRM road polylines & moving fleet simulation, **Dispatch & Routes** console (OR-Tools VRPTW + Departure/Rainfall controls + driver assignment), **Hub Stock Board**, **Pricing & ML**, **Demand Forecasts**, and **Transfers**. |
-| **Hub Staff** | `/admin/hubs` | Three-state stock status matrix (**OUT** / **LOW** / **SUFFICIENT**) backed by an append-only `stock_ledger`, inbound weigh-in grading, and lateral inter-hub transfer requests. |
-
----
-
-## ML & Optimization Engine (`krishilink-ml/`)
-
-| Module | Script | Output & Key Design Rules |
-|---|---|---|
-| **Price Range Forecaster** | `ml/step3_price_model.py` | Conformal-calibrated LightGBM quantile bands (**P10 / P50 / P90** INR/kg) + 7-day sparklines, enforced **6 PM D-1 no-lookahead cutoff**, and derived premium pricing for Organic Tomato. |
-| **Per-Hub Demand Forecaster** | `ml/step4_demand_model.py` | Quantile demand (**Q10 / Q50 / Q90** kg) trained on `requested_kg` with automatic WAPE-gated promotion (`v1_baseline` / `v2_lgbm`) and reconciled **04:00–10:00 IST** cumulative curves. |
-| **Travel-Time ETA Model** | `ml/step4b_eta_model.py` | Zone × hour × rainfall (`mm`) traffic multipliers correcting raw OSRM durations into `ml_corrected` median and P90 ETAs. |
-| **VRPTW Route Solver** | `routing/vrptw_solver.py` | **Google OR-Tools** Capacitated VRPTW with time windows, per-stop `service_minutes`, and **OSRM** road matrices + GeoJSON polylines (`haversine_fallback` when offline). |
-
----
-
-## Repository Structure
-
-```text
-KrishiLink/
-├─ src/                        # React 18 + TypeScript + Vite frontend (4 role dashboards)
-│  ├─ components/              # LiveMap (Leaflet), CropIcon, HubStockMatrix, DispatchPool, etc.
-│  ├─ features/                # React Query hooks (pricing, hubs, trips, orders, listings)
-│  ├─ hooks/                   # useRouteSimulation (road-snapped truck motion & stop dwell)
-│  ├─ layouts/                 # Role layouts (Buyer, Farmer, Driver, Admin)
-│  ├─ lib/api/                 # API client (client.ts) + typed domain adapters (index.ts)
-│  ├─ pages/                   # Role pages & Auth (Login, VerifyOtp, Onboarding)
-│  └─ stores/                  # Zustand stores (authStore, cartStore, uiStore)
-├─ services/api/               # Modular FastAPI Core Gateway (port 8000)
-│  ├─ app/                     # Config, SQLAlchemy 2 models, routers, services, schemas
-│  │  ├─ routers/ml_proxy.py   # Gateway proxy to krishilink-ml (port 8001)
-│  │  └─ main.py               # FastAPI app entrypoint (app.main:app)
-│  ├─ alembic/                 # Database migrations (0001–0005)
-│  ├─ tests/                   # Backend pytest suites & smoke tests
-│  └─ main.py                  # Legacy single-file API entrypoint
-├─ krishilink-ml/              # ML & OR-Tools VRPTW Service (port 8001)
-│  ├─ ml/                      # Daily pipeline (step1_ingest .. step5_publish, run.py)
-│  ├─ routing/vrptw_solver.py  # OR-Tools VRPTW + OSRM + ML ETA engine
-│  ├─ integration/api_server.py# FastAPI ML & routing worker (port 8001)
-│  ├─ artifacts/published/     # Published JSON forecast snapshots
-│  └─ tests/test_pipeline.py   # ML & pipeline unit tests
-├─ database/                   # PostgreSQL + PostGIS DDL (01_schema.sql), seeds & SQLite fallback
-├─ infra/                      # docker-compose.yml (PostGIS + Redis) & .env.example
-├─ start_windows.ps1           # One-click Windows PowerShell launcher (all 3 services)
-└─ start_all.sh                # Linux/Ubuntu launcher script
-```
-
----
-
-## Quick Start Guide
-
-### Prerequisites
-- **Python 3.11+** (tested on Python 3.14)
-- **Node.js 22.12+ & npm**
-- *(Optional)* **Docker** (`docker compose -f infra/docker-compose.yml up -d`) for PostgreSQL + PostGIS and Redis — otherwise the backend runs cleanly on local SQLite (`services/api/krishilink.db` / `database/krishilink.db`).
-
-### Option A: Windows (PowerShell)
-
-**1. First-Time Setup**
+**Windows (PowerShell)**
 ```powershell
-# Create & activate Python virtual environment
 python -m venv .venv
-.\.venv\Scripts\Activate.ps1
-
-# Install Core API + ML/OR-Tools dependencies
-pip install -r services\api\requirements.txt
-pip install -r krishilink-ml\requirements.txt
-pip install fastapi uvicorn httpx python-dotenv passlib[bcrypt]
-
-# Install krishilink-ml in editable mode and run daily forecast publish
-pip install -e .\krishilink-ml --no-deps
-Push-Location krishilink-ml; python -m ml.run --daily; Pop-Location
-
-# Install Frontend dependencies
-npm install
-```
-
-**2. Launch All 3 Services (One Command)**
-```powershell
+.\.venv\Scripts\pip install -r services\api\requirements.txt -r krishilink-ml\requirements.txt
+npm ci
 .\start_windows.ps1
 ```
 
-### Option B: Ubuntu / Linux (Bash)
+Open <http://localhost:5173>. The API description is at <http://localhost:8000/docs>.
 
-**1. First-Time Setup**
-```bash
-python3 -m venv .venv
-source .venv/bin/activate
+Sample logins, password `123456`: buyer `9876543201`, farmer `9876543202`, driver `9876543203`, admin `9876543204`, hub staff `9876543205`.
 
-pip install -r services/api/requirements.txt
-pip install -r krishilink-ml/requirements.txt
-pip install fastapi uvicorn httpx python-dotenv "passlib[bcrypt]"
-pip install -e ./krishilink-ml --no-deps
+| Task | Linux or macOS |
+|---|---|
+| Stop everything | Ctrl+C in the same terminal |
+| See what is running | `./status.sh` |
+| Start with fresh sample data | Stop, delete `services/api/krishilink.db`, start again |
+| Open it on a phone on the same Wi-Fi | `WEB_HOST=0.0.0.0 API_HOST=0.0.0.0 ./start_all.sh`, then open `http://<computer address>:5173`. Phones share their location only with HTTPS sites, so driver arrival will not work this way |
+| Only the web app, with data in the browser | `VITE_API_DEMO_MODE=true ./start_frontend.sh` |
 
-(cd krishilink-ml && python -m ml.run --daily)
-npm install
+## Test it
+
+| What | Command |
+|---|---|
+| Types and build | `npm run build` |
+| API | `cd services/api && ../../.venv/bin/python -m pytest -q` |
+| Forecasts and routes | `cd krishilink-ml && ../.venv/bin/python -m pytest -q` |
+| One order through all four areas | `npm run test:journey` |
+| Main screens on phone and computer | `npm run test:screens` |
+
+The last two open Google Chrome and need the app running. `test:journey` also needs **fresh sample data**. Set `APP_URL` if the app is not on port 5173.
+
+## How it fits together
+
+```mermaid
+flowchart LR
+    Web["Web app, 5173"] --> API["API, 8000"]
+    API --> DB[("Database")]
+    API --> ML["Forecasts and routes, 8001"]
 ```
 
-**2. Run All 3 Services**
-
-*Three terminals:*
-```bash
-# Terminal 1 — ML & OR-Tools Worker (port 8001)
-cd krishilink-ml && ../.venv/bin/uvicorn integration.api_server:app --host 127.0.0.1 --port 8001
-
-# Terminal 2 — Core FastAPI Gateway (port 8000)
-cd services/api && ML_SERVICE_URL=http://127.0.0.1:8001 ../../.venv/bin/uvicorn app.main:app --host 127.0.0.1 --port 8000
-
-# Terminal 3 — Vite Frontend (port 5173)
-npm run dev -- --port 5173
+```text
+src/              web app (React, TypeScript, Tailwind)
+services/api/     API, business rules, database migrations (FastAPI)
+krishilink-ml/    price and demand forecasts, travel times, route planning
+infra/            PostgreSQL for production-like testing
+e2e/              browser tests
 ```
 
-*Single terminal (background workers + foreground Vite):*
-```bash
-(cd krishilink-ml && ../.venv/bin/uvicorn integration.api_server:app --host 127.0.0.1 --port 8001) &
-(cd services/api && ML_SERVICE_URL=http://127.0.0.1:8001 ../../.venv/bin/uvicorn app.main:app --host 127.0.0.1 --port 8000) &
-npm run dev -- --port 5173
-```
+## How good are the forecasts?
 
-### Service Ports
-- **Frontend App:** Vite dev server on port `5173`
-- **Core API Gateway & Swagger Docs:** FastAPI on port `8000` (`/docs` and `/api/v1/health`)
-- **ML & Routing Worker:** FastAPI worker on port `8001` (`/health`)
-
----
-
-## Demo Login Credentials
-
-All 5 roles are pre-seeded for local testing (universal password: **`123456`**).
-
-| Role | Phone | Password | Dashboard Route |
-|---|---|---|---|
-| **Buyer** | `9876543201` | `123456` | `/buyer` |
-| **Farmer** | `9876543202` | `123456` | `/farmer` |
-| **Driver** | `9876543203` | `123456` | `/driver` |
-| **Admin** | `9876543204` | `123456` | `/admin` |
-| **Hub Staff** | `9876543205` | `123456` | `/admin/hubs` |
-
----
-
-## Key API Endpoints
-
-All frontend traffic targets the unified Core API Gateway (`/api/v1` on port `8000`):
-
-| Domain | Method & Path | Purpose |
+| Forecast | Based on | Result |
 |---|---|---|
-| **Auth** | `POST /api/v1/auth/login` | Phone + password login returning JWT + user profile |
-| **Auth** | `POST /api/v1/auth/register` | Register new Buyer or Farmer account |
-| **Auth** | `GET /api/v1/me` | Fetch current authenticated user & role profile |
-| **Catalog** | `GET /api/v1/crops` | Searchable crop catalog with live prices & hub availability |
-| **Hubs** | `GET /api/v1/hubs`, `GET /api/v1/hubs/stock-matrix` | Hub network and 3-state stock matrix (`OUT` / `LOW` / `SUFFICIENT`) |
-| **Hubs** | `PUT /api/v1/hubs/{hub_id}/stock-status/{crop_id}` | Update hub crop stock status |
-| **Orders** | `GET /api/v1/orders`, `POST /api/v1/orders` | List and place next-day bulk buyer orders |
-| **Trips** | `GET /api/v1/driver/me/trips`, `POST /api/v1/admin/assign` | Driver trip itinerary & admin trip assignment |
-| **ML Pricing** | `GET /api/v1/pricing/bands?hub_id=hub_blr_main` | P10 / P50 / P90 price bands + 7-day sparklines (proxied to `8001`) |
-| **ML Demand** | `GET /api/v1/demand/dashboard` | Per-hub Q10 / Q50 / Q90 forecasts & 04:00–10:00 IST curves |
-| **ML ETA** | `POST /api/v1/ml/eta/predict`, `POST /api/v1/ml/eta/matrix` | Traffic & rainfall-adjusted ETA predictions |
-| **Routing** | `POST /api/v1/routing/optimize` | OR-Tools VRPTW solver returning ordered stops, ETAs & OSRM geometry |
+| Price, with prices up to 4 days old | Real market prices | ₹1.81/kg average error. The same as using the last price, with a better price range |
+| Price, with prices up to 45 days old | Real market prices | ₹4.57/kg average error, 15% better than using the last price |
+| Demand and travel time | **Simulated data** | Not proven until real orders and trips exist |
 
----
+Seven of the ten crops have no real price after April 2026. A free data.gov.in key fixes this.
 
-## Testing & Verification
+## Go live
 
-```powershell
-# 1. ML & Pipeline Tests (krishilink-ml)
-Push-Location krishilink-ml; ..\.venv\Scripts\python.exe -m pytest; Pop-Location
+The first administrator is created on the server:
 
-# 2. Core Backend API Tests (services/api)
-Push-Location services\api; ..\..\.venv\Scripts\python.exe -m pytest -q --tb=short; Pop-Location
-
-# 3. Frontend TypeScript Check & Production Build
-npx tsc --noEmit
-npm run build
+```bash
+cd services/api
+../../.venv/bin/python -m app.create_admin --phone 9XXXXXXXXX --name "Full Name"
 ```
+
+## Documents
+
+`services/api/*.md` covers development, database setup, providers, screens and API calls.
+
+## Data credits
+
+- **Prices:** AGMARKNET, Ministry of Agriculture & Farmers Welfare, Government of India, through data.gov.in, under the Government Open Data License – India. History came from public compilations: [mandi-india-daily-prices-2001-2026](https://huggingface.co/datasets/DHIVAKARNAIDUSUNKARI/mandi-india-daily-prices-2001-2026) (compiled by Manas Khandelwal, [Kaggle](https://www.kaggle.com/datasets/khandelwalmanas/daily-commodity-prices-india)) and [india-onion-tomato-potato-mandi-prices](https://www.kaggle.com/datasets/adrianmcmahon/india-onion-tomato-potato-mandi-prices).
+- **Weather:** [Open-Meteo](https://open-meteo.com). Check its terms before commercial use.
+- **Holidays:** the Python `holidays` package.

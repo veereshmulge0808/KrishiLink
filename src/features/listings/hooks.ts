@@ -90,10 +90,10 @@ export function useDeleteFarmerListing() {
   });
 }
 
-export function useFarmerPickup(farmerId?: string) {
+export function useFarmerPickup() {
   return useQuery({
-    queryKey: ['farmer_pickup', farmerId],
-    queryFn: () => getFarmerPickup(farmerId),
-    refetchInterval: 5000,
+    queryKey: ['farmer_pickup'],
+    queryFn: () => getFarmerPickup(),
+    refetchInterval: 10_000,
   });
 }

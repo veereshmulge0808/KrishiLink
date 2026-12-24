@@ -39,6 +39,7 @@ from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 
+from app.core.clock import ist_today
 from app.database import Base
 from app.config import settings
 from app.models.user import User, Farmer, Buyer, Driver, Vehicle
@@ -89,7 +90,7 @@ def db(create_tables):
 @pytest.fixture(scope="module")
 def ctx(db):
     """Seed all required data once for the entire E2E suite."""
-    tomorrow = date.today() + timedelta(days=2)
+    tomorrow = ist_today() + timedelta(days=2)
 
     tomato = Crop(slug="e2e-tomato", name_en="E2E Tomato", name_kn="ಟೊಮೆಟೊ",
                   category="fruit_veg", min_order_kg=10.0, default_min_kg=20.0, active=True)
@@ -420,7 +421,7 @@ def test_10_buyer_places_order(db, ctx):
 def test_11_oversell_blocked(db, ctx):
     """Ordering more than physical stock raises OutOfStockException."""
     payload = OrderCreate(
-        delivery_date=date.today(),
+        delivery_date=ist_today(),
         delivery_hub_id=ctx["main_hub"].id,
         items=[OrderItemCreate(crop_id=ctx["tomato"].id, qty_kg=10000.0)],
     )

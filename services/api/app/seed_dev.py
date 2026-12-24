@@ -8,6 +8,7 @@ from pathlib import Path
 from sqlalchemy import select
 from sqlalchemy.engine import make_url
 
+from app.core.clock import ist_today
 from app.config import settings
 from app.database import Base, SessionLocal, engine
 from app.models import *  # noqa: F403 - convenient complete model registry for demo provisioning
@@ -33,7 +34,7 @@ def require_demo_database() -> None:
 def seed() -> dict[str, str]:
     require_demo_database()
     Base.metadata.create_all(bind=engine)
-    today = date.today()
+    today = ist_today()
     names = {
         UserRole.FARMER: ["Lakshmi Gowda", "Ravi Kumar", "Suma Reddy"],
         UserRole.BUYER: ["Mysuru Meals", "Bengaluru Fresh Kitchen", "Namma Cafe"],

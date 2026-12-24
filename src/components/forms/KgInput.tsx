@@ -15,21 +15,12 @@ export const KgInput: React.FC<KgInputProps> = ({
   className = '',
 }) => {
   const handleDigit = (digit: string) => {
-    const currentStr = value === 0 ? '' : value.toString();
-    const nextStr = currentStr + digit;
-    const nextVal = parseInt(nextStr, 10);
-    if (!isNaN(nextVal) && nextVal <= max) {
-      onChange(nextVal);
-    }
+    const nextVal = Number(`${value === 0 ? '' : value}${digit}`);
+    if (nextVal <= max) onChange(nextVal);
   };
 
   const handleBackspace = () => {
-    const currentStr = value.toString();
-    if (currentStr.length <= 1) {
-      onChange(0);
-    } else {
-      onChange(parseInt(currentStr.slice(0, -1), 10));
-    }
+    onChange(Number(value.toString().slice(0, -1)) || 0);
   };
 
   const handleClear = () => {
@@ -45,9 +36,18 @@ export const KgInput: React.FC<KgInputProps> = ({
       {/* Big Display */}
       <div className="w-full bg-slate-100 dark:bg-slate-800 rounded-2xl p-4 text-center mb-3 border border-slate-200 dark:border-slate-700">
         <div className="flex items-baseline justify-center gap-2">
-          <span className="text-4xl sm:text-5xl font-black text-slate-900 dark:text-white tracking-tight">
-            {value.toLocaleString()}
-          </span>
+          <input
+            type="number"
+            inputMode="decimal"
+            min={0}
+            max={max}
+            step="0.1"
+            value={value || ''}
+            placeholder="0"
+            aria-label="Weight in kg"
+            onChange={(event) => onChange(Math.min(max, Math.max(0, Number(event.target.value))))}
+            className="w-40 bg-transparent text-right text-4xl sm:text-5xl font-black text-slate-900 dark:text-white tracking-tight outline-none [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none"
+          />
           <span className="text-xl font-bold text-slate-500">kg</span>
         </div>
       </div>

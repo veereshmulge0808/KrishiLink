@@ -1,4 +1,4 @@
-"""FastAPI adapter (`backend/app/ml_client/`) for reading ML predictions with safe fallbacks."""
+"""Read published ML predictions with safe fallbacks."""
 
 from __future__ import annotations
 
@@ -11,7 +11,7 @@ from ml.step5_publish import PUBLISHED_DIR
 
 
 class MLClient:
-    """Reads published ML outputs (JSON mode for prototype, PostgreSQL when db_url is provided)."""
+    """Reads published ML outputs from the published JSON snapshots."""
 
     def __init__(self, published_dir: Path = PUBLISHED_DIR) -> None:
         self.published_dir = published_dir
@@ -80,29 +80,3 @@ class MLClient:
             "forecasts": visible_forecasts,
             "curve_points": curves,
         }
-
-
-def compute_stockout_prevention_pct(db_url: str, delivery_date: date) -> float:
-    """
-    Non-ML backend KPI: percentage of requested order volume fulfilled without stockout
-    after deterministic 7:15 PM lateral transfers.
-    """
-    from sqlalchemy import create_engine, text
-
-    engine = create_engine(db_url)
-    query = text(
-        """
-        SELECT
-            COALESCE(SUM(ol.requested_kg), 0) AS total_requested_kg,
-            COALESCE(SUM(ol.confirmed_kg), 0) AS total_confirmed_kg
-        FROM order_lines ol
-        JOIN orders o ON o.id = ol.order_id
-        WHERE o.delivery_date = :d
-          AND o.status NOT IN ('draft', 'cancelled', 'expired')
-        """
-    )
-    with engine.connect() as conn:
-        row = conn.execute(query, {"d": delivery_date}).mappings().first()
-    if not row or float(row["total_requested_kg"]) <= 0:
-        return 100.0
-    return round(min(100.0, (float(row["total_confirmed_kg"]) / float(row["total_requested_kg"])) * 100.0), 1)

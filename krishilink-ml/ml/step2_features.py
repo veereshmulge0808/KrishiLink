@@ -1,233 +1,261 @@
-"""Step 2: Strict no-lookahead feature engineering (6:00 PM Day t cutoff)."""
+"""Step 2: Feature engineering with a strict 6:00 PM Day t cutoff (no lookahead)."""
 
 from __future__ import annotations
 
 from datetime import date
-from typing import List
+from typing import Iterable, List
 
 import numpy as np
 import pandas as pd
 
-from ml.config import ACTIVE_TRAINABLE_CROPS, DATA_PROCESSED_DIR, HUBS
+from ml.config import ACTIVE_TRAINABLE_CROPS, HUBS, REFERENCE_MARKET
 
-# Explicit feature lists (never rely on prefix-matching that can leak string IDs)
+MARKET_CATEGORIES: List[str] = sorted(
+    {*REFERENCE_MARKET.values(), "Kolar", "Chikkaballapur", "Chintamani", "Ramanagara", "Bangarpet",
+     "Malur", "Mulbagal", "Srinivasapur", "Doddaballapur", "Hoskote", "Gauribidanur"}
+)
+_CROP_CATEGORIES = sorted(ACTIVE_TRAINABLE_CROPS)
+_HUB_CATEGORIES = sorted(HUBS.keys())
+
+_MOMENTUM_LAGS = (1, 2, 3, 5, 10, 20)
+_LEVEL_WINDOWS = (3, 7, 14, 30, 60)
+_FEEDER_WINDOWS = (1, 3, 7)
+MIN_SERIES_OBSERVATIONS = 200  # a market needs this many prices for a crop to be used for training
+
 PRICE_FEATURE_COLS: List[str] = [
     "crop_cat",
-    "price_lag_1",
-    "price_lag_2",
-    "price_lag_7",
-    "price_lag_14",
-    "price_mean_7",
-    "price_std_30",
-    "arrival_lag_1",
-    "arrival_mean_7",
-    "rain_lag_7d",
-    "rain_lag_14d",
-    "temp_mean_lag_7d",
-    "forecast_rain_mm",
-    "forecast_temp_mean_c",
-    "dow",
-    "month",
-    "is_weekend",
-    "is_festival",
-    "demand_flag",
+    "market_cat",
+    "gap_days",  # days from the last real price to the delivery date
+    "last_log_price",
+    *[f"momentum_{k}" for k in _MOMENTUM_LAGS],
+    *[f"vs_mean_{k}" for k in _LEVEL_WINDOWS],
+    "volatility_10",
+    "volatility_30",
+    "mean_abs_move_10",
+    "unchanged_share_10",
+    "reversal_share_20",
+    "feeder_gap",  # nearby markets versus their usual distance from this market
+    "feeder_gap_max",
+    "feeder_gap_min",
+    "feeder_count",
+    *[f"feeder_momentum_{k}" for k in _FEEDER_WINDOWS],
+    "price_rank_1y",
+    "day_of_week",
+    "last_day_of_week",
+    "season_sin",
+    "season_cos",
+    "is_holiday",
 ]
 
 DEMAND_FEATURE_COLS: List[str] = [
     "hub_cat",
     "crop_cat",
-    "req_lag_1",
-    "req_lag_7",
-    "req_lag_14",
-    "req_lag_21",
-    "req_mean_7",
-    "req_mean_14",
-    "req_std_14",
-    "forecast_rain_mm",
-    "forecast_temp_mean_c",
-    "dow",
+    "ratio_lag_1",
+    "ratio_lag_7",
+    "ratio_lag_14",
+    "ratio_mean_3",
+    "ratio_mean_7",
+    "ratio_mean_28",
+    "ratio_same_weekday",
+    "ratio_std_14",
+    "log_base",
+    "rain_mm",
+    "temp_mean_c",
+    "day_of_week",
     "month",
-    "is_weekend",
-    "is_festival",
-    "demand_flag",
+    "festival_today",
+    "festival_tomorrow",
+    "days_to_festival",
+    "price_vs_usual",
 ]
 
-_CROP_CATEGORIES = sorted(ACTIVE_TRAINABLE_CROPS)
-_HUB_CATEGORIES = sorted(HUBS.keys())
+
+# ---------------------------------------------------------------------------
+# Prices
+# ---------------------------------------------------------------------------
+def _market_state(prices: pd.Series, feeders: pd.DataFrame, calendar: pd.DatetimeIndex) -> pd.DataFrame:
+    """Everything known about one market's price at the end of each calendar day."""
+    log_price = np.log(prices)
+    move = log_price.diff()
+    state = pd.DataFrame(index=prices.index)
+    state["last_log_price"] = log_price
+    state["last_date"] = prices.index
+    for k in _MOMENTUM_LAGS:
+        state[f"momentum_{k}"] = log_price - log_price.shift(k)
+    for k in _LEVEL_WINDOWS:
+        state[f"vs_mean_{k}"] = log_price - log_price.rolling(k, min_periods=2).mean()
+    state["volatility_10"] = move.rolling(10, min_periods=4).std()
+    state["volatility_30"] = move.rolling(30, min_periods=8).std()
+    state["mean_abs_move_10"] = move.abs().rolling(10, min_periods=4).mean()
+    state["unchanged_share_10"] = (move == 0).astype(float).rolling(10, min_periods=3).mean()
+    state["reversal_share_20"] = (move * move.shift(1) < 0).astype(float).rolling(20, min_periods=6).mean()
+    state = state.reindex(calendar).ffill()
+
+    own = state["last_log_price"].astype(float)
+    distance = feeders.sub(own, axis=0)
+    unusual = distance - distance.rolling(60, min_periods=15).mean()
+    state["feeder_gap"] = unusual.median(axis=1)
+    state["feeder_gap_max"] = unusual.max(axis=1)
+    state["feeder_gap_min"] = unusual.min(axis=1)
+    state["feeder_count"] = feeders.notna().sum(axis=1)
+    for k in _FEEDER_WINDOWS:
+        state[f"feeder_momentum_{k}"] = (feeders - feeders.shift(k)).mean(axis=1)
+    state["price_rank_1y"] = own.rolling(365, min_periods=60).rank(pct=True)
+    return state
 
 
-def _merge_weather_and_calendar(
-    df: pd.DataFrame,
-    date_col: str,
-    weather: pd.DataFrame,
-    holidays: pd.DataFrame,
-) -> pd.DataFrame:
-    """Attach lagged weather (<= Day t), forecast weather (Day t+1), and calendar flags."""
-    w = weather.sort_values("date").copy()
-    # Shifted weather lags so Day t+1 only sees rainfall/temp observed up to Day t
-    w["rain_lag_7d"] = w["rainfall_mm"].shift(1).rolling(7, min_periods=1).sum()
-    w["rain_lag_14d"] = w["rainfall_mm"].shift(1).rolling(14, min_periods=1).sum()
-    w["temp_mean_lag_7d"] = w["temp_mean_c"].shift(1).rolling(7, min_periods=1).mean()
-    w = w.rename(
-        columns={
-            "rainfall_mm": "forecast_rain_mm",
-            "temp_mean_c": "forecast_temp_mean_c",
-        }
-    )
+def build_price_states(market_prices: pd.DataFrame, until: date | None = None) -> pd.DataFrame:
+    """End-of-day price state for every (crop, market) pair and calendar day."""
+    df = market_prices
+    if until is not None:
+        df = df[df["date"] <= pd.Timestamp(until)]
+    end = pd.Timestamp(until) if until is not None else df["date"].max()
+    calendar = pd.date_range(df["date"].min(), end, freq="D")
 
-    out = df.merge(
-        w[
-            [
-                "date",
-                "rain_lag_7d",
-                "rain_lag_14d",
-                "temp_mean_lag_7d",
-                "forecast_rain_mm",
-                "forecast_temp_mean_c",
-            ]
-        ],
-        left_on=date_col,
-        right_on="date",
-        how="left",
-        suffixes=("", "_w"),
-    )
-    if "date_w" in out.columns:
-        out = out.drop(columns=["date_w"])
-    if date_col != "date" and "date" in out.columns:
-        out = out.drop(columns=["date"])
+    frames = []
+    for crop_id, crop_prices in df.groupby("crop_id"):
+        wide = crop_prices.pivot(index="date", columns="market", values="modal_inr_per_kg")
+        recent_log = np.log(wide.reindex(calendar)).ffill(limit=7)
+        for market in wide.columns:
+            series = wide[market].dropna()
+            is_reference = market == REFERENCE_MARKET[str(crop_id)]
+            if market not in MARKET_CATEGORIES or (len(series) < MIN_SERIES_OBSERVATIONS and not is_reference):
+                continue
+            state = _market_state(series, recent_log.drop(columns=market), calendar)
+            state["crop_id"] = crop_id
+            state["market"] = market
+            state["as_of"] = calendar
+            frames.append(state.reset_index(drop=True))
+    return pd.concat(frames, ignore_index=True)
 
-    if not holidays.empty:
-        h = holidays[["date", "is_festival", "demand_flag"]].copy()
-        out = out.merge(h, left_on=date_col, right_on="date", how="left", suffixes=("", "_h"))
-        if "date_h" in out.columns:
-            out = out.drop(columns=["date_h"])
-        if date_col != "date" and "date" in out.columns:
-            out = out.drop(columns=["date"])
-    else:
-        out["is_festival"] = 0
-        out["demand_flag"] = 0
 
-    out["is_festival"] = out["is_festival"].fillna(0).astype(int)
-    out["demand_flag"] = out["demand_flag"].fillna(0).astype(int)
-    out["dow"] = out[date_col].dt.day_of_week.astype(int)
-    out["month"] = out[date_col].dt.month.astype(int)
-    out["is_weekend"] = out["dow"].isin([5, 6]).astype(int)
-    return out
+def _add_delivery_features(df: pd.DataFrame, holidays: pd.DataFrame) -> pd.DataFrame:
+    df["gap_days"] = (df["date"] - df["last_date"]).dt.days
+    df["day_of_week"] = df["date"].dt.day_of_week
+    df["last_day_of_week"] = df["last_date"].dt.day_of_week
+    angle = 2 * np.pi * df["date"].dt.day_of_year / 365.25
+    df["season_sin"] = np.sin(angle)
+    df["season_cos"] = np.cos(angle)
+    df["is_holiday"] = df["date"].isin(holidays["date"]).astype(int)
+    df["crop_cat"] = pd.Categorical(df["crop_id"], categories=_CROP_CATEGORIES)
+    df["market_cat"] = pd.Categorical(df["market"], categories=MARKET_CATEGORIES)
+    df["is_reference"] = df["market"] == df["crop_id"].map(REFERENCE_MARKET)
+    return df
 
 
 def build_price_features(
     market_prices: pd.DataFrame,
-    weather: pd.DataFrame,
     holidays: pd.DataFrame,
-    drop_target_na: bool = True,
+    horizons: Iterable[int] = (1,),
 ) -> pd.DataFrame:
     """
-    Build no-lookahead features for the Price Range model.
+    Training rows. ``horizon`` is how many days before delivery the newest data was seen.
 
-    Row date represents `delivery_date` (Day t+1). All price/arrival lags are shifted
-    by >= 1 day so they strictly reflect values known by 6:00 PM on Day t.
+    The target is the log change from the last real price, so one model serves cheap and
+    expensive crops alike.
     """
-    df = market_prices.sort_values(["crop_id", "date"]).copy()
-
-    # Mask extreme outliers when computing historical lags so spikes don't corrupt features
-    clean_price = df["modal_inr_per_kg"].where(~df["is_outlier"], np.nan)
-    df["_clean_price"] = clean_price
-
-    grp_price = df.groupby("crop_id")["_clean_price"]
-    grp_arr = df.groupby("crop_id")["arrival_kg"]
-
-    for lag in (1, 2, 7, 14):
-        df[f"price_lag_{lag}"] = grp_price.shift(lag)
-
-    df["price_mean_7"] = grp_price.transform(lambda s: s.shift(1).rolling(7, min_periods=3).mean())
-    df["price_std_30"] = grp_price.transform(lambda s: s.shift(1).rolling(30, min_periods=7).std())
-
-    df["arrival_lag_1"] = grp_arr.shift(1)
-    df["arrival_mean_7"] = grp_arr.transform(lambda s: s.shift(1).rolling(7, min_periods=3).mean())
-
-    df = _merge_weather_and_calendar(df, "date", weather, holidays)
-    df["crop_cat"] = pd.Categorical(df["crop_id"], categories=_CROP_CATEGORIES)
-    df = df.drop(columns=["_clean_price"])
-
-    if drop_target_na:
-        df = df[df["modal_inr_per_kg"].notna() & (~df["is_outlier"])].copy()
-        df = df.dropna(subset=["price_lag_1", "price_lag_7", "price_mean_7"]).copy()
-
-    return df.reset_index(drop=True)
+    states = build_price_states(market_prices)
+    target = market_prices[["crop_id", "market", "date", "modal_inr_per_kg"]].rename(
+        columns={"modal_inr_per_kg": "actual"}
+    )
+    frames = []
+    for horizon in horizons:
+        rows = target.assign(horizon=horizon, as_of=target["date"] - pd.Timedelta(days=horizon))
+        frames.append(rows.merge(states, on=["crop_id", "market", "as_of"], how="inner"))
+    df = pd.concat(frames, ignore_index=True)
+    df = df.dropna(subset=["last_log_price", "volatility_10", "vs_mean_30"])
+    df = _add_delivery_features(df, holidays)
+    df["last_price"] = np.exp(df["last_log_price"].astype(float))
+    df["target"] = np.log(df["actual"]) - df["last_log_price"]
+    return df.sort_values(["date", "crop_id", "market", "horizon"]).reset_index(drop=True)
 
 
 def build_price_inference_rows(
     market_prices: pd.DataFrame,
-    weather: pd.DataFrame,
     holidays: pd.DataFrame,
     delivery_date: date,
 ) -> pd.DataFrame:
-    """
-    Construct next-day (Day t+1) feature rows using strictly observations <= Day t.
-    """
-    target_ts = pd.Timestamp(delivery_date)
-    cutoff_ts = target_ts - pd.Timedelta(days=1)
+    """One row per crop for its reference market, using only prices before the delivery date."""
+    target = pd.Timestamp(delivery_date)
+    states = build_price_states(market_prices, until=(target - pd.Timedelta(days=1)).date())
+    rows = states[states["as_of"] == target - pd.Timedelta(days=1)].copy()
+    rows["date"] = target
+    rows = _add_delivery_features(rows, holidays)
+    rows = rows[rows["is_reference"]].copy()
+    rows["last_price"] = np.exp(rows["last_log_price"].astype(float))
+    return rows.sort_values("crop_id").reset_index(drop=True)
 
-    hist = market_prices[market_prices["date"] <= cutoff_ts].copy()
-    scaffold = pd.DataFrame(
-        {
-            "crop_id": ACTIVE_TRAINABLE_CROPS,
-            "date": target_ts,
-            "min_inr_per_kg": np.nan,
-            "max_inr_per_kg": np.nan,
-            "modal_inr_per_kg": np.nan,
-            "arrival_kg": np.nan,
-            "unit_original": "INR/quintal",
-            "is_outlier": False,
-        }
-    )
-    combined = pd.concat([hist, scaffold], ignore_index=True)
-    feats = build_price_features(combined, weather, holidays, drop_target_na=False)
-    return feats[feats["date"] == target_ts].reset_index(drop=True)
+
+# ---------------------------------------------------------------------------
+# Demand
+# ---------------------------------------------------------------------------
+def _price_vs_usual(market_prices: pd.DataFrame, days: pd.DatetimeIndex) -> pd.DataFrame:
+    """Yesterday's price relative to its 60-day average: buyers order less when a crop is dear."""
+    frames = []
+    for crop_id, market in REFERENCE_MARKET.items():
+        ref = market_prices[(market_prices["crop_id"] == crop_id) & (market_prices["market"] == market)]
+        if ref.empty:
+            continue
+        level = ref.set_index("date")["modal_inr_per_kg"]
+        level = level.reindex(pd.date_range(level.index.min(), max(days.max(), level.index.max()))).ffill()
+        relative = (level / level.rolling(60, min_periods=10).mean()).shift(1).reindex(days)
+        frames.append(pd.DataFrame({"crop_id": crop_id, "delivery_date": days, "price_vs_usual": relative.to_numpy()}))
+    return pd.concat(frames, ignore_index=True)
 
 
 def build_demand_features(
     orders: pd.DataFrame,
     weather: pd.DataFrame,
     holidays: pd.DataFrame,
+    market_prices: pd.DataFrame,
     drop_target_na: bool = True,
 ) -> pd.DataFrame:
     """
-    Build no-lookahead per-hub, per-crop demand features.
+    No-lookahead demand rows per hub and crop.
 
-    Target is ALWAYS `requested_kg` (never supply-capped `confirmed_kg`).
+    The target is always ``requested_kg`` (never the supply-capped ``confirmed_kg``), divided
+    by the pair's own recent level. That lets small and large hubs share one model.
     """
-    df = orders.sort_values(["hub_id", "crop_id", "delivery_date"]).copy()
-
-    # Reindex to a full daily grid per (hub_id, crop_id) so lags represent true calendar days
+    days = pd.date_range(orders["delivery_date"].min(), orders["delivery_date"].max(), freq="D")
     frames = []
-    if not df.empty:
-        min_d, max_d = df["delivery_date"].min(), df["delivery_date"].max()
-        all_dates = pd.date_range(min_d, max_d, freq="D")
-        for (hub_id, crop_id), g in df.groupby(["hub_id", "crop_id"]):
-            r = g.set_index("delivery_date").reindex(all_dates)
-            r.index.name = "delivery_date"
-            r["hub_id"] = hub_id
-            r["crop_id"] = crop_id
-            frames.append(r.reset_index())
-        df = pd.concat(frames, ignore_index=True)
+    for (hub_id, crop_id), g in orders.groupby(["hub_id", "crop_id"]):
+        s = g.set_index("delivery_date")["requested_kg"].reindex(days)
+        past = s.shift(1)
+        f = pd.DataFrame({"hub_id": hub_id, "crop_id": crop_id, "delivery_date": days, "requested_kg": s.to_numpy()})
+        weekday_lags = pd.concat([s.shift(7 * k) for k in (1, 2, 3, 4)], axis=1)
+        base = past.rolling(28, min_periods=7).mean().clip(lower=1.0)
+        f["base_kg"] = base.to_numpy()
+        f["same_weekday_kg"] = weekday_lags.mean(axis=1).to_numpy()
+        for lag in (1, 7, 14):
+            f[f"ratio_lag_{lag}"] = (s.shift(lag) / base).to_numpy()
+        for window in (3, 7):
+            f[f"ratio_mean_{window}"] = (past.rolling(window, min_periods=2).mean() / base).to_numpy()
+        f["ratio_mean_28"] = (base / past.rolling(84, min_periods=14).mean().clip(lower=1.0)).to_numpy()
+        f["ratio_same_weekday"] = f["same_weekday_kg"] / f["base_kg"]
+        f["ratio_std_14"] = (past.rolling(14, min_periods=5).std() / base).to_numpy()
+        frames.append(f)
+    df = pd.concat(frames, ignore_index=True)
+    df["log_base"] = np.log(df["base_kg"])
 
-    grp = df.groupby(["hub_id", "crop_id"])["requested_kg"]
-    for lag in (1, 7, 14, 21):
-        df[f"req_lag_{lag}"] = grp.shift(lag)
+    rain = weather.set_index("date")
+    df["rain_mm"] = df["delivery_date"].map(rain["rainfall_mm"])
+    df["temp_mean_c"] = df["delivery_date"].map(rain["temp_mean_c"])
 
-    df["req_mean_7"] = grp.transform(lambda s: s.shift(1).rolling(7, min_periods=2).mean())
-    df["req_mean_14"] = grp.transform(lambda s: s.shift(1).rolling(14, min_periods=3).mean())
-    df["req_std_14"] = grp.transform(lambda s: s.shift(1).rolling(14, min_periods=3).std())
+    festivals = pd.DatetimeIndex(sorted(holidays.loc[holidays["demand_flag"] == 1, "date"]))
+    df["festival_today"] = df["delivery_date"].isin(festivals).astype(int)
+    df["festival_tomorrow"] = (df["delivery_date"] + pd.Timedelta(days=1)).isin(festivals).astype(int)
+    position = festivals.searchsorted(df["delivery_date"])
+    padded = festivals.append(pd.DatetimeIndex([pd.Timestamp("2200-01-01")]))
+    df["days_to_festival"] = np.minimum((padded[position] - pd.DatetimeIndex(df["delivery_date"])).days, 14)
 
-    df = _merge_weather_and_calendar(df, "delivery_date", weather, holidays)
+    df["day_of_week"] = df["delivery_date"].dt.day_of_week
+    df["month"] = df["delivery_date"].dt.month
+    df = df.merge(_price_vs_usual(market_prices, days), on=["crop_id", "delivery_date"], how="left")
     df["hub_cat"] = pd.Categorical(df["hub_id"], categories=_HUB_CATEGORIES)
     df["crop_cat"] = pd.Categorical(df["crop_id"], categories=_CROP_CATEGORIES)
 
     if drop_target_na:
-        df = df[df["requested_kg"].notna()].copy()
-        df = df.dropna(subset=["req_lag_7", "req_mean_7"]).copy()
-
+        df = df.dropna(subset=["requested_kg", "base_kg", "ratio_lag_7"])
     return df.reset_index(drop=True)
 
 
@@ -235,38 +263,21 @@ def build_demand_inference_rows(
     orders: pd.DataFrame,
     weather: pd.DataFrame,
     holidays: pd.DataFrame,
+    market_prices: pd.DataFrame,
     delivery_date: date,
 ) -> pd.DataFrame:
-    """
-    Construct next-day (Day t+1) demand feature rows for all (hub, active_crop) pairs
-    using strictly order history <= Day t.
-    """
-    target_ts = pd.Timestamp(delivery_date)
-    cutoff_ts = target_ts - pd.Timedelta(days=1)
-
-    hist = orders[orders["delivery_date"] <= cutoff_ts].copy()
-    scaffold_rows = [
-        {
-            "hub_id": hub_id,
-            "crop_id": crop_id,
-            "delivery_date": target_ts,
-            "requested_kg": np.nan,
-            "confirmed_kg": np.nan,
-        }
-        for hub_id in HUBS
-        for crop_id in ACTIVE_TRAINABLE_CROPS
-    ]
-    combined = pd.concat([hist, pd.DataFrame(scaffold_rows)], ignore_index=True)
-    feats = build_demand_features(combined, weather, holidays, drop_target_na=False)
-    return feats[feats["delivery_date"] == target_ts].reset_index(drop=True)
-
-
-if __name__ == "__main__":
-    from ml.step1_ingest import run_ingest
-
-    bundle = run_ingest()
-    p_feats = build_price_features(bundle.market_prices, bundle.weather, bundle.holidays)
-    d_feats = build_demand_features(bundle.orders, bundle.weather, bundle.holidays)
-    p_feats.to_parquet(DATA_PROCESSED_DIR / "price_features.parquet", index=False) if False else None
-    print(f"Price features shape:  {p_feats.shape} | cols: {len(PRICE_FEATURE_COLS)}")
-    print(f"Demand features shape: {d_feats.shape} | cols: {len(DEMAND_FEATURE_COLS)}")
+    """Rows for every hub and active crop, using only orders before the delivery date."""
+    target = pd.Timestamp(delivery_date)
+    history = orders[orders["delivery_date"] < target]
+    scaffold = pd.DataFrame(
+        [
+            {"hub_id": hub, "crop_id": crop, "delivery_date": target, "requested_kg": np.nan, "confirmed_kg": np.nan}
+            for hub in HUBS
+            for crop in ACTIVE_TRAINABLE_CROPS
+        ]
+    )
+    known_prices = market_prices[market_prices["date"] < target]
+    feats = build_demand_features(
+        pd.concat([history, scaffold], ignore_index=True), weather, holidays, known_prices, drop_target_na=False
+    )
+    return feats[feats["delivery_date"] == target].reset_index(drop=True)

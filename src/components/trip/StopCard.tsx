@@ -1,8 +1,8 @@
 import React from 'react';
+import { clickable } from '../../lib/clickable';
 import { TripStop } from '../../types';
-import { MapPin, Navigation } from 'lucide-react';
+import { Navigation } from 'lucide-react';
 import { CallButton } from '../call/CallButton';
-import { Button } from '../ui/button';
 import { useTranslation } from 'react-i18next';
 
 interface StopCardProps {
@@ -20,9 +20,6 @@ export const StopCard: React.FC<StopCardProps> = ({
 }) => {
   const { t } = useTranslation();
 
-  const isPickup = stop.type === 'PICKUP';
-  const isDelivery = stop.type === 'DELIVERY';
-
   const typeConfig = {
     PICKUP: {
       badge: '🌾 Farmer Pickup',
@@ -38,18 +35,13 @@ export const StopCard: React.FC<StopCardProps> = ({
     },
   }[stop.type];
 
-  const handleNavigate = (e: React.MouseEvent) => {
-    e.stopPropagation();
-    window.open(
-      `https://www.google.com/maps/dir/?api=1&destination=${stop.location.lat},${stop.location.lng}`,
-      '_blank'
-    );
-  };
+  // Without a pinned location, search for the written address.
+  const target = stop.location ? `${stop.location.lat},${stop.location.lng}` : stop.address;
 
   return (
     <div
-      onClick={onSelect}
-      className={`rounded-2xl border bg-white p-4 transition-all shadow-sm dark:bg-slate-900 border-l-4 ${typeConfig.color} ${
+      {...clickable(onSelect)}
+      className={`${onSelect ? 'cursor-pointer ' : ''}rounded-2xl border bg-white p-4 transition-all shadow-sm dark:bg-slate-900 border-l-4 ${typeConfig.color} ${
         isCurrent
           ? 'ring-2 ring-primary border-slate-200 dark:border-slate-700 bg-primary-50/20'
           : 'border-slate-200 dark:border-slate-800'
@@ -70,6 +62,9 @@ export const StopCard: React.FC<StopCardProps> = ({
                   ✓ Done
                 </span>
               )}
+              {stop.status === 'SKIPPED' && (
+                <span className="text-xs px-2 py-0.5 rounded-full bg-amber-100 text-amber-900 font-bold">Skipped</span>
+              )}
             </div>
             <h4 className="text-base font-bold text-slate-900 dark:text-white mt-0.5">
               {stop.name}
@@ -81,7 +76,7 @@ export const StopCard: React.FC<StopCardProps> = ({
         {/* Expected payload */}
         <div className="text-right shrink-0">
           <p className="text-sm font-black text-slate-900 dark:text-white">
-            {stop.actual_kg ? `${stop.actual_kg} kg` : `${stop.expected_kg} kg`}
+            {stop.receipt_lines?.reduce((sum, line) => sum + line.kg_received, 0) || stop.actual_kg || stop.expected_kg} kg
           </p>
           {stop.eta && (
             <p className="text-xs font-bold text-emerald-600">ETA {stop.eta}</p>
@@ -92,25 +87,20 @@ export const StopCard: React.FC<StopCardProps> = ({
       {/* Action buttons bar */}
       <div className="mt-3.5 flex items-center justify-between gap-2 pt-3 border-t border-slate-100 dark:border-slate-800">
         <div className="flex items-center gap-2">
-          <Button
-            size="sm"
-            variant="outline"
-            onClick={handleNavigate}
-            className="text-xs font-semibold"
-          >
-            <Navigation className="h-3.5 w-3.5 mr-1 text-blue-600" />
-            <span>{t('common.navigate')}</span>
-          </Button>
-
-          {stop.phone && (
-            <CallButton
-              size="sm"
-              variant="outline"
-              target={isPickup ? 'farmer' : 'buyer'}
-              targetName={stop.name}
-              targetPhone={stop.phone}
-            />
+          {target && (
+            <a
+              href={`https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(target)}`}
+              target="_blank"
+              rel="noreferrer"
+              onClick={(event) => event.stopPropagation()}
+              className="inline-flex items-center min-h-[44px] rounded-lg border border-slate-200 dark:border-slate-700 px-3 text-sm font-semibold hover:bg-slate-50 dark:hover:bg-slate-800"
+            >
+              <Navigation className="h-4 w-4 mr-1.5 text-blue-600" />
+              {t('common.navigate')}
+            </a>
           )}
+
+          <CallButton size="sm" variant="outline" name={stop.name} phone={stop.phone} />
         </div>
 
         {stop.distance_km && (

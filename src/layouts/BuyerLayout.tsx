@@ -1,8 +1,7 @@
 import React from 'react';
 import { Outlet, useLocation, useNavigate, Link } from 'react-router-dom';
 import { Home, ShoppingBag, ClipboardList, User, Store, ShieldCheck, MapPin } from 'lucide-react';
-import { useCartStore } from '../stores/cartStore';
-import { RoleSwitcher } from '../routes/RoleSwitcher';
+import { useCart } from '../features/orders/useCart';
 import { LanguageSwitch } from '../components/common/LanguageSwitch';
 import { APP_NAME, APP_NAME_KN } from '../lib/constants';
 import { useTranslation } from 'react-i18next';
@@ -12,11 +11,10 @@ import { formatPaiseToRupees } from '../lib/format';
 export const BuyerLayout: React.FC = () => {
   const navigate = useNavigate();
   const location = useLocation();
-  const { getItemCount, getTotalPaise } = useCartStore();
+  const { lines, produce } = useCart();
   const { i18n } = useTranslation();
   const isKn = i18n.language === 'kn';
-  const cartCount = getItemCount();
-  const totalPaise = getTotalPaise();
+  const cartCount = lines.length;
 
   const navItems = [
     { label: isKn ? 'ಮುಖಪುಟ' : 'Market', path: '/buyer', icon: <Home className="h-5 w-5" /> },
@@ -80,7 +78,7 @@ export const BuyerLayout: React.FC = () => {
               >
                 <ShoppingBag className="h-4 w-4" />
                 <span>
-                  {cartCount} items · {formatPaiseToRupees(totalPaise.low)}
+                  {cartCount} items · {formatPaiseToRupees(produce)}
                 </span>
               </button>
             )}

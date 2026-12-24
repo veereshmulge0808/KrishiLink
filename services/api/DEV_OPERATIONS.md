@@ -1,36 +1,54 @@
-# Local frontend integration
+# Working on the API
 
-Use a standalone checkout of the integration branch. Run the backend against its dedicated fictional SQLite database. The seed entry point enforces its exact path and development settings.
+Setup and start commands are in the main `README.md`. Run the commands below inside `services/api`, with the project's Python environment active.
 
-From the repository root in PowerShell:
+## Settings
 
-```powershell
-Set-Location services/api
-python -m pip install -r requirements.txt
-$env:ENVIRONMENT = 'development'
-$env:ENABLE_DEMO_MODE = 'true'
-$env:MOCK_OTP = 'true'
-$env:DATABASE_URL = 'sqlite+pysqlite:///' + ((Join-Path (Get-Location) 'krishilink_demo.db').Replace('\','/'))
-python -m app.seed_dev --demo
-python -m uvicorn app.main:app --host 127.0.0.1 --port 8000
+Without a `.env` file the API runs in development mode on `services/api/krishilink.db`. For anything else copy `.env.example` to `.env`.
+
+| Variable | Purpose |
+|---|---|
+| `ENVIRONMENT` | `development` or `production`. Production refuses the default secret key |
+| `DEBUG` | `false` in production |
+| `SECRET_KEY` | Signs logins. Changing it signs everyone out |
+| `ALLOWED_ORIGINS` | Web addresses that may call the API, separated by commas |
+| `DATABASE_URL` | `postgresql+psycopg://user:password@host:5432/name` |
+| `ML_SERVICE_URL` | Address of the forecasting service |
+| `ACCESS_TOKEN_EXPIRE_MINUTES`, `REFRESH_TOKEN_EXPIRE_DAYS` | 120 and 30 by default |
+| `MOCK_OTP` | Login codes without SMS, development only |
+
+Business rules such as cut-off times and fees are **not** environment settings. An admin changes them on the Settings screen.
+
+## Commands
+
+| Command | Purpose |
+|---|---|
+| `python -m app.seed_local` | Add missing sample data. Works only on a local SQLite database |
+| `python -m app.create_admin --phone … --name …` | Create an administrator. Asks for a password of at least 12 characters |
+| `python -m uvicorn app.main:app --reload` | API only |
+| `python -m pytest -q` | Tests, in memory |
+| `python -m pytest -q tests/test_delivery_flow.py` | One file |
+
+To run the tests on PostgreSQL, see `DATABASE_INTEGRATION_REQUIREMENTS.md`.
+
+## Where things are
+
+```
+app/
+├─ routers/    addresses, role checks, input and output
+├─ services/   business rules: trips, orders, stock, transfers, settlements
+├─ models/     tables
+├─ schemas/    request and response fields
+├─ core/       errors, tokens, India clock
+└─ seed_local.py, create_admin.py
 ```
 
-In a second shell at the repository root:
+## Rules for changes
 
-```powershell
-npm.cmd ci
-$env:VITE_API_BASE_URL = 'http://127.0.0.1:8000/api/v1'
-npm.cmd run dev -- --host 127.0.0.1
-```
-
-Live adapter calls are the default. To start an explicit frontend simulation, set `VITE_API_DEMO_MODE=true` before starting Vite or building, and use the existing demo role navigation. Demo data belongs to the current browser session. Backend demo login and browser simulation are independent.
-
-Buyer and farmer password registration persists a user and its credential in the API-owned database. Sign in with that mobile number and password. Existing operational users require administrator provisioning. Dev OTP challenges require explicit development settings and do not send SMS. The browser smoke uses the normal sign-up and sign-in forms for its buyer session and gated demo identities for operational workflows. Do not expose this development server to other clients.
-
-Run the FastAPI suite from `services/api` using `python -m pytest -q`. Run `npm.cmd run build` from the standalone frontend checkout. The build includes TypeScript checking. If testing via Vite preview on a different port, include its exact origin in backend `ALLOWED_ORIGINS` before launching FastAPI.
-
-To run the browser smoke from the repository root, install Playwright locally with `npm.cmd install --no-save --package-lock=false playwright` and install Chromium with `npx.cmd playwright install chromium`. Set `KRISHILINK_BROWSER_EXECUTABLE` to use an existing browser instead. Set `KRISHILINK_FRONTEND_URL` and `KRISHILINK_API_URL` to override loopback defaults. Run `node services/api/tests/frontend_smoke.mjs live` against the seeded backend and live adapter. Run `node services/api/tests/frontend_smoke.mjs screenshots` against the explicit demo build or the original branch. Set `KRISHILINK_SCREENSHOTS` to choose a destination outside the checkout.
-
-PostgreSQL/PostGIS integration requires a separate database and DBA review. The SQLite seed command is specific to the isolated demo file.
-
-Settlement calculations use only farmer confirmed, grade A/B pickup receipts and the published reference price for the listing date. The default pilot deductions are 5% commission and 3% logistics. Admin approval creates balanced ledger entries and a `PENDING` payout intent. A provider callback and verified signature are required before a payout can become `SUCCESS` or a settlement can be marked paid; that provider integration is not included.
+- Put business rules in `services/`, not in `routers/`.
+- Use `app/core/clock.py` for "today". The server clock may not be in India time.
+- Raise the errors in `app/core/exceptions.py`, with a message the user can act on.
+- Change stock only through the stock ledger functions, so a history remains.
+- Write important admin actions to the audit log.
+- Add a test for the main path and for one refusal.
+- After changing a model, add a migration.

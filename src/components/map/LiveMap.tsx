@@ -5,9 +5,8 @@ import { LatLng, StopType, Hub } from '../../types';
 import { BENGALURU_COORDS } from '../../lib/constants';
 import type { OptimizedRoute } from '../../features/pricing/hooks';
 
-import type { SimulatedVehicleState } from '../../hooks/useRouteSimulation';
-
 interface LiveMapProps {
+  /** Leave out to fit the map around everything on it */
   center?: LatLng;
   zoom?: number;
   vehicles?: MapVehicle[];
@@ -15,7 +14,6 @@ interface LiveMapProps {
   hubs?: Hub[];
   routePolyline?: LatLng[];
   optimizedRoutes?: OptimizedRoute[];
-  simulatedVehicles?: SimulatedVehicleState[];
   selectedVehicleId?: string | null;
   highlightId?: string;
   className?: string;
@@ -23,7 +21,7 @@ interface LiveMapProps {
   showLayerControls?: boolean;
 }
 
-const ROUTE_COLORS = ['#16A34A', '#2563EB', '#9333EA', '#EA580C', '#0891B2'];
+export const ROUTE_COLORS = ['#16A34A', '#2563EB', '#9333EA', '#EA580C', '#0891B2'];
 
 const createCustomIcon = (color: string, label?: string, isVehicle?: boolean) => {
   if (isVehicle) {
@@ -54,9 +52,11 @@ const createCustomIcon = (color: string, label?: string, isVehicle?: boolean) =>
 
 function ChangeMapView({ center, zoom }: { center: [number, number]; zoom?: number }) {
   const map = useMap();
+  const [lat, lng] = center;
+  // Only when the centre really changes, so the page's regular updates do not undo the user's panning
   useEffect(() => {
-    map.setView(center, zoom || map.getZoom());
-  }, [center, zoom, map]);
+    map.setView([lat, lng], zoom || map.getZoom());
+  }, [lat, lng, zoom, map]);
   useEffect(() => {
     const timer = setTimeout(() => map.invalidateSize(), 120);
     const container = map.getContainer();
@@ -67,6 +67,18 @@ function ChangeMapView({ center, zoom }: { center: [number, number]; zoom?: numb
       ro?.disconnect();
     };
   }, [map]);
+  return null;
+}
+
+/** Shows all points, again only when points are added or removed, so moving vehicles do not move the map. */
+function FitPoints({ points }: { points: { id: string; location: LatLng }[] }) {
+  const map = useMap();
+  const ids = points.map(({ id }) => id).sort().join();
+  useEffect(() => {
+    if (points.length === 0) return;
+    map.fitBounds(L.latLngBounds(points.map(({ location }) => [location.lat, location.lng])), { padding: [40, 40], maxZoom: 13 });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ids, map]);
   return null;
 }
 
@@ -172,14 +184,13 @@ export interface MapVehicle {
 }
 
 export const LiveMap: React.FC<LiveMapProps> = ({
-  center = BENGALURU_COORDS,
+  center,
   zoom = 11,
   vehicles = [],
   stops = [],
   hubs = [],
   routePolyline = [],
   optimizedRoutes = [],
-  simulatedVehicles = [],
   selectedVehicleId = null,
   highlightId,
   className = 'h-80 w-full rounded-2xl overflow-hidden',
@@ -196,7 +207,7 @@ export const LiveMap: React.FC<LiveMapProps> = ({
   const activeCenter: [number, number] =
     followVehicle && vehicles.length > 0
       ? [vehicles[0].location.lat, vehicles[0].location.lng]
-      : [center.lat, center.lng];
+      : [(center ?? BENGALURU_COORDS).lat, (center ?? BENGALURU_COORDS).lng];
 
   return (
     <div className={`relative ${className} border border-slate-200 dark:border-slate-800 shadow-inner`}>
@@ -230,6 +241,9 @@ export const LiveMap: React.FC<LiveMapProps> = ({
         className="h-full w-full z-0"
       >
         <ChangeMapView center={activeCenter} />
+        {!center && !followVehicle && optimizedRoutes.length === 0 && (
+          <FitPoints points={[...stops, ...hubs, ...(stops.length + hubs.length === 0 ? vehicles : [])]} />
+        )}
         <FitRouteBounds optimizedRoutes={optimizedRoutes} selectedVehicleId={selectedVehicleId} />
         <CustomZoomControls initialCenter={activeCenter} initialZoom={zoom} />
 
@@ -238,7 +252,6 @@ export const LiveMap: React.FC<LiveMapProps> = ({
           url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
         />
 
-        {/* Legacy single routePolyline */}
         {layers.route && routePolyline.length > 1 && (
           <Polyline
             positions={routePolyline.map((p) => [p.lat, p.lng])}
@@ -246,125 +259,30 @@ export const LiveMap: React.FC<LiveMapProps> = ({
           />
         )}
 
-        {/* OR-Tools + OSRM multi-vehicle polylines, highlighted corridor & moving trucks */}
-{layers.route &&
-  optimizedRoutes.map((route, rIdx) => {
-    const color = ROUTE_COLORS[rIdx % ROUTE_COLORS.length];
-    const sim = simulatedVehicles?.find((v) => v.vehicle_id === route.vehicle_id);
-    const isSelected = !selectedVehicleId || selectedVehicleId === route.vehicle_id;
-    const opacity = isSelected ? 0.95 : 0.25;
-
-    const fullPositions: [number, number][] = (route.geometry || []).map(
-      ([lon, lat]) => [lat, lon]
-    );
-
-    return (
-      <React.Fragment key={route.vehicle_id}>
-        {/* Outer Highlight Halo for Active/Selected Route */}
-        {isSelected && fullPositions.length > 1 && (
-          <Polyline
-            positions={fullPositions}
-            pathOptions={{ color, weight: 11, opacity: 0.2 }}
-          />
-        )}
-
-        {/* Traveled Road Segment (Muted) vs Remaining Route Ahead (Bold) */}
-        {sim ? (
-          <>
-            {sim.traveled_positions.length > 1 && (
-              <Polyline
-                positions={sim.traveled_positions}
-                pathOptions={{ color: '#94A3B8', weight: 4, opacity: 0.7 }}
-              />
-            )}
-            {sim.remaining_positions.length > 1 && (
-              <Polyline
-                positions={sim.remaining_positions}
-                pathOptions={{ color, weight: 5, opacity }}
-              />
-            )}
-          </>
-        ) : (
-          fullPositions.length > 1 && (
-            <Polyline
-              positions={fullPositions}
-              pathOptions={{ color, weight: 5, opacity }}
-            />
-          )
-        )}
-
-        {/* Numbered Stops along this route (visited stops disappear once truck moves forward) */}
-        {layers.stops &&
-          route.stops.map((stop) => {
-            const isCompleted = sim?.completed_stop_ids?.includes(stop.stop_id);
-            if (isCompleted) return null;
-
-            const isDwelling = sim?.dwelling_stop_id === stop.stop_id;
-            const isNextStop = sim?.next_stop_id === stop.stop_id && !sim.is_finished;
-            const pinColor = isDwelling
-              ? '#D97706'
-              : isNextStop
-              ? '#DC2626'
-              : color;
-            const pinLabel = String(stop.sequence);
-
+        {/* Planned routes, one colour per vehicle */}
+        {layers.route &&
+          optimizedRoutes.map((route, index) => {
+            const color = ROUTE_COLORS[index % ROUTE_COLORS.length];
+            const visible = !selectedVehicleId || selectedVehicleId === route.vehicle_id;
             return (
-              <Marker
-                key={`${route.vehicle_id}-${stop.stop_id}`}
-                position={[stop.lat, stop.lon]}
-                icon={createCustomIcon(pinColor, pinLabel)}
-              >
-                <Popup>
-                  <div className="p-1 text-xs">
-                    <p className="font-bold text-sm text-slate-900">
-                      #{stop.sequence} {stop.name}
-                    </p>
-                    <p className="text-slate-600">Assigned: {route.vehicle_id}</p>
-                    <p className="text-slate-600">
-                      Load: {stop.demand_kg} kg • Service: {stop.service_minutes ?? 10} min
-                    </p>
-                    <p className="text-emerald-700 font-semibold">
-                      ML ETA: {stop.eta} ({stop.window})
-                    </p>
-                    {isDwelling && (
-                      <span className="inline-block mt-1 px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 font-bold">
-                        ⏳ Servicing at stop
-                      </span>
-                    )}
-                  </div>
-                </Popup>
-              </Marker>
+              <React.Fragment key={route.vehicle_id}>
+                <Polyline
+                  positions={(route.geometry || []).map(([lon, lat]) => [lat, lon] as [number, number])}
+                  pathOptions={{ color, weight: 5, opacity: visible ? 0.9 : 0.25 }}
+                />
+                {layers.stops && visible && route.stops.map((stop) => (
+                  <Marker key={stop.stop_id} position={[stop.lat, stop.lon]} icon={createCustomIcon(color, String(stop.sequence))}>
+                    <Popup>
+                      <div className="p-1 text-xs">
+                        <p className="font-bold text-sm text-slate-900">{stop.sequence}. {stop.name}</p>
+                        <p className="text-slate-600">{stop.demand_kg} kg, expected at {stop.eta}</p>
+                      </div>
+                    </Popup>
+                  </Marker>
+                ))}
+              </React.Fragment>
             );
           })}
-
-        {/* Smooth Road-Snapped Moving Truck Marker */}
-        {layers.vehicles && sim && (
-          <Marker
-            position={[sim.lat, sim.lon]}
-            icon={createCustomIcon(color, undefined, true)}
-          >
-            <Popup>
-              <div className="p-1 text-xs">
-                <p className="font-bold text-blue-700 text-sm">🚚 {sim.vehicle_id}</p>
-                <p>
-                  {sim.dwelling_stop_id
-                    ? '⏳ Servicing stop (0 km/h)'
-                    : sim.is_finished
-                    ? '✅ Returned to hub'
-                    : `Speed: ${sim.speed_kmh} km/h`}
-                  {' • '}Progress: {sim.progress_pct}%
-                </p>
-                <p>Next: <strong>{sim.next_stop_name}</strong></p>
-                <p className="font-semibold text-emerald-600">
-                  Remaining: {sim.remaining_km} km ({sim.eta_minutes} min)
-                </p>
-              </div>
-            </Popup>
-          </Marker>
-        )}
-      </React.Fragment>
-    );
-  })}
 
         {/* Standard Stops */}
         {layers.stops &&
@@ -425,7 +343,7 @@ export const LiveMap: React.FC<LiveMapProps> = ({
                 <div className="p-1 text-xs">
                   <p className="font-bold text-blue-700 text-sm">🚚 {v.name || 'Vehicle ' + v.id}</p>
                   {v.speed_kmh !== undefined && <p>Speed: {v.speed_kmh} km/h</p>}
-                  {v.eta_minutes !== undefined && (
+                  {v.eta_minutes !== undefined && v.eta_minutes <= 90 && (
                     <p className="font-semibold text-emerald-600">Arriving in {v.eta_minutes} mins</p>
                   )}
                 </div>

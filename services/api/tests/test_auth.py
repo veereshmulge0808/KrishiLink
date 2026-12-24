@@ -54,3 +54,9 @@ def test_role_authorization_boundaries(seed_data):
 
     # 3. Super Admin universal access -> succeeds
     assert admin_checker(current_user=super_admin_user) == super_admin_user
+
+
+def test_allowed_origins_can_be_a_plain_list_of_addresses(monkeypatch):
+    from app.config import Settings
+    monkeypatch.setenv("ALLOWED_ORIGINS", "https://app.example.com, https://ops.example.com")
+    assert Settings().ALLOWED_ORIGINS == ["https://app.example.com", "https://ops.example.com"]

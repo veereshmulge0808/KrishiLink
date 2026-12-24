@@ -1,7 +1,7 @@
 import uuid
 from datetime import datetime
 from typing import Optional, List
-from sqlalchemy import String, Boolean, Numeric, BigInteger, Integer, ForeignKey, DateTime
+from sqlalchemy import String, Text, Boolean, Numeric, BigInteger, Integer, ForeignKey, DateTime
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from sqlalchemy.types import Uuid
 from app.models.base import Base, TimestampMixin, utc_now
@@ -74,7 +74,7 @@ class Buyer(Base):
     business_name: Mapped[str] = mapped_column(String(160), nullable=False)
     business_type: Mapped[Optional[str]] = mapped_column(String(40), nullable=True)
     gstin: Mapped[Optional[str]] = mapped_column(String(15), nullable=True)
-    address: Mapped[Optional[str]] = mapped_column(String(500), nullable=True)
+    address: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
     location: Mapped[Optional[dict]] = mapped_column(GeoPoint, nullable=True)
     delivery_hub_id: Mapped[Optional[uuid.UUID]] = mapped_column(Uuid, ForeignKey("hubs.id", ondelete="SET NULL"), nullable=True)
     credit_limit: Mapped[int] = mapped_column(BigInteger, default=0, nullable=False)  # paise

@@ -6,7 +6,7 @@ from sqlalchemy.dialects.postgresql import ENUM as PostgreSQLEnum
 def database_enum(enum_class, name: str, *, postgres_native: bool = True):
     """Use enum values in portable SQL, and existing named PG enums after Alembic."""
     values = [item.value for item in enum_class]
-    portable = SAEnum(enum_class, name=name, native_enum=False, values_callable=lambda cls: [item.value for item in cls])
+    portable = SAEnum(enum_class, name=name, native_enum=False, length=max(10, *map(len, values)), values_callable=lambda cls: [item.value for item in cls])
     if postgres_native:
         return portable.with_variant(PostgreSQLEnum(enum_class, name=name, values_callable=lambda cls: [item.value for item in cls], create_type=False), "postgresql")
     return portable
