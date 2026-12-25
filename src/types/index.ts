@@ -182,6 +182,7 @@ export interface FarmerListing {
   message_en?: string;
   cutoff_at: string;
   created_at: string;
+  price_per_kg?: number | null; // paise, for the listing date. Empty until the price is out
   crop?: Crop;
 }
 

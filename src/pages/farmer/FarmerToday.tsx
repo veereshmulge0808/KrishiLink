@@ -13,7 +13,7 @@ import { Button } from '../../components/ui/button';
 import { Sheet } from '../../components/ui/sheet';
 import { useCrops } from '../../features/catalog/hooks';
 import { useCreateFarmerListing, useDeleteFarmerListing, useFarmerListings, useFarmerThreshold, useUpdateFarmerListing } from '../../features/listings/hooks';
-import { formatPaiseToRupees } from '../../lib/format';
+import { formatPaiseToRupees, getIstDateString } from '../../lib/format';
 import { unitPrice } from '../../lib/orderText';
 import { useMarketplaceEvents } from '../../lib/realtime/marketplaceEvents';
 import { useAuthStore } from '../../stores/authStore';
@@ -64,6 +64,11 @@ export const FarmerToday: React.FC = () => {
     crop.price.high > 0
       ? `${crop.price_is_indicative ? (isKn ? 'ಸುಮಾರು ' : 'about ') : ''}${formatPaiseToRupees(unitPrice(crop))}/kg`
       : isKn ? 'ಬೆಲೆ ಬಂದಿಲ್ಲ' : 'no price yet';
+  const priceOn = (crop: Crop, day: string) => {
+    const out = crop.price.high > 0 && crop.price.date === day;
+    const label = priceLabel(crop);
+    return { out, label: out || crop.price.high === 0 || crop.price_is_indicative ? label : `${isKn ? 'ಸುಮಾರು' : 'about'} ${label}` };
+  };
   const cropName = (listing: FarmerListing) =>
     (isKn ? listing.crop?.name_kn ?? listing.crop_name_kn : listing.crop?.name_en) ?? listing.crop_name ?? '';
 
@@ -117,7 +122,8 @@ export const FarmerToday: React.FC = () => {
               <ul className="rise">
                 {mine.map((listing) => {
                   const { text, tone } = status(listing);
-                  const canChange = ['DRAFT', 'ELIGIBLE', 'INELIGIBLE'].includes(listing.status);
+                  const closed = new Date(listing.cutoff_at) < new Date();
+                  const canChange = !closed && ['DRAFT', 'ELIGIBLE', 'INELIGIBLE'].includes(listing.status);
                   const crop = listing.crop ?? crops.find(({ id }) => id === listing.crop_id);
                   return (
                     <li key={listing.id} className="flex items-center gap-3 border-b border-slate-200 py-3 dark:border-slate-800">
@@ -125,6 +131,9 @@ export const FarmerToday: React.FC = () => {
                       <div className="min-w-0 flex-1">
                         <p className="font-semibold">{cropName(listing)}, <span className="tabular-nums">{listing.est_kg} kg</span></p>
                         <p className="text-sm text-slate-600 dark:text-slate-300">{dayLabel(listing.listing_date, isKn)}{listing.ready_by && `, ${listing.ready_by}`}</p>
+                        {listing.price_per_kg
+                          ? <p className="text-sm tabular-nums">{formatPaiseToRupees(listing.price_per_kg)}/kg</p>
+                          : listing.listing_date > getIstDateString(0) && <p className="text-sm">{isKn ? 'ಬೆಲೆ ಹಿಂದಿನ ದಿನ ಬರುತ್ತದೆ' : 'The price comes out the day before'}</p>}
                         <p className={`text-sm font-medium ${tone}`}>{text}</p>
                       </div>
                       {canChange && crop && (
@@ -199,7 +208,7 @@ export const FarmerToday: React.FC = () => {
           crop={open.crop}
           editing={open.editing}
           minimum={minimum(open.crop.id)}
-          priceLabel={priceLabel(open.crop)}
+          priceOn={(day) => priceOn(open.crop, day)}
           days={days}
           saving={create.isPending || update.isPending}
           error={problem}

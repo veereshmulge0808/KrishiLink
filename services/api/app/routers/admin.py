@@ -28,7 +28,7 @@ from app.routers.orders import buyer_order_response
 from app.services.audit_service import audit
 from app.services.insight_service import list_alerts, operations_summary, receivables
 from app.services.order_service import allocate_order, cancel_order
-from app.services.pricing_service import crops_without_price, publish_prices
+from app.services.pricing_service import crops_without_price, day_trade, order_fees, promised_crops, publish_prices
 from app.services.refund_service import list_refunds, mark_refund_sent, refund_out
 from app.services.settings_service import check_fee_steps, get_settings, validate_settings
 from app.services.settlement_service import (
@@ -101,14 +101,22 @@ def api_published_prices(
     current_user: User = Depends(require_roles(UserRole.ADMIN)),
     db: Session = Depends(get_db),
 ):
-    """Prices already published for a day, and the crops that still need one. Default day: tomorrow."""
+    """
+    Prices already published for a day, and the crops that still need one. Default day: tomorrow.
+
+    Every crop shows what is ordered and listed for the day. ``fees`` is what these orders pay us.
+    """
     day = day or ist_today() + timedelta(days=1)
+    trade, promised = day_trade(db, day), promised_crops(db, day)
+    nothing = {"ordered_kg": 0, "ordered_price": None, "listed_kg": 0}
     rows = db.query(PublishedPrice, Crop).join(Crop, Crop.id == PublishedPrice.crop_id).filter(PublishedPrice.date == day).all()
     items = [{
         "crop_id": crop.id, "slug": crop.slug, "name_en": crop.name_en, "name_kn": crop.name_kn, "published_at": price.published_at, "override_reason": price.override_reason,
         **{name: round(float(getattr(price, name)) * 100) for name in ("low", "high", "reference")},  # paise
+        **trade.get(crop.id, nothing), "can_go_down": crop.id not in promised,
     } for price, crop in rows]
-    return {"date": day, "items": items, "total": len(items), "missing": crops_without_price(db, day)}
+    missing = [{**row, **trade.get(row["crop_id"], nothing)} for row in crops_without_price(db, day)]
+    return {"date": day, "items": items, "total": len(items), "missing": missing, "fees": order_fees(db, day)}
 
 
 @router.post("/prices")

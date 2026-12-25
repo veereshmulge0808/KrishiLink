@@ -106,7 +106,7 @@ export function usePricingForecasts() {
 }
 
 export function usePublishedPrices() {
-  return useQuery({ queryKey: ['published_prices'], queryFn: getPublishedPrices });
+  return useQuery({ queryKey: ['published_prices'], queryFn: getPublishedPrices, refetchInterval: 60_000 });
 }
 
 export function useDemandForecasts() {

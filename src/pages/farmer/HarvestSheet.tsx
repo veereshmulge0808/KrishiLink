@@ -18,7 +18,8 @@ interface HarvestSheetProps {
   editing: FarmerListing | null;
   /** Kilograms from which the lorry comes to this farmer for this crop */
   minimum: number;
-  priceLabel: string;
+  /** The price of the crop for a day, and whether it is the published one for that very day */
+  priceOn: (day: string) => { label: string; out: boolean };
   /** The first days that can still be listed, as 2026-01-31 */
   days: string[];
   saving: boolean;
@@ -28,13 +29,14 @@ interface HarvestSheetProps {
 }
 
 /** How much of one crop is ready: counted in crates, the way it stands on the field. */
-export const HarvestSheet: React.FC<HarvestSheetProps> = ({ crop, editing, minimum, priceLabel, days, saving, error, onSave, onClose }) => {
+export const HarvestSheet: React.FC<HarvestSheetProps> = ({ crop, editing, minimum, priceOn, days, saving, error, onSave, onClose }) => {
   const isKn = useTranslation().i18n.language === 'kn';
   const [kg, setKg] = useState(editing?.est_kg ?? Math.max(CRATE_KG * 2, minimum));
   const [date, setDate] = useState(editing?.listing_date ?? days[0]);
   const [time, setTime] = useState((editing?.ready_by || '05:00 AM').toUpperCase());
   const [otherDay, setOtherDay] = useState(false);
   const crates = Math.ceil(kg / CRATE_KG);
+  const price = priceOn(date);
   const step = (by: number) => setKg(Math.max(0, (by > 0 ? Math.floor(kg / CRATE_KG) : crates) * CRATE_KG + by * CRATE_KG));
   const round = 'flex h-16 w-16 shrink-0 items-center justify-center rounded-full border-[3px] border-ink bg-white text-ink hover:bg-slate-100 disabled:opacity-40';
 
@@ -42,7 +44,7 @@ export const HarvestSheet: React.FC<HarvestSheetProps> = ({ crop, editing, minim
     <Sheet open onOpenChange={(open) => !open && onClose()} side="bottom">
       <div className="flex items-baseline justify-between gap-3 pr-10">
         <SheetTitle className="lettered text-[1.75rem] leading-tight">{isKn ? crop.name_kn : crop.name_en}</SheetTitle>
-        <span className="font-semibold">{priceLabel}</span>
+        <span className="font-semibold">{price.label}</span>
       </div>
 
       <div className="-mx-5 mt-3 bg-sign-400 px-5 pb-5 pt-4 text-ink sm:-mx-6 sm:px-6">
@@ -85,6 +87,11 @@ export const HarvestSheet: React.FC<HarvestSheetProps> = ({ crop, editing, minim
               ? <input type="date" min={days[0]} value={date} onChange={(event) => setDate(event.target.value)} aria-label={isKn ? 'ದಿನಾಂಕ' : 'Date'} className={`${inputClass} !w-44`} />
               : <button type="button" onClick={() => setOtherDay(true)} className={choice(!days.includes(date))}>{days.includes(date) ? (isKn ? 'ಬೇರೆ ದಿನ' : 'Another day') : dayLabel(date, isKn)}</button>}
           </div>
+          <p className="mt-1.5 text-sm text-slate-600 dark:text-slate-300">
+            {price.out
+              ? isKn ? 'ಈ ದಿನದ ಬೆಲೆ ಬಂದಿದೆ. ಹಿಂದಿನ ಸಂಜೆ 6ರ ನಂತರ ಅದು ಹೆಚ್ಚಾಗಬಹುದು, ಕಡಿಮೆ ಆಗುವುದಿಲ್ಲ.' : 'The price for this day is out. After 6 pm the evening before, it can go up but not down.'
+              : isKn ? 'ಈ ದಿನದ ಬೆಲೆ ಹಿಂದಿನ ದಿನ ಬರುತ್ತದೆ. ಒಪ್ಪಿಗೆಯಾಗದಿದ್ದರೆ ಆ ಸಂಜೆ 6ರೊಳಗೆ ಬೆಳೆಯನ್ನು ಹಿಂಪಡೆಯಬಹುದು.' : 'The price for this day comes out the day before. If it does not suit you, take the harvest back by 6 pm that evening.'}
+          </p>
         </fieldset>
         <label className="flex items-center justify-between gap-3">
           <span className="font-semibold">{isKn ? 'ಎಷ್ಟು ಗಂಟೆಗೆ ಸಿದ್ಧ?' : 'Ready by'}</span>

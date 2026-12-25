@@ -7,6 +7,7 @@ from app.database import get_db
 from app.models.user import User, Farmer, FarmerCropThreshold
 from app.models.listing import FarmerListing
 from app.models.crop import Crop
+from app.models.pricing import PublishedPrice
 from app.models.trip import Trip, TripStop
 from app.models.listing import PickupReceipt
 from app.models.payment import Settlement
@@ -219,6 +220,12 @@ def get_farmer_listings(
         for c in (db.query(Crop).filter(Crop.id.in_(crop_ids)).all() if crop_ids else [])
     }
 
+    prices = {
+        (p.date, p.crop_id): round(float(p.reference) * 100)
+        for p in db.query(PublishedPrice).filter(
+            PublishedPrice.crop_id.in_(crop_ids), PublishedPrice.date.in_({l.listing_date for l in listings}))
+    }
+
     items = []
     for l in listings:
         crop = crop_map.get(l.crop_id)
@@ -238,6 +245,7 @@ def get_farmer_listings(
             "min_kg_applied": float(l.min_kg_applied) if l.min_kg_applied else None,
             "created_at": l.created_at,
             "cutoff_at": listing_cutoff(l.listing_date, db),
+            "price_per_kg": prices.get((l.listing_date, l.crop_id)),
         })
 
     return {"items": items, "total": len(items)}

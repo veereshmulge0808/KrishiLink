@@ -20,7 +20,9 @@ from app.models.stock import HubStockStatus
 from app.models.trip import HubReceipt, Trip, TripStop
 from app.models.user import User
 from app.schemas.admin import AlertOut
+from app.services.listing_service import check_cutoff_passed
 from app.services.password_service import STAFF_LOGIN_FAILED
+from app.services.pricing_service import day_trade
 from app.services.settings_service import get_setting
 
 _SEVERITY_ORDER = {"critical": 0, "high": 1, "medium": 2, "low": 3}
@@ -185,6 +187,16 @@ def list_alerts(db: Session, today: date) -> list[AlertOut]:
         add("PRICING", "medium", "prices",
             (f"{active - current} of {active} crops have no current price", f"{active} ಬೆಳೆಗಳಲ್ಲಿ {active - current} ಕ್ಕೆ ಈಗಿನ ಬೆಲೆ ಇಲ್ಲ"),
             ("Buyers see an older price until a new one is published.", "ಹೊಸ ಬೆಲೆ ಪ್ರಕಟಿಸುವವರೆಗೆ ಖರೀದಿದಾರರಿಗೆ ಹಳೆಯ ಬೆಲೆ ಕಾಣುತ್ತದೆ."), None, None, ("Open pricing", "/admin/pricing"))
+
+    # Prices for tomorrow: farmers want to know before they cut, and kitchens keep paying today's price until then
+    tomorrow = today + timedelta(days=1)
+    priced = {day: {crop_id for crop_id, in db.query(PublishedPrice.crop_id).filter(PublishedPrice.date == day)} for day in (today, tomorrow)}
+    unpriced = len((set(day_trade(db, tomorrow)) & priced[today]) - priced[tomorrow])
+    if unpriced:
+        add("PRICING", "high" if check_cutoff_passed(tomorrow, db) else "medium", "tomorrow",
+            (f"{unpriced} crop{'s need' if unpriced > 1 else ' needs'} a price for tomorrow", f"ನಾಳೆಯ ಬೆಲೆ ಬೇಕಾದ ಬೆಳೆಗಳು: {unpriced}"),
+            ("They are already ordered or listed for tomorrow. Buyers pay today's price until you publish the new one.",
+             "ಇವು ನಾಳೆಗೆ ಆರ್ಡರ್ ಅಥವಾ ಪಟ್ಟಿ ಆಗಿವೆ. ಹೊಸ ಬೆಲೆ ಪ್ರಕಟಿಸುವವರೆಗೆ ಖರೀದಿದಾರರು ಇಂದಿನ ಬೆಲೆ ಕೊಡುತ್ತಾರೆ."), None, None, ("Open pricing", "/admin/pricing"))
 
     alerts.sort(key=lambda a: (_SEVERITY_ORDER[a.severity], -a.timestamp.timestamp()))
     return alerts

@@ -311,6 +311,70 @@ def test_published_prices_can_be_read_back(api, who, seed_data):
     assert api.get(f"{API}/admin/prices", headers=who["buyer"]).status_code == 403
 
 
+def _publish(api, who, seed_data, day, reference):
+    item = {"crop": seed_data["tomato"].slug, "low": 1000, "high": 6000, "reference": reference}
+    return api.post(f"{API}/admin/prices", headers=who["admin"], json={"date": str(day), "items": [item]})
+
+
+def _tomato(api, who, day):
+    prices = api.get(f"{API}/admin/prices?date={day}", headers=who["admin"]).json()
+    return next(row for row in prices["items"] + prices["missing"] if row["slug"] == "tomato"), prices["fees"]
+
+
+def test_the_team_sees_what_a_new_price_costs_on_earlier_orders(api, who, seed_data):
+    """An order keeps its price. Farmers are paid the price of the day, so the difference is ours."""
+    first, second = place_order(api, who, seed_data, 40), place_order(api, who, seed_data, 20)
+    day, paid = first["delivery_date"], first["items"][0]["price_per_kg_locked"]
+    row, fees = _tomato(api, who, day)
+    assert (row["ordered_kg"], row["ordered_price"], fees) == (60, paid, first["delivery_fee"] + second["delivery_fee"])
+
+    assert _publish(api, who, seed_data, day, paid + 500).status_code == 200
+    row, _ = _tomato(api, who, day)
+    assert (row["reference"], row["ordered_price"]) == (paid + 500, paid)
+    again = api.get(f"{API}/orders/{first['id']}", headers=who["buyer"]).json()
+    assert again["items"][0]["price_per_kg_locked"] == paid and again["total"] == first["total"]
+
+    api.post(f"{API}/orders/{second['id']}/cancel", headers=who["buyer"])
+    row, fees = _tomato(api, who, day)
+    assert (row["ordered_kg"], fees) == (40, first["delivery_fee"])
+
+
+@pytest.mark.parametrize("cutoff, lower", [("23:59", 200), ("00:00", 409)])
+def test_a_price_does_not_go_down_once_farmers_are_committed(api, who, seed_data, cutoff, lower):
+    day = ist_today() + timedelta(days=1)
+    assert _publish(api, who, seed_data, day, 3000).status_code == 200
+    settings = {"settings": {"listing_cutoff_time": cutoff}}
+    assert api.put(f"{API}/admin/settings", headers=who["admin"], json=settings).status_code == 200
+    assert _publish(api, who, seed_data, day, 2900).status_code == 200, "nobody has listed this crop yet"
+    listing = api.post(f"{API}/farmers/me/listings", headers=who["farmer"], json={
+        "crop_id": str(seed_data["tomato"].id), "est_kg": 80, "listing_date": str(day)})
+    assert listing.status_code == 201
+
+    row, _ = _tomato(api, who, day)
+    assert row["listed_kg"] == 80 and row["can_go_down"] == (lower == 200)
+    assert _publish(api, who, seed_data, day, 2800).status_code == lower
+    assert _publish(api, who, seed_data, day, 3100).status_code == 200
+    mine = api.get(f"{API}/farmers/me/listings", headers=who["farmer"]).json()["items"]
+    assert next(row for row in mine if row["listing_date"] == str(day))["price_per_kg"] == 3100
+
+
+def test_the_team_is_reminded_of_tomorrows_price(api, who, seed_data):
+    today = ist_today()
+    tomorrow = today + timedelta(days=1)
+
+    def reminded():
+        alerts = api.get(f"{API}/admin/alerts", headers=who["admin"]).json()["items"]
+        return any("price for tomorrow" in alert["title"] for alert in alerts)
+
+    assert _publish(api, who, seed_data, today, 3000).status_code == 200
+    assert not reminded()
+    api.post(f"{API}/farmers/me/listings", headers=who["farmer"], json={
+        "crop_id": str(seed_data["tomato"].id), "est_kg": 80, "listing_date": str(tomorrow)})
+    assert reminded()
+    assert _publish(api, who, seed_data, tomorrow, 3000).status_code == 200
+    assert not reminded()
+
+
 def test_the_business_day_follows_india_time(monkeypatch):
     class LateEvening(datetime):
         @classmethod

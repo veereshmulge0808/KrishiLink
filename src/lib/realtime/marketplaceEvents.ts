@@ -24,10 +24,9 @@ function invalidateMarketplaceQueries(queryClient: QueryClient, eventType?: stri
   queryClient.invalidateQueries({ queryKey: ['crop'] });
   queryClient.invalidateQueries({ queryKey: ['marketplace_listings'] });
   queryClient.invalidateQueries({ queryKey: ['crop_listings'] });
-  if (eventType !== 'crop.created' && eventType !== 'price.published') {
-    queryClient.invalidateQueries({ queryKey: ['farmer_listings'] });
-    queryClient.invalidateQueries({ queryKey: ['dispatch_pool'] });
-  }
+  if (eventType === 'crop.created') return;
+  queryClient.invalidateQueries({ queryKey: ['farmer_listings'] }); // a listing shows the price of its day
+  if (eventType !== 'price.published') queryClient.invalidateQueries({ queryKey: ['dispatch_pool'] });
 }
 
 /**

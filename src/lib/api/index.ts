@@ -1329,8 +1329,15 @@ export async function getPricingForecasts(): Promise<MLPriceForecast[]> {
   return [...mockDb.priceForecasts];
 }
 
+/** What is already ordered and listed for the day of a price. */
+export interface DayTrade {
+  ordered_kg: number;
+  ordered_price: number | null; // average the buyers pay, paise per kg
+  listed_kg: number;
+}
+
 /** A crop that still needs a price for the day. */
-export interface MissingPrice {
+export interface MissingPrice extends DayTrade {
   slug: string;
   name_en: string;
   name_kn: string;
@@ -1339,7 +1346,7 @@ export interface MissingPrice {
   suggested_by: string | null;
 }
 
-export interface PublishedPrice {
+export interface PublishedPrice extends DayTrade {
   slug: string; // crop key with dashes, such as "french-beans"
   name_en?: string;
   name_kn?: string;
@@ -1348,12 +1355,20 @@ export interface PublishedPrice {
   reference: number; // the price buyers pay
   published_at: string | null;
   override_reason: string | null;
+  can_go_down: boolean; // false once farmers can no longer take their harvest back
+}
+
+export interface DayPrices {
+  date: string;
+  items: PublishedPrice[];
+  missing: MissingPrice[];
+  fees: number; // our fee on the orders for the day, paise
 }
 
 /** Prices already published for tomorrow, and the crops still without one. */
-export async function getPublishedPrices(): Promise<{ date: string; items: PublishedPrice[]; missing: MissingPrice[] }> {
+export async function getPublishedPrices(): Promise<DayPrices> {
   if (!API_DEMO_MODE) return requestApi('/admin/prices');
-  return { date: getIstDateString(1), items: demoPublished, missing: [] };
+  return { date: getIstDateString(1), items: demoPublished, missing: [], fees: 0 };
 }
 
 let demoPublished: PublishedPrice[] = [];
@@ -1370,7 +1385,7 @@ export async function publishPrices(
   const slugs = items.map((item) => item.crop_id.replace(/_/g, '-'));
   demoPublished = [
     ...demoPublished.filter((price) => !slugs.includes(price.slug)),
-    ...items.map((item, index) => ({ ...item, slug: slugs[index], published_at: new Date().toISOString(), override_reason: item.override_reason ?? null })),
+    ...items.map((item, index) => ({ ...item, slug: slugs[index], published_at: new Date().toISOString(), override_reason: item.override_reason ?? null, ordered_kg: 0, ordered_price: null, listed_kg: 0, can_go_down: true })),
   ];
   for (const item of items) {
     const crop = mockDb.crops.find((c) => c.id === item.crop_id);

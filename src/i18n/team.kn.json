@@ -588,5 +588,14 @@
   "This password is too easy to guess. Use different words, without the phone number.": "ಈ ಪಾಸ್‌ವರ್ಡ್ ಊಹಿಸುವುದು ಸುಲಭ. ಬೇರೆ ಪದಗಳನ್ನು ಬಳಸಿ, ಫೋನ್ ಸಂಖ್ಯೆ ಬೇಡ.",
   "Choose a password that is different from the current one": "ಈಗಿನದಕ್ಕಿಂತ ಬೇರೆ ಪಾಸ್‌ವರ್ಡ್ ಆಯ್ಕೆಮಾಡಿ",
   "Too many wrong tries. Try again in 15 minutes.": "ಹಲವು ಬಾರಿ ತಪ್ಪಾಗಿದೆ. 15 ನಿಮಿಷಗಳ ನಂತರ ಪ್ರಯತ್ನಿಸಿ.",
-  "Your password is changed. Every other device is logged out.": "ನಿಮ್ಮ ಪಾಸ್‌ವರ್ಡ್ ಬದಲಾಗಿದೆ. ಬೇರೆ ಎಲ್ಲಾ ಸಾಧನಗಳಲ್ಲಿ ಲಾಗ್ ಔಟ್ ಆಗಿದೆ."
+  "Your password is changed. Every other device is logged out.": "ನಿಮ್ಮ ಪಾಸ್‌ವರ್ಡ್ ಬದಲಾಗಿದೆ. ಬೇರೆ ಎಲ್ಲಾ ಸಾಧನಗಳಲ್ಲಿ ಲಾಗ್ ಔಟ್ ಆಗಿದೆ.",
+  "Ordered {ordered} kg, listed by farmers {listed} kg": "ಆರ್ಡರ್ {ordered} kg, ರೈತರ ಪಟ್ಟಿಯಲ್ಲಿ {listed} kg",
+  "Kitchens have ordered {kg} kg for this day. Our fee on it is {fee}.": "ಈ ದಿನಕ್ಕೆ ಅಡುಗೆಮನೆಗಳು {kg} kg ಆರ್ಡರ್ ಮಾಡಿವೆ. ಅದರ ಮೇಲೆ ನಮ್ಮ ಶುಲ್ಕ {fee}.",
+  "Prices went up after some orders, which costs us {amount}.": "ಕೆಲವು ಆರ್ಡರ್‌ಗಳ ನಂತರ ಬೆಲೆ ಏರಿದೆ, ಇದರಿಂದ ನಮಗೆ {amount} ನಷ್ಟ.",
+  "Prices went down after some orders, which brings us {amount} more.": "ಕೆಲವು ಆರ್ಡರ್‌ಗಳ ನಂತರ ಬೆಲೆ ಇಳಿದಿದೆ, ಇದರಿಂದ ನಮಗೆ {amount} ಹೆಚ್ಚು ಸಿಗುತ್ತದೆ.",
+  "Farmers were promised {price} and can no longer take their harvest back. The price can go up, but not down.": "ರೈತರಿಗೆ {price} ಎಂದು ಹೇಳಿದ್ದೇವೆ, ಅವರು ಇನ್ನು ಬೆಳೆಯನ್ನು ಹಿಂಪಡೆಯಲು ಆಗುವುದಿಲ್ಲ. ಬೆಲೆ ಏರಿಸಬಹುದು, ಇಳಿಸಲು ಆಗುವುದಿಲ್ಲ.",
+  "This is {percent}% above the last price, {price}. Check for a typing mistake.": "ಇದು ಹಿಂದಿನ ಬೆಲೆ {price} ಗಿಂತ {percent}% ಹೆಚ್ಚು. ಬರೆಯುವಾಗ ತಪ್ಪಾಗಿದೆಯೇ ನೋಡಿ.",
+  "This is {percent}% below the last price, {price}. Check for a typing mistake.": "ಇದು ಹಿಂದಿನ ಬೆಲೆ {price} ಗಿಂತ {percent}% ಕಡಿಮೆ. ಬರೆಯುವಾಗ ತಪ್ಪಾಗಿದೆಯೇ ನೋಡಿ.",
+  "Orders already placed pay {price} per kg on average. At this price we lose {amount} on them.": "ಈಗಾಗಲೇ ಬಂದ ಆರ್ಡರ್‌ಗಳ ಸರಾಸರಿ ಬೆಲೆ ಕೆಜಿಗೆ {price}. ಈ ಬೆಲೆಗೆ ಅವುಗಳಲ್ಲಿ ನಮಗೆ {amount} ನಷ್ಟ.",
+  "Orders already placed pay {price} per kg on average. At this price we gain {amount} on them.": "ಈಗಾಗಲೇ ಬಂದ ಆರ್ಡರ್‌ಗಳ ಸರಾಸರಿ ಬೆಲೆ ಕೆಜಿಗೆ {price}. ಈ ಬೆಲೆಗೆ ಅವುಗಳಲ್ಲಿ ನಮಗೆ {amount} ಲಾಭ."
 }
