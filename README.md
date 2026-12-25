@@ -4,7 +4,7 @@
 
 Farmers list what they will harvest. Kitchens order in the evening at a price fixed for the day. Overnight the team plans the lorry routes, and by 11:30 the next morning the vegetables are collected, weighed twice and delivered. KrishiLink is the website that runs all of it, in English and Kannada.
 
-![The KrishiLink landing page: scrolling drives a painted lorry from the evening order to the morning delivery](docs/images/one-night.webp)
+![The KrishiLink landing page: a painted lorry drives from the evening order to the morning delivery](docs/images/one-night.webp)
 
 [What it solves](#what-it-solves) · [One night, step by step](#one-night-step-by-step) · [Who uses it](#who-uses-it) · [Built-in checks](#built-in-checks) · [Start it](#start-it-on-your-computer) · [Test it](#test-it) · [How it is built](#how-it-is-built)
 

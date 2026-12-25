@@ -5,7 +5,7 @@ import { ShoppingBag, Sprout, Truck, Shield } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { LanguageSwitch } from '../../components/common/LanguageSwitch';
 import { Logo } from '../../components/common/Logo';
-import { TripScene } from '../../components/road/TripScene';
+import { RoundTrip } from '../../components/road/RoundTrip';
 import { Notice } from '../../components/common/Notice';
 import { Field, inputClass, TextField } from '../../components/forms/Field';
 import { MIN_PASSWORD, PasswordInput } from '../../components/forms/PasswordInput';
@@ -99,7 +99,7 @@ export const Login: React.FC = () => {
   return (
     <div className="portal flex min-h-screen flex-col bg-white dark:bg-slate-950 lg:grid lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]">
       <section className="relative flex flex-col bg-primary lg:min-h-screen">
-        <TripScene moving km={67} maxLorry={440} lorryShare={0.6} sunAt={0.64} className="h-52 sm:h-[21rem] lg:h-auto lg:flex-1" />
+        <RoundTrip isKn={isKn} maxLorry={440} lorryShare={0.6} sunAt={0.64} className="h-52 sm:h-[21rem] lg:h-auto lg:flex-1" />
         <header className="absolute inset-x-0 top-0 flex items-center justify-between p-4 sm:p-6">
           <button type="button" onClick={() => navigate('/')} aria-label="KrishiLink home"><Logo size="sm" textColor="text-white" /></button>
           <LanguageSwitch className="!bg-ink/50" />

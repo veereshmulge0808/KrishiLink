@@ -3,6 +3,14 @@ import { CROP_FEET, Lorry } from './Lorry';
 import { skyAt } from './sky';
 import type { CropArt } from '../crop/CropIcon';
 
+export interface Milestone {
+  /** Road between the lorry's front and the stone; below 0 it has passed */
+  ahead: number;
+  text: string;
+  /** Written above the number: a town, or the unit */
+  place: string;
+}
+
 export interface RoadHandle {
   /** Sky, sun, stars and lights for an hour of the day */
   sky: (hour: number) => void;
@@ -15,20 +23,53 @@ export interface RoadHandle {
   rock: (bump: number) => boolean;
   /** Where the lorry stands: 0 is its normal place, 1 is just out of sight on the right, -1 on the left */
   place: (share: number) => void;
-  /** Milestone: 0 is beside the lorry's front, 1 is the right edge. Left out, it is hidden. */
-  stone: (share: number | null, text?: string) => void;
-  /** 0 is open country, 1 is the city */
+  /** The milestones along the road. Their place is measured on the road, so they pass exactly as fast as it does. */
+  stones: (list: Milestone[]) => void;
+  /** Road between the lorry's front and the right edge of the picture */
+  edge: () => number;
+  /** 0 is open country, 1 is the city. In between, the buildings come up behind the fields, low ones first. */
   city: (share: number) => void;
   /** The vegetables drop onto the lorry, or hop off it */
   load: (on: boolean) => void;
 }
 
 const TILE = 372;
-const PALMS: [number, number][] = [[52, 268], [66, 272], [236, 276], [330, 270]];
-const CROWN = 'c-10-8-20-6-24 2 9-3 16-3 24-2zm0 0c10-8 20-6 24 2-9-3-16-3-24-2zm0 0c-4-10-12-14-18-12 7 3 13 6 18 12zm0 0c4-10 12-14 18-12-7 3-13 6-18 12z';
-const TOWERS: [number, number, number][] = [
-  [0, 58, 46], [50, 96, 34], [88, 72, 44], [136, 124, 30], [170, 84, 48], [222, 108, 36], [262, 66, 50], [316, 92, 34], [352, 60, 20],
+/** The fields, and how high the ground is at a place on them, so that trees and houses stand on it */
+const FIELD = 'M0 284c60-22 120-20 186-4s128 10 187 4v60H0z';
+const RIDGE: [number, number][][] = [[[0, 284], [60, 262], [120, 264], [186, 280]], [[186, 280], [252, 296], [314, 290], [373, 284]]];
+const groundAt = (x: number) => {
+  const curve = RIDGE[x < 186 ? 0 : 1];
+  const point = (t: number, axis: 0 | 1) => (1 - t) ** 3 * curve[0][axis] + 3 * (1 - t) ** 2 * t * curve[1][axis] + 3 * (1 - t) * t * t * curve[2][axis] + t ** 3 * curve[3][axis];
+  let [low, high] = [0, 1];
+  for (let i = 0; i < 20; i += 1) {
+    const middle = (low + high) / 2;
+    if (point(middle, 0) < x) low = middle;
+    else high = middle;
+  }
+  return point(low, 1);
+};
+/** Place, size, and the side it leans to */
+const PALMS = ([[48, 1.08, 1], [69, 0.84, -1], [238, 1.12, -1], [326, 0.92, 1]] as const).map(([x, size, lean]) => ({ x, y: groundAt(x) + 5, size, lean }));
+const HOUSE = { x: 163, y: groundAt(163) + 7 };
+
+type Roof = 'flat' | 'tank' | 'steps' | 'mast' | 'slope';
+/** The city repeats every TILE: place, height, width and roof of each building */
+const TOWERS: [number, number, number, Roof][] = [
+  [0, 54, 46, 'tank'], [50, 82, 34, 'steps'], [88, 64, 44, 'flat'], [136, 106, 30, 'mast'], [170, 74, 48, 'tank'], [222, 92, 36, 'slope'], [262, 58, 50, 'flat'], [316, 80, 34, 'steps'], [352, 50, 20, 'tank'],
 ];
+const ROOFS: Record<Roof, (left: number, top: number, width: number) => string> = {
+  flat: (left, top, width) => `M${left - 1.5} ${top}h${width + 3}v3h-${width + 3}z`,
+  tank: (left, top, width) => `M${left + width - 15} ${top}v-3h1v-7q4.500-3 9 0v7h1v3z`,
+  steps: (left, top, width) => `M${left + 5} ${top}v-7h5v-5h${width - 20}v5h5v7z`,
+  mast: (left, top, width) => `M${left + 4} ${top}v-5h${width / 2 - 5}v-15h2v15h${width / 2 - 5}v5z`,
+  slope: (left, top, width) => `M${left} ${top}l${width}-14v14z`,
+};
+const windowsOf = ([left, height, width]: [number, number, number, Roof]) => Array.from({ length: Math.floor((height - 20) / 13) }, (_, row) =>
+  Array.from({ length: Math.floor((width - 8) / 10) }, (__, col) => ((left + row * 7 + col * 3) % 5 < 3 ? `M${left + 6 + col * 10} ${300 - height + 9 + row * 13}h4v6h-4z` : '')).join('')).join('');
+/** Stones that can be in the picture together */
+const STONES_SEEN = 4;
+/** How far a layer has moved within its pattern, whichever way the lorry goes */
+const wrap = (distance: number) => -(((distance % TILE) + TILE) % TILE);
 
 /** Stiffness of each crop's place in the load. They differ, so the crops do not hop as one block. */
 const PACKED = [150, 215, 175, 250, 195];
@@ -70,7 +111,7 @@ export const RoadScene = forwardRef<RoadHandle, RoadSceneProps>(({
     last: 0, moved: 0, speed: 0, bump: 0, rise: 0,
     nose: [0, 0], swing: [0, 0], crops: PACKED.map(() => [0, 0]),
   });
-  const now = useRef({ hour, place: 0, stone: null as number | null, text: '', city: 0, load: true });
+  const now = useRef({ hour, place: 0, stones: [] as Milestone[], city: 0 });
   const [size, setSize] = useState({ w: TILE, h: TILE, below: 0 });
 
   useLayoutEffect(() => {
@@ -91,6 +132,7 @@ export const RoadScene = forwardRef<RoadHandle, RoadSceneProps>(({
   const { w, below } = size;
   const h = size.h - below; // the scene stands on the extra road
   const base = Math.max(8, (w - 234) * left);
+  const front = base + 250;
   const part = (name: string) => svg.current?.querySelector<SVGElement>(`[data-part="${name}"]`);
 
   const handle: RoadHandle = {
@@ -104,7 +146,7 @@ export const RoadScene = forwardRef<RoadHandle, RoadSceneProps>(({
       part('stars')?.setAttribute('opacity', String(sky.night));
       part('tint')?.setAttribute('opacity', String(sky.night * 0.36));
       part('beam')?.setAttribute('opacity', String(sky.night * 0.5));
-      part('windows')?.setAttribute('opacity', String(0.25 + sky.night * 0.75));
+      part('towers')?.style.setProperty('--lit', String(0.25 + sky.night * 0.75));
       part('moon')?.setAttribute('opacity', String(sky.night));
       part('fireflies')?.setAttribute('opacity', String(sky.night));
       part('clouds')?.setAttribute('opacity', String((1 - sky.night) * 0.62));
@@ -119,9 +161,9 @@ export const RoadScene = forwardRef<RoadHandle, RoadSceneProps>(({
       dust.current += (Math.min(1, Math.abs(distance) / 1.6) - dust.current) * 0.08;
       part('dust')?.setAttribute('opacity', dust.current.toFixed(2));
       const x = travelled.current;
-      part('hills')?.setAttribute('transform', `translate(${-(x * 0.06) % TILE})`);
-      part('towers')?.setAttribute('transform', `translate(${-(x * 0.12) % TILE})`);
-      part('fields')?.setAttribute('transform', `translate(${-(x * 0.3) % TILE})`);
+      part('hills')?.setAttribute('transform', `translate(${wrap(x * 0.06)})`);
+      part('towers')?.setAttribute('transform', `translate(${wrap(x * 0.12)})`);
+      part('fields')?.setAttribute('transform', `translate(${wrap(x * 0.3)})`);
       part('dashes')?.setAttribute('stroke-dashoffset', String(x % 60));
       svg.current?.querySelectorAll('[data-part="wheel"]').forEach((wheel) => wheel.setAttribute('transform', `rotate(${(x * 3.4) % 360})`));
     },
@@ -170,20 +212,31 @@ export const RoadScene = forwardRef<RoadHandle, RoadSceneProps>(({
       const x = share >= 0 ? base + share * (w - base + 20) : base + share * (base + 360);
       part('lorry')?.setAttribute('transform', `translate(${x} 226)`);
     },
-    stone: (share, text) => {
-      now.current.stone = share;
-      if (text !== undefined) now.current.text = text;
-      const front = base + 250;
-      part('stone')?.setAttribute('transform', `translate(${share === null ? -200 : front + share * (w - front + 20)} 0)`);
-      const label = part('stone-text');
-      if (label && label.textContent !== now.current.text) label.textContent = now.current.text;
+    stones: (list) => {
+      now.current.stones = list;
+      const seen = list.filter(({ ahead }) => front + ahead > -60 && front + ahead < w + 10);
+      svg.current?.querySelectorAll('[data-part="stone"]').forEach((stone, i) => {
+        stone.setAttribute('transform', `translate(${seen[i] ? (front + seen[i].ahead).toFixed(1) : -400} 0)`);
+        if (!seen[i]) return;
+        [seen[i].place, seen[i].text].forEach((text, n) => {
+          const label = stone.querySelectorAll('text')[n];
+          if (label.textContent !== text) label.textContent = text;
+        });
+      });
     },
+    edge: () => w - front,
     city: (share) => {
       now.current.city = share;
-      part('city')?.setAttribute('transform', `translate(${(1 - share) * (w + 40)} 0)`);
+      const city = part('city');
+      city?.setAttribute('opacity', Math.min(1, share * 2.5).toFixed(2)); // they come out of the haze
+      city?.setAttribute('visibility', share > 0 ? 'visible' : 'hidden');
+      svg.current?.querySelectorAll('[data-part="tower"]').forEach((tower, i) => {
+        const height = TOWERS[i % TOWERS.length][1];
+        const risen = Math.max(0, Math.min(1, (share - ((height - 50) / 56) * 0.45) / 0.55));
+        tower.setAttribute('transform', `translate(0 ${((1 - risen * risen * (3 - 2 * risen)) * (height + 30)).toFixed(1)})`);
+      });
     },
     load: (on) => {
-      now.current.load = on;
       part('lorry')?.classList.toggle('unloaded', !on);
     },
   };
@@ -195,7 +248,8 @@ export const RoadScene = forwardRef<RoadHandle, RoadSceneProps>(({
     roll: (distance) => latest.current.roll(distance),
     rock: (bump) => latest.current.rock(bump),
     place: (share) => latest.current.place(share),
-    stone: (share, text) => latest.current.stone(share, text),
+    stones: (list) => latest.current.stones(list),
+    edge: () => latest.current.edge(),
     city: (share) => latest.current.city(share),
     load: (on) => latest.current.load(on),
   }), []);
@@ -204,7 +258,7 @@ export const RoadScene = forwardRef<RoadHandle, RoadSceneProps>(({
   useEffect(() => {
     handle.sky(now.current.hour);
     handle.place(now.current.place);
-    handle.stone(now.current.stone);
+    handle.stones(now.current.stones);
     handle.city(now.current.city);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [w, h]);
@@ -245,33 +299,45 @@ export const RoadScene = forwardRef<RoadHandle, RoadSceneProps>(({
           <g data-part="hills" fill="#3a2f5c">
             {tiles.map((x) => <path key={x} transform={`translate(${x})`} d="M0 250c30-40 62-52 96-20 26-54 74-60 112-6 30-30 58-26 84 4 26-14 52-10 81 22v90H0z" />)}
           </g>
-          <g data-part="city" transform={`translate(${w + 40} 0)`}>
+          <g data-part="city" visibility="hidden">
             <g data-part="towers">
               {tiles.map((x) => (
                 <g key={x} transform={`translate(${x})`}>
-                  {TOWERS.map(([left_, height, width]) => <path key={left_} d={`M${left_} ${300 - height}h${width}v${height + 6}h-${width}z`} fill={height % 3 ? '#3c5a86' : '#2f4a74'} />)}
+                  {TOWERS.map((tower, i) => {
+                    const [left_, height, width, roof] = tower;
+                    const top = 300 - height;
+                    return (
+                      <g key={left_} data-part="tower">
+                        <path d={`M${left_} ${top}h${width}v${height + 6}h-${width}z${ROOFS[roof](left_, top, width)}`} fill={i % 2 ? '#2f4a74' : '#3c5a86'} />
+                        <path d={`M${left_ + width * 0.74} ${top}h${width * 0.26}v${height + 6}h-${width * 0.26}z`} fill="#0b1230" opacity=".2" />
+                        <path d={windowsOf(tower)} fill="#ffdf8a" style={{ opacity: 'var(--lit)' }} />
+                      </g>
+                    );
+                  })}
                 </g>
               ))}
-              <g data-part="windows" fill="#ffdf8a">
-                {tiles.map((x) => (
-                  <g key={x} transform={`translate(${x})`}>
-                    {TOWERS.flatMap(([left_, height, width]) => Array.from({ length: Math.floor((height - 20) / 13) }, (_, row) =>
-                      Array.from({ length: Math.floor((width - 8) / 10) }, (_, col) => ((left_ + row * 7 + col * 3) % 5 < 3
-                        ? <path key={`${left_}-${row}-${col}`} d={`M${left_ + 6 + col * 10} ${300 - height + 9 + row * 13}h4v6h-4z`} /> : null))))}
-                  </g>
-                ))}
-              </g>
             </g>
           </g>
           <g data-part="fields" fill="#2f4a34">
             {tiles.map((x) => (
               <g key={x} transform={`translate(${x})`}>
-                <path d="M0 284c60-22 120-20 186-4s128 10 187 4v60H0z" />
+                <path d={FIELD} />
                 <path d="M96 296c50-12 100-9 150 3M110 303c50-9 90-6 140 3M20 300c20-6 34-8 52-8M280 302c30 0 56-4 84-10" stroke="#fff" strokeOpacity=".16" strokeWidth="2" fill="none" />
-                {PALMS.map(([a, b]) => (
-                  <g key={a}><path d={`M${a} ${b + 10}V${b - 26}`} stroke="#4a3216" strokeWidth="3" /><path d={`M${a} ${b - 28}${CROWN}`} fill="#1d5a2a" /></g>
+                {PALMS.map((palm) => (
+                  <g key={palm.x} transform={`translate(${palm.x} ${palm.y.toFixed(1)}) scale(${palm.size * palm.lean} ${palm.size})`}>
+                    <ellipse cx="3" cy=".5" rx="13" ry="2.200" fill="#0b1206" opacity=".28" />
+                    <path d="M-3.200.8C-1.400-11-.6-24 3.200-37l2.800.6C3.400-24 2.600-11 3.400.8z" fill="#7d5a34" />
+                    <path d="M-1.900-6.500l4.700.3M-1.200-13l4.200.4M-.4-19.500l3.900.5M1-26l3.500.6M2.500-32l3.200.6" stroke="#4d3519" strokeWidth=".9" />
+                    <path d="M4.500-37c5-9 15-11 23-3-9-2-16-1-23 3zM4.500-37c-5-9-15-11-23-3 9-2 16-1 23 3zM4.500-37c8-3 17 2 19 12-6-7-12-10-19-12zM4.500-37c-8-3-17 2-19 12 6-7 12-10 19-12zM4.500-37c0-8 5-14 13-15-5 4-9 9-13 15zM4.500-37c0-8-5-14-13-15 5 4 9 9 13 15z" fill="#23682f" />
+                    <path d="M4.500-37c5-5 13-7 20-3-8-1-14 0-20 3zM4.500-37c-5-5-13-7-20-3 8-1 14 0 20 3z" fill="#358a43" />
+                    <g fill="#8a5a22"><circle cx="2.600" cy="-34.800" r="1.900" /><circle cx="6.200" cy="-34.600" r="1.900" /></g>
+                    <path d="M-9 1.500q1-5 3.200-6 .4 2.400 1 4 1.600-4.500 3.800-6 0 3.500.8 6 1.600-3.500 4.200-5-.4 3 .2 5 1.600-2 3.800-3-.6 3-1.500 5z" fill="#3c6a35" />
+                  </g>
                 ))}
-                <path d="M150 282v-14l13-9 13 9v14z" fill="#f3e6d2" /><path d="M146 269l17-13 17 13-3 3-14-10-14 10z" fill="#c51d1a" /><path d="M160 282v-9h6v9z" fill="#6b3b1c" />
+                <g transform={`translate(${HOUSE.x} ${HOUSE.y.toFixed(1)})`}>
+                  <ellipse cy=".5" rx="19" ry="2.200" fill="#0b1206" opacity=".28" />
+                  <path d="M-13 0v-14l13-9 13 9v14z" fill="#f3e6d2" /><path d="M-17-13l17-13 17 13-3 3-14-10-14 10z" fill="#c51d1a" /><path d="M-3 0v-9h6v9z" fill="#6b3b1c" />
+                </g>
               </g>
             ))}
           </g>
@@ -282,10 +348,12 @@ export const RoadScene = forwardRef<RoadHandle, RoadSceneProps>(({
           </g>
           <path d={`M0 312h${w}v${62 + below}H0z`} fill="#3b3b40" /><path d={`M0 312h${w}v5H0z`} fill="#8a7650" />
           <path data-part="dashes" d={`M-60 350H${w + 60}`} stroke="#fff" strokeWidth="5" strokeDasharray="34 26" />
-          <g data-part="stone" transform="translate(-200 0)">
-            <path d="M0 316v-40c0-24 40-24 40 0v40z" fill="#fff" /><path d="M0 284v-8c0-24 40-24 40 0v8z" fill="#2b7f31" />
-            <text data-part="stone-text" x="20" y="304" textAnchor="middle" fontWeight="700" fontSize="17" fill="#111" />
-          </g>
+          {Array.from({ length: STONES_SEEN }, (_, i) => (
+            <g key={i} data-part="stone" transform="translate(-400 0)" textAnchor="middle" fill="#111">
+              <path d="M0 316v-44c0-27 52-27 52 0v44z" fill="#fff" /><path d="M0 280v-8c0-27 52-27 52 0v8z" fill="#2b7f31" />
+              <text x="26" y="292.500" fontWeight="600" fontSize="10" /><text x="26" y="311" fontWeight="700" fontSize="19" />
+            </g>
+          ))}
           {traffic && (
             <g className="traffic" style={{ '--from': `${w + 30}px` } as React.CSSProperties}>
               <g transform="translate(0 276)">
