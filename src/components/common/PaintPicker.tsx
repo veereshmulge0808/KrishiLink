@@ -25,11 +25,11 @@ function spread(from: { x: number; y: number }, change: () => void) {
 }
 
 /** A row of lorries, one for each paint set. Picking one repaints the app on this device. */
-export const PaintPicker: React.FC<{ className?: string; large?: boolean }> = ({ className = '', large = false }) => {
+export const PaintPicker: React.FC<{ className?: string }> = ({ className = '' }) => {
   const isKn = useTranslation().i18n.language === 'kn';
   const { paint, setPaint } = useUiStore();
   return (
-    <div role="radiogroup" aria-label={isKn ? 'ಲಾರಿಯ ಬಣ್ಣ' : 'Paint of the lorry'} className={`grid grid-cols-2 gap-3 ${large ? 'lg:grid-cols-4' : 'sm:grid-cols-4'} ${className}`}>
+    <div role="radiogroup" aria-label={isKn ? 'ಲಾರಿಯ ಬಣ್ಣ' : 'Paint of the lorry'} className={`grid grid-cols-2 gap-3 sm:grid-cols-4 ${className}`}>
       {PAINTS.map(({ id, name }) => (
         <button
           key={id}
@@ -43,7 +43,7 @@ export const PaintPicker: React.FC<{ className?: string; large?: boolean }> = ({
           }}
           className={`paint-choice overflow-hidden rounded-xl border-2 text-left ${paint === id ? 'border-ink dark:border-white' : 'border-transparent'}`}
         >
-          <span className={`block overflow-hidden bg-primary-300 px-3 ${large ? 'pt-8' : 'pt-4'}`}>
+          <span className="block overflow-hidden bg-primary-300 px-3 pt-4">
             <LorryPicture className="mx-auto w-full max-w-[220px]" />
           </span>
           <span className="flex min-h-[44px] items-center justify-between gap-2 bg-primary px-3 font-semibold leading-tight text-white">

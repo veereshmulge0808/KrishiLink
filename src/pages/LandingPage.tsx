@@ -3,13 +3,13 @@ import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { LanguageSwitch } from '../components/common/LanguageSwitch';
 import { Logo } from '../components/common/Logo';
-import { PaintPicker } from '../components/common/PaintPicker';
 import { useSeen, WhenSeen } from '../components/common/Seen';
 import { CropArt } from '../components/crop/CropIcon';
 import { TripScene } from '../components/road/TripScene';
 import { CrateStack } from '../components/scale/CrateStack';
 import { NightRoad } from './landing/NightRoad';
 import { PlaceSigns } from './landing/PlaceSigns';
+import { Promises } from './landing/Promises';
 import { RouteBoard } from './landing/RouteBoard';
 import { ScaleDemo } from './landing/ScaleDemo';
 
@@ -42,6 +42,7 @@ export const LandingPage: React.FC = () => {
   const [row, landed] = useSeen<HTMLUListElement>(0.6);
   const [sign, signSeen] = useSeen<HTMLHeadingElement>(1);
   const [end, atEnd] = useSeen<HTMLDivElement>(0.6);
+  const why = isKn ? 'ಕೃಷಿಲಿಂಕ್ ಏಕೆ?' : 'Why KrishiLink?';
 
   const header = (
     <header className="mx-auto flex w-full max-w-7xl items-center justify-between gap-2 px-4 py-4 sm:px-8">
@@ -120,16 +121,17 @@ export const LandingPage: React.FC = () => {
         </div>
       </section>
 
-      <section id="paint" className="bg-primary-100 px-5 py-16 sm:px-8 lg:py-24">
-        <div className="mx-auto max-w-6xl">
+      <section id="why" className="relative overflow-hidden bg-primary-100 px-5 pb-14 pt-16 sm:px-8 lg:pt-24">
+        <div className="mx-auto max-w-7xl">
           <h2 ref={sign} className={`lettered text-[clamp(2.25rem,5vw,4rem)] leading-none ${signSeen ? '' : 'opacity-0'}`}>
-            {signSeen ? <Painted text={isKn ? 'ಲಾರಿಗೆ ಬಣ್ಣ ಹಚ್ಚಿ' : 'Paint the lorry'} /> : isKn ? 'ಲಾರಿಗೆ ಬಣ್ಣ ಹಚ್ಚಿ' : 'Paint the lorry'}
+            {signSeen ? <Painted text={why} /> : why}
           </h2>
-          <p className="mb-8 mt-4 max-w-xl text-lg">
-            {isKn ? 'ನಿಮಗೆ ಇಷ್ಟವಾದ ಬಣ್ಣ ಆರಿಸಿ. ನಿಮ್ಮ ಫೋನ್‌ನಲ್ಲಿ ಇಡೀ ಆ್ಯಪ್ ಅದೇ ಬಣ್ಣಕ್ಕೆ ಬದಲಾಗುತ್ತದೆ.' : 'Pick the one you like. The whole app takes its colours, on this device only.'}
+          <p className="mb-10 mt-4 max-w-xl text-lg">
+            {isKn ? 'ಎಲ್ಲರೂ ಓದುವಂತೆ ಲಾರಿಯ ಹಿಂದೆ ಬರೆದ ನಾಲ್ಕು ಮಾತುಗಳು.' : 'Four promises, painted where everyone can read them.'}
           </p>
-          <PaintPicker large />
+          <Promises isKn={isKn} />
         </div>
+        <div className="tail-road" aria-hidden="true" />
       </section>
 
       <section className="grid text-white md:grid-cols-2">
