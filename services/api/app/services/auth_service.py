@@ -19,7 +19,8 @@ from sqlalchemy.orm import Session
 from app.config import settings
 from app.models.user import User, Farmer, Buyer, PasswordCredential
 from app.models.enums import UserRole
-from app.core.security import create_access_token, create_refresh_token, decode_token
+from app.core.security import decode_token
+from app.core.staff import issue_tokens, session_is_valid
 from app.core.exceptions import KrishiLinkException, UnauthenticatedException
 from app.services.settings_service import get_setting
 
@@ -175,8 +176,7 @@ def verify_otp(db: Session, request_id: str, otp: str) -> Tuple[str, str, User, 
     # Clean up store after successful auth
     _otp_store.pop(request_id, None)
 
-    access_token = create_access_token(user.id, user.role)
-    refresh_token = create_refresh_token(user.id, user.role)
+    access_token, refresh_token = issue_tokens(db, user)
     return access_token, refresh_token, user, needs_onboarding
 
 
@@ -191,9 +191,6 @@ def refresh_user_token(db: Session, refresh_token: str) -> Tuple[str, str]:
         raise UnauthenticatedException(f"Token refresh failed: {str(e)}")
 
     user = db.query(User).filter(User.id == user_id, User.is_active == True).first()
-    if not user:
+    if not user or not session_is_valid(db, user, payload):
         raise UnauthenticatedException("User inactive or not found")
-
-    new_access = create_access_token(user.id, user.role)
-    new_refresh = create_refresh_token(user.id, user.role)
-    return new_access, new_refresh
+    return issue_tokens(db, user, session_end=payload["exp"])

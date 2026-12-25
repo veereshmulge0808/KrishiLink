@@ -117,17 +117,20 @@ def test_demo_login_issues_token_only_for_fixed_allowlisted_identity(db_session,
     monkeypatch.setattr(settings, "ENVIRONMENT", "development")
     monkeypatch.setattr(settings, "ENABLE_DEMO_MODE", False)
     monkeypatch.setattr(settings, "DATABASE_URL", "sqlite+pysqlite:///" + DEMO_DB.as_posix())
-    admin = User(phone="+919999005001", name="Demo Admin", role=UserRole.ADMIN)
-    db_session.add(admin)
+    buyer = User(phone="+919999002001", name="Demo Buyer", role=UserRole.BUYER)
+    db_session.add_all([buyer, User(phone="+919999005001", name="Demo Admin", role=UserRole.ADMIN)])
     db_session.commit()
     with pytest.raises(HTTPException) as disabled:
-        api_demo_login(DemoLoginIn(role=UserRole.ADMIN), db_session)
+        api_demo_login(DemoLoginIn(role=UserRole.BUYER), db_session)
     assert disabled.value.status_code == 404
 
     monkeypatch.setattr(settings, "ENABLE_DEMO_MODE", True)
-    result = api_demo_login(DemoLoginIn(role=UserRole.ADMIN), db_session)
-    assert result["user"]["id"] == str(admin.id)
-    assert result["user"]["role"] == "admin"
+    for staff in (UserRole.ADMIN, UserRole.SUPER_ADMIN, UserRole.HUB_STAFF):
+        with pytest.raises(HTTPException):
+            api_demo_login(DemoLoginIn(role=staff), db_session)
+    result = api_demo_login(DemoLoginIn(role=UserRole.BUYER), db_session)
+    assert result["user"]["id"] == str(buyer.id)
+    assert result["user"]["role"] == "buyer"
     assert result["demo_mode"] is True
     assert result["access_token"] and result["access_token"] != "demo-session"
 

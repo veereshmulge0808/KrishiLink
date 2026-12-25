@@ -7,11 +7,12 @@
  */
 import { mkdir } from 'node:fs/promises';
 import { chromium } from 'playwright-core';
+import { passwordOf, PHONES } from './logins.mjs';
 
 const SITE = process.env.APP_URL ?? 'http://localhost:5173';
 const [shots, ...only] = process.argv.slice(2);
 const SIZES = { phone: { width: 390, height: 844 }, desktop: { width: 1440, height: 900 } };
-const LOGIN = { buyer: '9876543201', farmer: '9876543202', driver: '9876543203', admin: '9876543204' };
+const { hub_staff: _, ...LOGIN } = PHONES;
 const SCREENS = {
   guest: ['/', '/auth/login'],
   buyer: ['/buyer', '/buyer/cart', '/buyer/orders', '/buyer/account'],
@@ -33,7 +34,7 @@ async function login(role) {
     await phone.or(page.locator('.grid > button')).first().waitFor();
     if (await phone.count()) {
       await phone.fill(LOGIN[role]);
-      await page.locator('input[type=password]').fill('123456');
+      await page.locator('input[type=password]').fill(passwordOf(LOGIN[role]));
       await page.locator('form button[type=submit]').click();
     } else {
       await demo.click(); // the demo build has one button per role

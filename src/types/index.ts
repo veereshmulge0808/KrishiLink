@@ -406,7 +406,7 @@ export interface FarmerSettlement {
 
 export interface AlertItem {
   id: string;
-  type: 'DELAY' | 'STOCK_LOW' | 'STOCK_OUT' | 'VARIANCE' | 'INCIDENT' | 'THRESHOLD_WARNING'
+  type: 'LOGIN' | 'DELAY' | 'STOCK_LOW' | 'STOCK_OUT' | 'VARIANCE' | 'INCIDENT' | 'THRESHOLD_WARNING'
     | 'NEW_ORDER' | 'ORDER' | 'PAYMENT' | 'PRICING' | 'TRANSFER';
   severity: 'low' | 'medium' | 'high' | 'critical';
   title: string;

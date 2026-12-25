@@ -43,5 +43,6 @@ Write-Host "  - ML & OR-Tools Worker : http://127.0.0.1:8001/health"
 Write-Host "  - Core API Gateway     : http://localhost:8000/docs"
 Write-Host "  - Vite Frontend        : http://localhost:5173"
 Write-Host ""
-Write-Host "Demo Logins (Password: 123456):" -ForegroundColor Yellow
-Write-Host "  Buyer: 9876543201 | Farmer: 9876543202 | Driver: 9876543203 | Admin: 9876543204 | Hub Staff: 9876543205"
+Write-Host "Sample logins (password 123456):" -ForegroundColor Yellow
+Write-Host "  Buyer: 9876543201 | Farmer: 9876543202 | Driver: 9876543203"
+Write-Host "  Admin and hub staff logins are private to this computer: services\api\krishilink.staff-logins.txt"

@@ -7,6 +7,8 @@ All people and businesses are invented. It refuses to touch anything but a local
 from __future__ import annotations
 
 import json
+import os
+import secrets
 from datetime import datetime, time, timedelta, timezone
 from pathlib import Path
 
@@ -22,9 +24,9 @@ from app.models.enums import (
     HubType, LedgerReason, ListingStatus, OrderStatus, PaymentDirection, PaymentMode, PaymentStatus, UserRole,
 )
 from app.models.user import PasswordCredential
-from app.services.password_service import hash_password
+from app.services.password_service import hash_password, password_matches, set_password
 
-LOCAL_PASSWORD = "123456"
+LOCAL_PASSWORD = "123456"  # farmers, buyers and drivers only
 FORECASTS = Path(__file__).resolve().parents[3] / "krishilink-ml/artifacts/published/latest/price_bands.json"
 
 HUBS = [
@@ -85,6 +87,43 @@ def _account(db: Session, phone: str, name: str, role: UserRole, password_hash: 
     return user
 
 
+def staff_logins_file() -> Path | None:
+    """Next to the database it belongs to. Git ignores it."""
+    database = make_url(settings.DATABASE_URL).database
+    return None if not database or database == ":memory:" else Path(database).with_suffix(".staff-logins.txt")
+
+
+def _save_staff_login(user: User, password: str) -> None:
+    file = staff_logins_file()
+    if file is None:
+        return
+    old = file.read_text(encoding="utf-8").splitlines() if file.exists() else [
+        "Staff logins for the sample data on this computer. Keep this file private: do not share or commit it.",
+        "A password changed later in the app is not updated here.", "",
+    ]
+    lines = [line for line in old if user.phone[-10:] not in line]
+    file.touch(mode=0o600)
+    file.write_text("\n".join([*lines, f"{user.phone[-10:]}  {password}  {user.role.value}, {user.name}"]) + "\n", encoding="utf-8")
+
+
+def _staff_account(db: Session, phone: str, name: str, role: UserRole) -> User:
+    """
+    Staff never get the public sample password. Each computer makes its own, and an older database
+    that still has the sample one gets a new one too. STAFF_PASSWORD sets it for tests.
+    """
+    user = _get_or_add(db, User, {"phone": phone}, name=name, role=role, language="en")
+    credential = db.get(PasswordCredential, user.id)
+    if user.role != role or credential and not password_matches(LOCAL_PASSWORD, credential.password_hash):
+        return user
+    password = os.environ.get("STAFF_PASSWORD")
+    if not password:
+        letters = "abcdefghjkmnpqrstuvwxyz23456789"  # no look-alikes
+        password = "-".join("".join(secrets.choice(letters) for _ in range(4)) for _ in range(4))
+        _save_staff_login(user, password)
+    set_password(db, user, password)
+    return user
+
+
 def _price_ranges() -> dict[str, tuple[float, float, float]]:
     """Forecast ranges when the ML service has published them, else the usual ranges above."""
     ranges = {slug: (low, high, (low + high) / 2) for slug, *_, low, high in CROPS}
@@ -115,8 +154,8 @@ def seed() -> None:
                               shelf_life_hours=hours, min_order_kg=5, default_min_kg=20, active=True)
             for slug, en, kn, category, organic, hours, _, _ in CROPS
         }
-        admin = _account(db, "+919876543204", "Anita Rao", UserRole.ADMIN, secret)
-        staff = _account(db, "+919876543205", "Praveen Nayak", UserRole.HUB_STAFF, secret)
+        admin = _staff_account(db, "+919876543204", "Anita Rao", UserRole.ADMIN)
+        staff = _staff_account(db, "+919876543205", "Praveen Nayak", UserRole.HUB_STAFF)
         _get_or_add(db, HubStaff, {"user_id": staff.id, "hub_id": hubs[0].id})
 
         farmers = []

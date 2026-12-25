@@ -15,6 +15,7 @@ trap stop EXIT INT TERM
 echo
 echo "  App      http://localhost:5173"
 echo "  API docs http://localhost:8000/docs"
-echo "  Sample logins (password 123456): buyer 9876543201, farmer 9876543202, driver 9876543203, admin 9876543204"
+echo "  Sample logins (password 123456): buyer 9876543201, farmer 9876543202, driver 9876543203"
+echo "  Admin and hub staff logins are private to this computer: services/api/krishilink.staff-logins.txt"
 echo
 wait -n  # if one service stops, stop the rest so the problem is not missed

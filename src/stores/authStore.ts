@@ -2,12 +2,15 @@ import { create } from 'zustand';
 import { User, Role } from '../types';
 import { changeLanguage } from '../i18n';
 import { API_DEMO_MODE, ApiError, requestApi } from '../lib/api/client';
+import { STAFF_SEEN_KEY } from '../lib/staffSession';
 
 export interface AuthState {
   user: User | null;
   role: Role;
   token: string | null;
   isAuthenticated: boolean;
+  /** Why the last staff login ended by itself. The login page says so. */
+  ended?: 'idle' | 'expired';
   acceptSession: (session: AuthSession) => User;
   setUser: (user: User | null) => void;
   loginWithPhone: (phone: string) => Promise<string>;
@@ -96,7 +99,8 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     localStorage.setItem(tokenKey, session.access_token);
     localStorage.setItem(refreshKey, session.refresh_token);
     localStorage.setItem(userKey, JSON.stringify(user));
-    set({ user, role: user.role, token: session.access_token, isAuthenticated: true });
+    localStorage.removeItem(STAFF_SEEN_KEY);
+    set({ user, role: user.role, token: session.access_token, isAuthenticated: true, ended: undefined });
     return user;
   },
 
@@ -133,7 +137,8 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     localStorage.removeItem(tokenKey);
     localStorage.removeItem(refreshKey);
     localStorage.removeItem(userKey);
-    set({ user: null, role: 'buyer', token: null, isAuthenticated: false });
+    localStorage.removeItem(STAFF_SEEN_KEY);
+    set({ user: null, role: 'buyer', token: null, isAuthenticated: false, ended: undefined });
   },
 
   switchDemoRole: (role) => {

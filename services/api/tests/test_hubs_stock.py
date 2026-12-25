@@ -30,7 +30,7 @@ def test_hubs_stock_matrix_and_buttons(db_session, seed_data):
     assert updated_btn.status == StockStatus.LOW
 
     # 3. View hub stock status
-    status_resp = api_get_hub_stock_status(id=main_hub.id, db=db_session)
+    status_resp = api_get_hub_stock_status(id=main_hub.id, current_user=seed_data["admin_user"], db=db_session)
     tomato_status = next(s for s in status_resp["items"] if s["crop_id"] == tomato.id)
     assert tomato_status["status"] == StockStatus.LOW
 

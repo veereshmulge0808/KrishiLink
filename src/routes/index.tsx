@@ -1,6 +1,6 @@
 import React, { Suspense, lazy } from 'react';
 import { LorryLoader } from '../components/common/LorryLoader';
-import { createBrowserRouter, Navigate } from 'react-router-dom';
+import { createBrowserRouter, Navigate, Outlet } from 'react-router-dom';
 import type { RouteObject } from 'react-router-dom';
 import { ErrorPage } from '../pages/ErrorPage';
 
@@ -145,21 +145,27 @@ const routes: RouteObject[] = [
       </RoleGuard>
     ),
     children: [
-      { index: true, element: <SuspenseWrapper><ControlTower /></SuspenseWrapper> },
+      // Hub staff may open the hub pages only
       { path: 'hubs', element: <SuspenseWrapper><Hubs /></SuspenseWrapper> },
       { path: 'hubs/:id', element: <SuspenseWrapper><HubDetail /></SuspenseWrapper> },
-      { path: 'transfers', element: <SuspenseWrapper><Transfers /></SuspenseWrapper> },
-      { path: 'dispatch', element: <SuspenseWrapper><Dispatch /></SuspenseWrapper> },
-      { path: 'trips', element: <SuspenseWrapper><AdminTrips /></SuspenseWrapper> },
-      { path: 'trips/:id', element: <SuspenseWrapper><AdminTripDetail /></SuspenseWrapper> },
-      { path: 'orders', element: <SuspenseWrapper><AdminOrders /></SuspenseWrapper> },
-      { path: 'farmers', element: <SuspenseWrapper><Farmers /></SuspenseWrapper> },
-      { path: 'buyers', element: <SuspenseWrapper><Buyers /></SuspenseWrapper> },
-      { path: 'drivers', element: <SuspenseWrapper><Drivers /></SuspenseWrapper> },
-      { path: 'pricing', element: <SuspenseWrapper><Pricing /></SuspenseWrapper> },
-      { path: 'forecasts', element: <SuspenseWrapper><Forecasts /></SuspenseWrapper> },
-      { path: 'payments', element: <SuspenseWrapper><AdminPayments /></SuspenseWrapper> },
-      { path: 'settings', element: <SuspenseWrapper><Settings /></SuspenseWrapper> },
+      {
+        element: <RoleGuard allowedRoles={['admin']}><Outlet /></RoleGuard>,
+        children: [
+          { index: true, element: <SuspenseWrapper><ControlTower /></SuspenseWrapper> },
+          { path: 'transfers', element: <SuspenseWrapper><Transfers /></SuspenseWrapper> },
+          { path: 'dispatch', element: <SuspenseWrapper><Dispatch /></SuspenseWrapper> },
+          { path: 'trips', element: <SuspenseWrapper><AdminTrips /></SuspenseWrapper> },
+          { path: 'trips/:id', element: <SuspenseWrapper><AdminTripDetail /></SuspenseWrapper> },
+          { path: 'orders', element: <SuspenseWrapper><AdminOrders /></SuspenseWrapper> },
+          { path: 'farmers', element: <SuspenseWrapper><Farmers /></SuspenseWrapper> },
+          { path: 'buyers', element: <SuspenseWrapper><Buyers /></SuspenseWrapper> },
+          { path: 'drivers', element: <SuspenseWrapper><Drivers /></SuspenseWrapper> },
+          { path: 'pricing', element: <SuspenseWrapper><Pricing /></SuspenseWrapper> },
+          { path: 'forecasts', element: <SuspenseWrapper><Forecasts /></SuspenseWrapper> },
+          { path: 'payments', element: <SuspenseWrapper><AdminPayments /></SuspenseWrapper> },
+          { path: 'settings', element: <SuspenseWrapper><Settings /></SuspenseWrapper> },
+        ],
+      },
     ],
   },
 

@@ -5,6 +5,8 @@
  * Needs the app running with sample data (see README). Works only against this computer.
  *   node e2e/drive.mjs [minutes for the whole way, default 4]
  */
+import { passwordOf } from './logins.mjs';
+
 const API = 'http://localhost:8000/api/v1';
 const SITE = 'http://localhost:5173';
 const minutes = Number(process.argv[2] ?? 4);
@@ -23,7 +25,7 @@ const call = (token) => async (path, body, method = body === undefined ? 'GET' :
   if (!answer.ok) throw new Error(`${method} ${path}: ${answer.status} ${text.slice(0, 300)}`);
   return text ? JSON.parse(text) : null;
 };
-const login = async (phone) => call((await call()('/auth/login', { phone, password: '123456' })).access_token);
+const login = async (phone) => call((await call()('/auth/login', { phone, password: passwordOf(phone) })).access_token);
 const list = (answer) => answer.items ?? answer;
 
 const [buyer, driver, admin] = await Promise.all(['9876543201', '9876543203', '9876543204'].map(login));

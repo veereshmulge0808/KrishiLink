@@ -567,5 +567,20 @@
   "Paint of the lorry": "ಲಾರಿಯ ಬಣ್ಣ",
   "To change your phone number, contact our team.": "ಫೋನ್ ಸಂಖ್ಯೆ ಬದಲಾಯಿಸಲು ನಮ್ಮ ತಂಡವನ್ನು ಸಂಪರ್ಕಿಸಿ.",
   "Leave empty if you do not have one": "ಇಲ್ಲದಿದ್ದರೆ ಖಾಲಿ ಬಿಡಿ",
-  "Building, street, landmark, PIN code": "ಕಟ್ಟಡ, ರಸ್ತೆ, ಗುರುತು, ಪಿನ್ ಕೋಡ್"
+  "Building, street, landmark, PIN code": "ಕಟ್ಟಡ, ರಸ್ತೆ, ಗುರುತು, ಪಿನ್ ಕೋಡ್",
+
+  "Hide password": "ಪಾಸ್‌ವರ್ಡ್ ಮರೆಮಾಡಿ",
+  "Show password": "ಪಾಸ್‌ವರ್ಡ್ ತೋರಿಸಿ",
+  "Change password": "ಪಾಸ್‌ವರ್ಡ್ ಬದಲಾಯಿಸಿ",
+  "Current password": "ಈಗಿನ ಪಾಸ್‌ವರ್ಡ್",
+  "New password": "ಹೊಸ ಪಾಸ್‌ವರ್ಡ್",
+  "New password again": "ಹೊಸ ಪಾಸ್‌ವರ್ಡ್ ಮತ್ತೊಮ್ಮೆ",
+  "You stay logged in here. Every other device is logged out.": "ಇಲ್ಲಿ ಲಾಗಿನ್ ಉಳಿಯುತ್ತದೆ. ಬೇರೆ ಎಲ್ಲಾ ಸಾಧನಗಳಲ್ಲಿ ಲಾಗ್ ಔಟ್ ಆಗುತ್ತದೆ.",
+  "At least {n} characters. Three or four unrelated words are easy to remember.": "ಕನಿಷ್ಠ {n} ಅಕ್ಷರ. ಸಂಬಂಧವಿಲ್ಲದ ಮೂರು ಅಥವಾ ನಾಲ್ಕು ಪದಗಳು ನೆನಪಿಡಲು ಸುಲಭ.",
+  "The two passwords are not the same": "ಎರಡೂ ಪಾಸ್‌ವರ್ಡ್ ಒಂದೇ ಅಲ್ಲ",
+  "The current password is wrong": "ಈಗಿನ ಪಾಸ್‌ವರ್ಡ್ ತಪ್ಪಾಗಿದೆ",
+  "This password is too easy to guess. Use different words, without the phone number.": "ಈ ಪಾಸ್‌ವರ್ಡ್ ಊಹಿಸುವುದು ಸುಲಭ. ಬೇರೆ ಪದಗಳನ್ನು ಬಳಸಿ, ಫೋನ್ ಸಂಖ್ಯೆ ಬೇಡ.",
+  "Choose a password that is different from the current one": "ಈಗಿನದಕ್ಕಿಂತ ಬೇರೆ ಪಾಸ್‌ವರ್ಡ್ ಆಯ್ಕೆಮಾಡಿ",
+  "Too many wrong tries. Try again in 15 minutes.": "ಹಲವು ಬಾರಿ ತಪ್ಪಾಗಿದೆ. 15 ನಿಮಿಷಗಳ ನಂತರ ಪ್ರಯತ್ನಿಸಿ.",
+  "Your password is changed. Every other device is logged out.": "ನಿಮ್ಮ ಪಾಸ್‌ವರ್ಡ್ ಬದಲಾಗಿದೆ. ಬೇರೆ ಎಲ್ಲಾ ಸಾಧನಗಳಲ್ಲಿ ಲಾಗ್ ಔಟ್ ಆಗಿದೆ."
 }

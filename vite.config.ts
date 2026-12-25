@@ -39,7 +39,8 @@ export default defineConfig({
   },
   server: {
     port: 5173,
-    host: true,
+    // Only this computer. start_frontend.sh opens it to the Wi-Fi when WEB_HOST is set
+    host: '127.0.0.1',
     proxy: {
       '/api': {
         target: 'http://127.0.0.1:8000',

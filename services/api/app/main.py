@@ -27,8 +27,10 @@ app = FastAPI(
     title=settings.APP_NAME,
     version=settings.APP_VERSION,
     description="KrishiLink Farm-to-Bulk-Buyer Logistics Platform API (Bengaluru & Surrounding Villages)",
-    docs_url="/docs",
-    openapi_url="/openapi.json",
+    # The full list of addresses is for developers only
+    docs_url="/docs" if settings.is_development else None,
+    redoc_url=None,
+    openapi_url="/openapi.json" if settings.is_development else None,
     lifespan=lifespan
 )
 

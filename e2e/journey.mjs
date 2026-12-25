@@ -7,11 +7,11 @@
 import assert from 'node:assert/strict';
 import { mkdir } from 'node:fs/promises';
 import { chromium } from 'playwright-core';
+import { passwordOf, PHONES as SAMPLE } from './logins.mjs';
 
 const SITE = process.env.APP_URL ?? 'http://localhost:5173';
 const SHOTS = process.argv[2];
-const PASSWORD = '123456';
-const PHONES = { buyer: '9876543201', farmer: '9876543202', driver: '9876543203', admin: '9876543204' };
+const PHONES = { ...SAMPLE };
 const PHONE_SIZE = { width: 390, height: 844 };
 const VEMGAL = { latitude: 13.1672, longitude: 78.0821 };
 const SUGATUR = { latitude: 13.1755, longitude: 78.1512 };
@@ -35,7 +35,7 @@ async function open(role, options = {}) {
   });
   await page.goto(`${SITE}/auth/login`);
   await page.locator('input[type=tel]').fill(PHONES[role]);
-  await page.locator('input[type=password]').fill(PASSWORD);
+  await page.locator('input[type=password]').fill(passwordOf(PHONES[role]));
   await page.locator('form button[type=submit]').click();
   await page.waitForURL(`**/${role}`);
   return page;

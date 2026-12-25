@@ -1,50 +1,25 @@
 import React, { useEffect, useState } from 'react';
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
-import { Eye, EyeOff, ShoppingBag, Sprout, Truck, Shield } from 'lucide-react';
+import { ShoppingBag, Sprout, Truck, Shield } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { LanguageSwitch } from '../../components/common/LanguageSwitch';
 import { Logo } from '../../components/common/Logo';
 import { TripScene } from '../../components/road/TripScene';
 import { Notice } from '../../components/common/Notice';
 import { Field, inputClass, TextField } from '../../components/forms/Field';
+import { MIN_PASSWORD, PasswordInput } from '../../components/forms/PasswordInput';
 import { PhoneInput } from '../../components/forms/PhoneInput';
 import { Button } from '../../components/ui/button';
 import { API_DEMO_MODE, requestApi } from '../../lib/api/client';
 import { BUYER_TYPES } from '../../lib/constants';
 import { buyerType } from '../../lib/buyerType';
+import { STAFF_IDLE_MINUTES } from '../../lib/staffSession';
 import { useAuthStore, type AuthSession } from '../../stores/authStore';
 import { Role } from '../../types';
 
 const dashboardPath = (role: Role) => (role === 'hub_staff' ? '/admin/hubs' : `/${role}`);
-const MIN_PASSWORD = 8;
 const EMPTY = { name: '', phone: '', password: '', business_type: BUYER_TYPES[0] as string, address: '', village: '', taluk: '' };
-
-const PasswordInput: React.FC<{ value: string; onChange: (value: string) => void; isNew?: boolean; isKn: boolean }> = ({ value, onChange, isNew, isKn }) => {
-  const [visible, setVisible] = useState(false);
-  return (
-    <div className="relative">
-      <input
-        type={visible ? 'text' : 'password'}
-        required
-        minLength={isNew ? MIN_PASSWORD : undefined}
-        autoComplete={isNew ? 'new-password' : 'current-password'}
-        aria-label={isKn ? 'ಪಾಸ್‌ವರ್ಡ್' : 'Password'}
-        value={value}
-        onChange={(event) => onChange(event.target.value)}
-        className={`${inputClass} pr-12`}
-      />
-      <button
-        type="button"
-        onClick={() => setVisible(!visible)}
-        aria-label={visible ? 'Hide password' : 'Show password'}
-        className="absolute inset-y-0 right-0 px-3 text-slate-500"
-      >
-        {visible ? <EyeOff className="h-5 w-5" /> : <Eye className="h-5 w-5" />}
-      </button>
-    </div>
-  );
-};
 
 export const Login: React.FC = () => {
   const navigate = useNavigate();
@@ -53,7 +28,7 @@ export const Login: React.FC = () => {
   const [searchParams] = useSearchParams();
   const { i18n } = useTranslation();
   const isKn = i18n.language === 'kn';
-  const { acceptSession, fetchCurrentUser, loginWithPhone, switchDemoRole } = useAuthStore();
+  const { acceptSession, ended, fetchCurrentUser, loginWithPhone, switchDemoRole } = useAuthStore();
 
   const [mode, setMode] = useState<'login' | 'register'>(searchParams.get('mode') === 'register' ? 'register' : 'login');
   const [role, setRole] = useState<'buyer' | 'farmer'>(searchParams.get('role') === 'farmer' ? 'farmer' : 'buyer');
@@ -233,10 +208,17 @@ export const Login: React.FC = () => {
                 label={isKn ? 'ಪಾಸ್‌ವರ್ಡ್' : 'Password'}
                 hint={mode === 'register' ? (isKn ? `ಕನಿಷ್ಠ ${MIN_PASSWORD} ಅಕ್ಷರ` : `At least ${MIN_PASSWORD} characters`) : undefined}
               >
-                <PasswordInput value={form.password} onChange={(password) => change({ password })} isNew={mode === 'register'} isKn={isKn} />
+                <PasswordInput value={form.password} onChange={(password) => change({ password })} minLength={mode === 'register' ? MIN_PASSWORD : undefined} label={isKn ? 'ಪಾಸ್‌ವರ್ಡ್' : 'Password'} />
               </Field>
 
               {error && <Notice tone="error">{error}</Notice>}
+              {!error && ended && (
+                <Notice tone="info">
+                  {ended === 'idle'
+                    ? isKn ? `${STAFF_IDLE_MINUTES} ನಿಮಿಷ ಬಳಸದ ಕಾರಣ ಲಾಗ್ ಔಟ್ ಮಾಡಲಾಗಿದೆ.` : `You were logged out because this screen was not used for ${STAFF_IDLE_MINUTES} minutes.`
+                    : isKn ? 'ನಿಮ್ಮ ಲಾಗಿನ್ ಅವಧಿ ಮುಗಿದಿದೆ. ಮತ್ತೆ ಲಾಗಿನ್ ಆಗಿ.' : 'Your login has ended. Log in again.'}
+                </Notice>
+              )}
 
               <Button type="submit" size="xl" disabled={busy || form.phone.length !== 10} className="w-full font-black">
                 {busy ? (isKn ? 'ದಯವಿಟ್ಟು ಕಾಯಿರಿ…' : 'Please wait…') : mode === 'login' ? (isKn ? 'ಲಾಗಿನ್' : 'Log in') : isKn ? 'ಖಾತೆ ತೆರೆಯಿರಿ' : 'Create account'}

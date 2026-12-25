@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { NavLink, Outlet, ScrollRestoration, useLocation, useNavigate } from 'react-router-dom';
 import {
-  ArrowLeftRight, Bell, IndianRupee, LayoutDashboard, LineChart, LogOut, Menu, Moon, Navigation, Send,
+  ArrowLeftRight, Bell, IndianRupee, KeyRound, LayoutDashboard, LineChart, LogOut, Menu, Moon, Navigation, Send,
   Settings, ShoppingCart, Store, Sun, TrendingUp, Truck, Users, Warehouse, X,
 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
@@ -14,9 +14,11 @@ import { Notice } from '../components/common/Notice';
 import { TextField } from '../components/forms/Field';
 import { Button } from '../components/ui/button';
 import { Dialog, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '../components/ui/dialog';
+import { ChangePassword } from '../components/admin/ChangePassword';
 import { useAlerts } from '../features/pricing/hooks';
 import { updateMyName } from '../lib/api';
 import { API_DEMO_MODE } from '../lib/api/client';
+import { useStaffSession } from '../lib/staffSession';
 import { useAuthStore } from '../stores/authStore';
 import { useUiStore } from '../stores/uiStore';
 import { useLogout } from './PortalLayout';
@@ -27,12 +29,15 @@ export const AdminLayout: React.FC = () => {
   const { pathname } = useLocation();
   const { t, i18n } = useTranslation();
   const logout = useLogout();
+  useStaffSession((why) => { logout(); useAuthStore.setState({ ended: why }); });
   const { darkMode, toggleDarkMode, sidebarOpen, toggleSidebar } = useUiStore();
   const { user, setUser } = useAuthStore();
   const isHubStaff = user?.role === 'hub_staff';
   const { data: alerts = [] } = useAlerts(!isHubStaff);
   const [menuOpen, setMenuOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
+  const [passwordOpen, setPasswordOpen] = useState(false);
+  const [passwordSaved, setPasswordSaved] = useState(false);
   const [name, setName] = useState('');
   const [error, setError] = useState('');
 
@@ -149,7 +154,7 @@ export const AdminLayout: React.FC = () => {
             </button>
             <button
               type="button"
-              onClick={() => { setName(user?.name ?? ''); setError(''); setProfileOpen(true); }}
+              onClick={() => { setName(user?.name ?? ''); setError(''); setPasswordSaved(false); setProfileOpen(true); }}
               aria-label={say('Your account')}
               className="flex items-center gap-2 h-11 pl-1.5 pr-1.5 xl:pr-3 rounded-lg border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800"
             >
@@ -173,6 +178,13 @@ export const AdminLayout: React.FC = () => {
             <DialogDescription>{user?.phone} · {isHubStaff ? say('Hub staff') : say('Operations team')}</DialogDescription>
           </DialogHeader>
           <TextField label={say('Name')} required maxLength={120} value={name} onChange={setName} />
+          {!API_DEMO_MODE && (
+            <Button type="button" variant="outline" className="mt-4" onClick={() => { setProfileOpen(false); setPasswordOpen(true); }}>
+              <KeyRound className="mr-1.5 h-4 w-4" />
+              {say('Change password')}
+            </Button>
+          )}
+          {passwordSaved && <Notice tone="success" className="mt-3">{say('Your password is changed. Every other device is logged out.')}</Notice>}
           <p className="mb-2 mt-5 text-sm font-semibold">{say('Colours on this device')}</p>
           <PaintPicker />
           {error && <Notice tone="error" className="mt-3">{error}</Notice>}
@@ -185,6 +197,12 @@ export const AdminLayout: React.FC = () => {
           </DialogFooter>
         </form>
       </Dialog>
+      {passwordOpen && (
+        <ChangePassword
+          onClose={() => setPasswordOpen(false)}
+          onSaved={() => { setPasswordOpen(false); setPasswordSaved(true); setProfileOpen(true); }}
+        />
+      )}
     </div>
   );
 };

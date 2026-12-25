@@ -1,3 +1,4 @@
+import secrets
 from pathlib import Path
 from typing import Annotated, List
 from pydantic import field_validator
@@ -5,6 +6,8 @@ from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 
 _BASE_DIR = Path(__file__).resolve().parent.parent
 _DEFAULT_DB_FILE = str(_BASE_DIR / "krishilink.db").replace("\\", "/")
+_LOCAL_KEY_FILE = _BASE_DIR / ".local-secret-key"
+MIN_SECRET_KEY = 32
 
 
 class Settings(BaseSettings):
@@ -24,10 +27,13 @@ class Settings(BaseSettings):
         return bool(v)
 
     # Security
-    SECRET_KEY: str = "development-insecure-secret-key-32-chars-minimum-krishilink"
+    SECRET_KEY: str = ""  # signs logins. Empty in development: a random one is made for this computer
     ALGORITHM: str = "HS256"
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 120
     REFRESH_TOKEN_EXPIRE_DAYS: int = 30
+    # Admin and hub staff: a short token, and a new login every working day
+    STAFF_ACCESS_TOKEN_MINUTES: int = 30
+    STAFF_SESSION_HOURS: int = 12
 
     # Database
     DATABASE_URL: str = f"sqlite+pysqlite:///{_DEFAULT_DB_FILE}"
@@ -90,14 +96,27 @@ class Settings(BaseSettings):
 
     @property
     def using_insecure_secret(self) -> bool:
-        return self.SECRET_KEY.startswith("development-insecure")
+        """Too short, or the old key that anyone can read in the public code."""
+        return len(self.SECRET_KEY) < MIN_SECRET_KEY or self.SECRET_KEY.startswith("development-insecure")
+
+
+def _local_secret_key() -> str:
+    """A random key for this computer, made once. Git ignores the file."""
+    try:
+        with open(_LOCAL_KEY_FILE, "x", encoding="utf-8") as file:
+            file.write(secrets.token_urlsafe(48))
+        _LOCAL_KEY_FILE.chmod(0o600)
+    except FileExistsError:
+        pass
+    return _LOCAL_KEY_FILE.read_text(encoding="utf-8").strip()
 
 
 settings = Settings()
 
-# Hard-fail in production if still using insecure default secret
-if not settings.is_development and settings.using_insecure_secret:
+if settings.is_development and settings.using_insecure_secret:
+    settings.SECRET_KEY = _local_secret_key()
+if settings.using_insecure_secret:
     raise RuntimeError(
-        "FATAL: SECRET_KEY is set to the insecure development default. "
-        "Set a strong random SECRET_KEY before deploying to production."
+        f"FATAL: set SECRET_KEY to a random text of at least {MIN_SECRET_KEY} characters. "
+        "See services/api/.env.example."
     )

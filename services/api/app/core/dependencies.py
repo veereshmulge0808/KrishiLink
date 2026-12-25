@@ -7,6 +7,7 @@ from sqlalchemy.orm import Session
 from app.database import get_db
 from app.core.security import decode_token
 from app.core.exceptions import UnauthenticatedException, ForbiddenException
+from app.core.staff import session_is_valid
 from app.models.user import User
 from app.models.enums import UserRole
 
@@ -35,6 +36,8 @@ def get_current_user(
     user = db.query(User).filter(User.id == user_id, User.is_active == True).first()
     if not user:
         raise UnauthenticatedException("User not found or inactive")
+    if not session_is_valid(db, user, payload):
+        raise UnauthenticatedException("The password was changed. Log in again")
     return user
 
 
