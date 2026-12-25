@@ -5,7 +5,7 @@ import { LanguageSwitch } from '../components/common/LanguageSwitch';
 import { Logo } from '../components/common/Logo';
 import { useSeen, WhenSeen } from '../components/common/Seen';
 import { CropArt } from '../components/crop/CropIcon';
-import { TripScene } from '../components/road/TripScene';
+import { RoundTrip } from '../components/road/RoundTrip';
 import { CrateStack } from '../components/scale/CrateStack';
 import { NightRoad } from './landing/NightRoad';
 import { PlaceSigns } from './landing/PlaceSigns';
@@ -41,7 +41,6 @@ export const LandingPage: React.FC = () => {
   const name = ([en, kn]: string[]) => (isKn ? kn : en);
   const [row, landed] = useSeen<HTMLUListElement>(0.6);
   const [sign, signSeen] = useSeen<HTMLHeadingElement>(1);
-  const [end, atEnd] = useSeen<HTMLDivElement>(0.6);
   const why = isKn ? 'ಕೃಷಿಲಿಂಕ್ ಏಕೆ?' : 'Why KrishiLink?';
 
   const header = (
@@ -80,8 +79,8 @@ export const LandingPage: React.FC = () => {
           </h2>
           <p className="mb-8 mt-4 max-w-2xl text-lg text-blue-100">
             {isKn
-              ? 'ಚಾಲಕರ ಫೋನ್ ಸ್ಥಳ ಕಳುಹಿಸುತ್ತದೆ. ಖರೀದಿದಾರರು ಮತ್ತು ರೈತರು ತಮ್ಮ ಕಡೆಗೆ ಬರುವ ಲಾರಿಯನ್ನು ನೋಡಬಹುದು. ಇದು ಮಾದರಿ ದಾರಿ: ರಸ್ತೆ ನಿಜವಾದದ್ದು, ತೂಕ ಮತ್ತು ಸಮಯ ಉದಾಹರಣೆಗೆ ಮಾತ್ರ.'
-              : 'The driver’s phone sends its position, and buyers and farmers see the lorry come towards them. This is an example trip: the road is real, the loads and times are made up. Pick a stop to see it arrive.'}
+              ? 'ಚಾಲಕರ ಫೋನ್ ಸ್ಥಳ ಕಳುಹಿಸುತ್ತದೆ. ಖರೀದಿದಾರರು ಮತ್ತು ರೈತರು ತಮ್ಮ ಕಡೆಗೆ ಬರುವ ಲಾರಿಯನ್ನು ನೋಡಬಹುದು. ನಾವು ಸಂಗ್ರಹಿಸುವ ನಾಲ್ಕು ಊರುಗಳಿಂದ ಮಾದರಿ ದಾರಿಗಳು ಇಲ್ಲಿವೆ: ರಸ್ತೆಗಳು ನಿಜವಾದವು, ತೂಕ ಮತ್ತು ಸಮಯ ಉದಾಹರಣೆಗೆ ಮಾತ್ರ.'
+              : 'The driver’s phone sends its position, and buyers and farmers see the lorry come towards them. Here is an example trip from each of the four places we collect in: the roads are real, the loads and times are made up. Pick a place, or a stop to see the lorry arrive.'}
           </p>
           <RouteBoard isKn={isKn} />
         </div>
@@ -158,7 +157,7 @@ export const LandingPage: React.FC = () => {
         ))}
       </section>
 
-      <div ref={end}><TripScene moving={false} away={atEnd ? 0 : 1} city={1} hour={7.2} maxLorry={330} lorryShare={0.55} className="h-64 sm:h-80" /></div>
+      <RoundTrip isKn={isKn} from="chikkaballapur" hour={7.2} left={19.4} traffic maxLorry={330} lorryShare={0.55} className="h-64 sm:h-80" />
 
       <footer className="bg-ink px-5 py-10 text-slate-200 sm:px-8">
         <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-5">

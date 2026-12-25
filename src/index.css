@@ -279,6 +279,38 @@
 .crop-row li { transform: translateY(-140px); opacity: 0; }
 .crop-row.landed li { transform: none; opacity: 1; transition: transform .7s var(--fall) calc(var(--i) * 65ms), opacity .1s calc(var(--i) * 65ms); }
 
+/* A milestone is taller when the name needs two lines */
+.stone-tall .stone-top { transform: translateY(-10px); }
+
+/* The route board. The country under it is painted on a canvas. --near, --close and --night come from its script */
+.route-board { --near: 0; --close: 0; --night: 0; }
+.board-lit { opacity: var(--night); }
+.board-close { transform: scale(var(--close)); }
+.board-in-city .at-farm, .route-board:not(.board-in-city) .at-kitchen { display: none; }
+.board-town { opacity: calc(1 - var(--close) * 1.6); transition: fill .3s; }
+.board-village { opacity: calc(var(--near) * 2 - 1 - var(--close) * 1.6); }
+.board-brake { transition: fill .12s; }
+.board-braking .board-brake { fill: #ff2a1c; stroke: #ff6a5c; stroke-width: 2.5; }
+.board-ring { animation: board-ring .9s ease-out both; }
+@keyframes board-ring { from { transform: scale(.4); opacity: 1; } to { transform: scale(3); opacity: 0; } }
+.board-tick { transform-box: fill-box; transform-origin: 50% 50%; animation: board-tick .4s cubic-bezier(.3, 1.7, .5, 1) backwards; }
+g.board-tick { animation-delay: .75s; }
+@keyframes board-tick { from { transform: scale(0) rotate(-35deg); } }
+.board-tag { animation: board-tag 2.7s both; }
+@keyframes board-tag { 0% { transform: translateY(16px) scale(.3); opacity: 0; } 10% { transform: translateY(-3px) scale(1.08); opacity: 1; } 16%, 84% { transform: none; opacity: 1; } 100% { transform: translateY(-12px); opacity: 0; } }
+.board-steam { transform-box: fill-box; transform-origin: 50% 50%; opacity: 0; animation: board-steam 2.7s ease-out calc(1s + var(--i) * .9s) infinite; }
+@keyframes board-steam { from { transform: scale(.35); opacity: .85; } to { transform: translate(9px, -34px) scale(1.7); opacity: 0; } }
+.flying { opacity: 0; animation: flying .68s cubic-bezier(.45, .1, .55, .9) var(--wait); }
+@keyframes flying { from { transform: translate(var(--from)); opacity: 1; } 96% { opacity: 1; } to { transform: translate(var(--to)); opacity: 1; } }
+.flying-arc { animation: flying-arc .68s var(--wait) both; }
+@keyframes flying-arc { from { transform: scale(.7); animation-timing-function: cubic-bezier(.2, .6, .5, 1); } 50% { transform: translateY(-52px) scale(1.25) rotate(100deg); animation-timing-function: cubic-bezier(.5, 0, .8, .4); } to { transform: scale(.85) rotate(180deg); } }
+.haul { transition: transform .26s cubic-bezier(.3, 1.8, .5, 1) var(--wait); }
+.haul-off { transform: scale(0); transition-timing-function: ease-in; transition-duration: .1s; }
+.stop-now { position: absolute; inset: 0 0 auto; height: calc(100% / var(--rows)); transition: transform .55s cubic-bezier(.3, 1.25, .4, 1); }
+.stop-road { position: absolute; left: 22px; width: 4px; inset-block: calc(50% / var(--rows)); border-radius: 2px; background: rgb(255 255 255 / .28); }
+.stop-road > span { position: absolute; inset: 0; border-radius: 2px; background: #4fa656; transform: scaleY(var(--way, 0)); transform-origin: 50% 0; }
+.stop-road > i { position: absolute; left: 50%; top: calc(var(--way, 0) * 100%); z-index: 11; width: 14px; height: 22px; margin: -11px 0 0 -7px; border: 2px solid #fff; border-radius: 3px 3px 5px 5px; background: linear-gradient(rgb(var(--trim)) 62%, rgb(var(--sign-400)) 62%); }
+
 /* The backs of four lorries: each rolls up from further down the road, brakes and its lamps go dim again */
 .tail { transform: translateY(-46px) scale(.62); transform-origin: 50% 100%; opacity: 0; }
 .tail-here { transform: none; opacity: 1; transition: transform .95s cubic-bezier(.16, .9, .3, 1.04) calc(var(--i) * 130ms), opacity .14s calc(var(--i) * 130ms); }

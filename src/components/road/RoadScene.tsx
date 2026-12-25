@@ -218,7 +218,9 @@ export const RoadScene = forwardRef<RoadHandle, RoadSceneProps>(({
       svg.current?.querySelectorAll('[data-part="stone"]').forEach((stone, i) => {
         stone.setAttribute('transform', `translate(${seen[i] ? (front + seen[i].ahead).toFixed(1) : -400} 0)`);
         if (!seen[i]) return;
-        [seen[i].place, seen[i].text].forEach((text, n) => {
+        const name = seen[i].place.split('\n');
+        stone.classList.toggle('stone-tall', name.length > 1);
+        [name.length > 1 ? name[0] : '', name[name.length - 1], seen[i].text].forEach((text, n) => {
           const label = stone.querySelectorAll('text')[n];
           if (label.textContent !== text) label.textContent = text;
         });
@@ -350,8 +352,9 @@ export const RoadScene = forwardRef<RoadHandle, RoadSceneProps>(({
           <path data-part="dashes" d={`M-60 350H${w + 60}`} stroke="#fff" strokeWidth="5" strokeDasharray="34 26" />
           {Array.from({ length: STONES_SEEN }, (_, i) => (
             <g key={i} data-part="stone" transform="translate(-400 0)" textAnchor="middle" fill="#111">
-              <path d="M0 316v-44c0-27 52-27 52 0v44z" fill="#fff" /><path d="M0 280v-8c0-27 52-27 52 0v8z" fill="#2b7f31" />
-              <text x="26" y="292.500" fontWeight="600" fontSize="10" /><text x="26" y="311" fontWeight="700" fontSize="19" />
+              <path d="M0 270h52v46H0z" fill="#fff" />
+              <g className="stone-top"><path d="M0 300v-28c0-27 52-27 52 0v28z" fill="#fff" /><path d="M0 280v-8c0-27 52-27 52 0v8z" fill="#2b7f31" /></g>
+              <text x="26" y="282.500" fontWeight="600" fontSize="10" /><text x="26" y="292.500" fontWeight="600" fontSize="10" /><text x="26" y="311" fontWeight="700" fontSize="19" />
             </g>
           ))}
           {traffic && (

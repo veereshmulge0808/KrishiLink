@@ -1,5 +1,5 @@
 import React, { useRef, useState } from 'react';
-import { BESIDE, FARM_KM, HUB_KM, Moment, useJourney } from '../../components/road/journey';
+import { BESIDE, Moment, useJourney } from '../../components/road/journey';
 import { RoadHandle, RoadScene } from '../../components/road/RoadScene';
 import { prefersStill } from '../../lib/motion';
 
@@ -13,7 +13,7 @@ interface Chapter {
 
 const CHAPTERS: Chapter[] = [
   {
-    moment: { hour: 20, to: 'kolar', left: 31.4, drive: true, loaded: false },
+    moment: { hour: 20, to: 'farms', left: ({ hubKm }) => hubKm * 0.43, drive: true, loaded: false },
     time: { en: '8 pm', kn: 'ರಾತ್ರಿ 8' },
     title: { en: 'Kitchens finish ordering', kn: 'ಆರ್ಡರ್ ಮುಗಿಯುತ್ತದೆ' },
     text: {
@@ -22,7 +22,7 @@ const CHAPTERS: Chapter[] = [
     },
   },
   {
-    moment: { hour: 22, to: 'kolar', left: 11.4, drive: true, loaded: false },
+    moment: { hour: 22, to: 'farms', left: ({ hubKm }) => hubKm * 0.156, drive: true, loaded: false },
     time: { en: '10 pm', kn: 'ರಾತ್ರಿ 10' },
     title: { en: 'The routes are planned', kn: 'ದಾರಿ ಸಿದ್ಧವಾಗುತ್ತದೆ' },
     text: {
@@ -31,7 +31,7 @@ const CHAPTERS: Chapter[] = [
     },
   },
   {
-    moment: { hour: 29.7, to: 'bengaluru', left: FARM_KM + BESIDE, drive: false, loaded: false, then: true },
+    moment: { hour: 29.7, to: 'city', left: ({ farmKm }) => farmKm + BESIDE, drive: false, loaded: false, then: true },
     time: { en: '5 am', kn: 'ಬೆಳಿಗ್ಗೆ 5' },
     title: { en: 'Weighed at the farm', kn: 'ತೋಟದಲ್ಲೇ ತೂಕ' },
     text: {
@@ -40,7 +40,7 @@ const CHAPTERS: Chapter[] = [
     },
   },
   {
-    moment: { hour: 31.4, to: 'bengaluru', left: HUB_KM + BESIDE, drive: false, loaded: true },
+    moment: { hour: 31.4, to: 'city', left: ({ hubKm }) => hubKm + BESIDE, drive: false, loaded: true },
     time: { en: '7:30 am', kn: 'ಬೆಳಿಗ್ಗೆ 7:30' },
     title: { en: 'Checked again at the hub', kn: 'ಹಬ್‌ನಲ್ಲಿ ಮತ್ತೊಮ್ಮೆ ಪರಿಶೀಲನೆ' },
     text: {
@@ -49,7 +49,7 @@ const CHAPTERS: Chapter[] = [
     },
   },
   {
-    moment: { hour: 33.5, to: 'bengaluru', left: BESIDE, drive: false, loaded: true, then: false },
+    moment: { hour: 33.5, to: 'city', left: BESIDE, drive: false, loaded: true, then: false },
     time: { en: 'By 11:30 am', kn: 'ಬೆಳಿಗ್ಗೆ 11:30ರೊಳಗೆ' },
     title: { en: 'At the kitchen door', kn: 'ಅಡುಗೆಮನೆಯ ಬಾಗಿಲಲ್ಲಿ' },
     text: {
@@ -59,8 +59,8 @@ const CHAPTERS: Chapter[] = [
   },
 ];
 
-/** The first screen: a full lorry between Kolar and Bengaluru, there and back */
-const START: Moment = { hour: 19.1, to: 'bengaluru', left: 61.4, drive: true, loaded: true, round: true };
+/** The first screen: a full lorry from Kolar to Bengaluru, then to the other places we collect in, one after the other */
+const START: Moment = { hour: 19.1, to: 'city', left: 61.4, drive: true, loaded: true, round: true };
 const MOMENTS = [START, ...CHAPTERS.map(({ moment }) => moment)];
 
 interface NightRoadProps {
