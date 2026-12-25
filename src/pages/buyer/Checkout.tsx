@@ -9,6 +9,7 @@ import { Slip } from '../../components/scale/Slip';
 import { Button } from '../../components/ui/button';
 import { useCreateOrder } from '../../features/orders/hooks';
 import { useCart } from '../../features/orders/useCart';
+import { feeSum } from '../../lib/fees';
 import { formatDate, formatPaiseToRupees, getIstDateString } from '../../lib/format';
 import { lineTotals, slotLabel, unitPrice } from '../../lib/orderText';
 import { useCartStore } from '../../stores/cartStore';
@@ -17,7 +18,7 @@ import { Order } from '../../types';
 export const Checkout: React.FC = () => {
   const navigate = useNavigate();
   const { deliverySlot, clearCart } = useCartStore();
-  const { lines, kg, produce, delivery, total, address, isLoading } = useCart();
+  const { lines, kg, produce, delivery, total, ready, address, isLoading } = useCart();
   const createOrder = useCreateOrder();
   const { t, i18n } = useTranslation();
   const isKn = i18n.language === 'kn';
@@ -48,7 +49,13 @@ export const Checkout: React.FC = () => {
             })}
           </ul>
           {order.delivery_fee !== undefined && (
-            <p className="flex justify-between border-t border-dashed border-slate-500 py-1.5"><span>{isKn ? 'ಡೆಲಿವರಿ' : 'Delivery'}</span><span className="font-bold tabular-nums">{formatPaiseToRupees(order.delivery_fee)}</span></p>
+            <p className="flex justify-between gap-3 border-t border-dashed border-slate-500 py-1.5">
+              <span>
+                <span className="block font-bold">{isKn ? 'ಸೇವೆ ಮತ್ತು ಡೆಲಿವರಿ' : 'Service and delivery'}</span>
+                {feeSum(order.items.reduce((sum, item) => sum + lineTotals(item, order.status).kg, 0), order.delivery_fee)}
+              </span>
+              <span className="font-bold tabular-nums">{formatPaiseToRupees(order.delivery_fee)}</span>
+            </p>
           )}
           <p className="flex justify-between border-t-2 border-ink pt-2 text-xl font-bold"><span>Total</span><span className="tabular-nums">{formatPaiseToRupees(order.total)}</span></p>
         </Slip>
@@ -108,9 +115,12 @@ export const Checkout: React.FC = () => {
           </div>
         ))}
         <div className="flex justify-between pt-2 border-t border-slate-200 dark:border-slate-700"><dt>{isKn ? 'ತರಕಾರಿ' : 'Produce'} ({kg} kg)</dt><dd className="font-bold">{formatPaiseToRupees(produce)}</dd></div>
-        <div className="flex justify-between"><dt>{isKn ? 'ಡೆಲಿವರಿ' : 'Delivery'}</dt><dd className="font-bold">{formatPaiseToRupees(delivery)}</dd></div>
+        <div className="flex justify-between gap-3">
+          <dt>{isKn ? 'ಸೇವೆ ಮತ್ತು ಡೆಲಿವರಿ' : 'Service and delivery'} <span className="text-slate-500">{ready && feeSum(kg, delivery)}</span></dt>
+          <dd className="font-bold">{ready ? formatPaiseToRupees(delivery) : '…'}</dd>
+        </div>
         <div className="flex justify-between pt-2 border-t border-slate-200 dark:border-slate-700 text-base font-black">
-          <dt>{isKn ? 'ಒಟ್ಟು' : 'Total'}</dt><dd>{formatPaiseToRupees(total)}</dd>
+          <dt>{isKn ? 'ಒಟ್ಟು' : 'Total'}</dt><dd>{ready ? formatPaiseToRupees(total) : '…'}</dd>
         </div>
       </dl>
 
@@ -121,7 +131,7 @@ export const Checkout: React.FC = () => {
       </Notice>
       {createOrder.error && <Notice tone="error">{createOrder.error.message}</Notice>}
 
-      <Button onClick={placeOrder} disabled={createOrder.isPending || isLoading} size="xl" className="w-full font-black">
+      <Button onClick={placeOrder} disabled={createOrder.isPending || isLoading || !ready} size="xl" className="w-full font-black">
         {createOrder.isPending ? (isKn ? 'ಕಳುಹಿಸಲಾಗುತ್ತಿದೆ…' : 'Placing your order…') : t('buyer.placeOrder')}
       </Button>
     </div>

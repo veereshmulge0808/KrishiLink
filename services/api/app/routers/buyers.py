@@ -6,7 +6,6 @@ from app.models.user import User, Buyer
 from app.models.enums import UserRole
 from app.schemas.buyer import BuyerProfileUpdate, BuyerProfileResponse
 from app.core.dependencies import require_roles
-from app.services.settings_service import get_setting
 
 router = APIRouter(prefix="/buyers/me", tags=["Buyer"])
 
@@ -25,7 +24,6 @@ def _profile_response(db: Session, buyer: Buyer) -> BuyerProfileResponse:
         credit_limit=buyer.credit_limit,
         credit_days=buyer.credit_days,
         approved=buyer.approved,
-        delivery_fee_per_kg=round(float(get_setting(db, "delivery_fee_per_kg")) * 100),
     )
 
 

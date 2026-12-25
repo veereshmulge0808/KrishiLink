@@ -2,6 +2,7 @@
 import { AlertItem, BuyerProfile, DriverProfile, FarmerProfile, FarmerSettlement, Order, Trip, TripStop, Vehicle } from '../../types';
 import { API_DEMO_MODE, ApiError, delay, requestApi } from './client';
 import { mockDb } from './mock/db';
+import type { Fees } from '../fees';
 
 const at = (path: string, id: string, action = '') => `${path}/${encodeURIComponent(id)}${action}`;
 
@@ -411,6 +412,10 @@ export interface BusinessSettings {
   commission_pct: number;
   logistics_share_pct: number;
   delivery_fee_per_kg: number; // rupees
+  bulk_from_kg: number;
+  bulk_fee_per_kg: number; // rupees
+  large_from_kg: number;
+  large_fee_per_kg: number; // rupees
   payment_upi_id: string;
 }
 
@@ -422,9 +427,13 @@ let demoSettings: BusinessSettings = {
   variance_tolerance_pct: 2,
   farmer_wait_minutes: 10,
   arrival_geofence_m: 150,
-  commission_pct: 5,
-  logistics_share_pct: 3,
-  delivery_fee_per_kg: 1.5,
+  commission_pct: 0,
+  logistics_share_pct: 0,
+  delivery_fee_per_kg: 9,
+  bulk_from_kg: 100,
+  bulk_fee_per_kg: 8,
+  large_from_kg: 250,
+  large_fee_per_kg: 7,
   payment_upi_id: 'demo@upi',
 };
 
@@ -432,6 +441,20 @@ export async function getSettings(): Promise<BusinessSettings> {
   if (!API_DEMO_MODE) return (await requestApi<{ settings: BusinessSettings }>('/admin/settings')).settings;
   await delay(120);
   return demoSettings;
+}
+
+/** Who pays what. Public, so the landing page can show it. */
+export async function getFees(): Promise<Fees> {
+  if (!API_DEMO_MODE) return requestApi('/fees');
+  const { delivery_fee_per_kg, bulk_from_kg, bulk_fee_per_kg, large_from_kg, large_fee_per_kg, commission_pct, logistics_share_pct } = demoSettings;
+  return {
+    steps: [
+      { from_kg: 0, per_kg: delivery_fee_per_kg * 100 },
+      { from_kg: bulk_from_kg, per_kg: bulk_fee_per_kg * 100 },
+      { from_kg: large_from_kg, per_kg: large_fee_per_kg * 100 },
+    ],
+    farmer_share_pct: 100 - commission_pct - logistics_share_pct,
+  };
 }
 
 export async function updateSettings(changes: Partial<BusinessSettings>): Promise<BusinessSettings> {

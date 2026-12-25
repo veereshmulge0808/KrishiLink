@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { EmptyState } from '../../components/common/EmptyState';
 import { Odometer } from '../../components/common/Odometer';
 import { ErrorState } from '../../components/common/ErrorState';
+import { FeeSteps } from '../../components/common/FeeSteps';
 import { TableSkeleton } from '../../components/common/Skeletons';
 import { CropGrid } from '../../components/crop/CropGrid';
 import { CropIcon } from '../../components/crop/CropIcon';
@@ -133,6 +134,16 @@ export const BuyerHome: React.FC = () => {
           <button type="button" aria-pressed={organic} onClick={() => setOrganic(!organic)} className={chip(organic)}>{t('buyer.organicOnly')}</button>
         </div>
 
+        {cart.ready && (
+          <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between sm:gap-6">
+            <p>
+              <span className="block font-semibold">{isKn ? 'ಸೇವೆ ಮತ್ತು ಡೆಲಿವರಿ ಶುಲ್ಕ' : 'Service and delivery fee'}</span>
+              <span className="text-slate-600 dark:text-slate-300">{isKn ? 'ಹೆಚ್ಚು ಆರ್ಡರ್ ಮಾಡಿದರೆ ಕೆಜಿ ಶುಲ್ಕ ಕಡಿಮೆ.' : 'The bigger the whole order, the less per kg.'}</span>
+            </p>
+            <FeeSteps steps={cart.steps} kg={cart.kg} isKn={isKn} className="sm:w-[26rem]" />
+          </div>
+        )}
+
         {isLoading ? (
           <TableSkeleton rows={6} />
         ) : isError ? (
@@ -157,7 +168,7 @@ export const BuyerHome: React.FC = () => {
           className="board sheet-up fixed inset-x-4 bottom-[calc(74px+env(safe-area-inset-bottom))] z-30 mx-auto flex min-h-[60px] max-w-xl items-center justify-between gap-3 rounded-xl border-2 border-ink bg-sign-400 px-4 text-ink hover:bg-sign-300 md:bottom-6"
         >
           <span>
-            <span className="block text-lg font-bold leading-tight tabular-nums"><Odometer>{formatPaiseToRupees(cart.total)}</Odometer></span>
+            <span className="block text-lg font-bold leading-tight tabular-nums"><Odometer>{cart.ready ? formatPaiseToRupees(cart.total) : '…'}</Odometer></span>
             <span className="block text-sm font-medium">{Math.round(cart.kg * 10) / 10} kg{isKn ? ', ಡೆಲಿವರಿ ಸೇರಿ' : ', with delivery'}</span>
           </span>
           <span className="flex items-center gap-2 font-bold">{isKn ? 'ಬುಟ್ಟಿ ನೋಡಿ' : 'Open basket'} <ArrowRight className="h-5 w-5" /></span>

@@ -14,6 +14,7 @@ import { clockText, hourInKarnataka } from '../../components/road/sky';
 import { Button } from '../../components/ui/button';
 import { useCancelOrder, useDeliveryCode, useOrders } from '../../features/orders/hooks';
 import { useOrderTracking, useTripRoad } from '../../features/tracking/hooks';
+import { feeSum } from '../../lib/fees';
 import { formatDate, formatPaiseToRupees } from '../../lib/format';
 import { lineTotals, orderStatusText, slotLabel } from '../../lib/orderText';
 import { useChannel } from '../../lib/realtime/useChannel';
@@ -177,7 +178,10 @@ export const OrderTracking: React.FC = () => {
             </ul>
             <div className="pt-3 mt-1 border-t border-slate-200 dark:border-slate-700 text-sm space-y-1">
               {order.delivery_fee !== undefined && (
-                <p className="flex justify-between"><span>Delivery</span><span className="font-bold">{formatPaiseToRupees(order.delivery_fee)}</span></p>
+                <p className="flex justify-between gap-3">
+                  <span>Service and delivery <span className="text-slate-500">{feeSum(order.items.reduce((sum, item) => sum + lineTotals(item, order.status).kg, 0), order.delivery_fee)}</span></span>
+                  <span className="font-bold">{formatPaiseToRupees(order.delivery_fee)}</span>
+                </p>
               )}
               <p className="flex justify-between text-base font-black"><span>Total</span><span>{formatPaiseToRupees(order.total)}</span></p>
             </div>

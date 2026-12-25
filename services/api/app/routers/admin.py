@@ -30,7 +30,7 @@ from app.services.insight_service import list_alerts, operations_summary, receiv
 from app.services.order_service import allocate_order, cancel_order
 from app.services.pricing_service import crops_without_price, publish_prices
 from app.services.refund_service import list_refunds, mark_refund_sent, refund_out
-from app.services.settings_service import get_settings, validate_settings
+from app.services.settings_service import check_fee_steps, get_settings, validate_settings
 from app.services.settlement_service import (
     approve_settlement, calculate_settlements, mark_settlement_paid, payout_references,
 )
@@ -342,7 +342,9 @@ def api_update_settings(
     db: Session = Depends(get_db)
 ):
     values = validate_settings(data.settings)
-    before = {key: value for key, value in get_settings(db).items() if key in values}
+    current = get_settings(db)
+    check_fee_steps({**current, **values})
+    before = {key: value for key, value in current.items() if key in values}
     for k, v in values.items():
         rec = db.query(Setting).filter(Setting.key == k).first()
         if not rec:

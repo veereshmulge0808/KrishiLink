@@ -12,6 +12,7 @@ import { PlaceSigns } from './landing/PlaceSigns';
 import { Promises } from './landing/Promises';
 import { RouteBoard } from './landing/RouteBoard';
 import { ScaleDemo } from './landing/ScaleDemo';
+import { WhoPays } from './landing/WhoPays';
 
 const BUY = '/auth/login?mode=register&role=buyer';
 const SELL = '/auth/login?mode=register&role=farmer';
@@ -94,14 +95,16 @@ export const LandingPage: React.FC = () => {
             </h2>
             <p className="mt-5 max-w-md text-lg">
               {isKn
-                ? 'ಲಾರಿ ತೋಟಕ್ಕೆ ಬಂದಾಗ ತೂಕ ಮಾಡುತ್ತೇವೆ, ಹಬ್‌ನಲ್ಲಿ ಮತ್ತೊಮ್ಮೆ ಪರಿಶೀಲಿಸುತ್ತೇವೆ. ರೈತರ ದಿನದ ಚೀಟಿಯಲ್ಲಿ ಒಪ್ಪಿದ ತೂಕ, ಬೆಲೆ ಮತ್ತು ಪ್ರತಿ ಕಡಿತವೂ ಇರುತ್ತದೆ.'
-                : 'Crates are weighed when the lorry reaches the farm and checked again at the hub. The daily statement lists the accepted weight, the price and every deduction, line by line.'}
+                ? 'ಲಾರಿ ತೋಟಕ್ಕೆ ಬಂದಾಗ ತೂಕ ಮಾಡುತ್ತೇವೆ, ಹಬ್‌ನಲ್ಲಿ ಮತ್ತೊಮ್ಮೆ ಪರಿಶೀಲಿಸುತ್ತೇವೆ. ರೈತರ ದಿನದ ಚೀಟಿಯಲ್ಲಿ ಒಪ್ಪಿದ ತೂಕ ಮತ್ತು ಪಾವತಿಸುವ ಮೊತ್ತ ಇರುತ್ತದೆ.'
+                : 'Crates are weighed when the lorry reaches the farm and checked again at the hub. The daily statement shows the accepted weight and what we pay for it.'}
             </p>
             <p className="mt-4 max-w-md font-semibold">{isKn ? 'ಮುಳ್ಳನ್ನು ಎಳೆದು ನೋಡಿ.' : 'Try it: drag the needle.'}</p>
           </div>
           <ScaleDemo isKn={isKn} />
         </div>
       </section>
+
+      <WhoPays isKn={isKn} />
 
       <section id="places" className="px-5 py-16 sm:px-8 lg:py-24">
         <div className="mx-auto max-w-6xl">

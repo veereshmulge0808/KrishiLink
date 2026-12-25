@@ -110,3 +110,13 @@ class PublishedPriceItem(CropPriceRange):
 class TodayPricesResponse(BaseModel):
     date: str
     items: list[PublishedPriceItem]
+
+
+class FeeStep(BaseModel):
+    from_kg: float
+    per_kg: int  # paise
+
+
+class FeesResponse(BaseModel):
+    steps: List[FeeStep]
+    farmer_share_pct: float  # of the published price

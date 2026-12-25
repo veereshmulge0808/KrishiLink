@@ -2,6 +2,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import {
   getAdminOverview,
   getAlerts,
+  getFees,
   getPricingForecasts,
   getPublishedPrices,
   getSettings,
@@ -148,11 +149,17 @@ export function useSettings() {
   });
 }
 
+/** What the kitchen pays us per kg, and the farmer's share of the price. */
+export const useFees = () => useQuery({ queryKey: ['fees'], queryFn: getFees });
+
 export function useUpdateSettings() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: updateSettings,
-    onSuccess: (settings) => qc.setQueryData(['settings'], settings),
+    onSuccess: (settings) => {
+      qc.setQueryData(['settings'], settings);
+      qc.invalidateQueries({ queryKey: ['fees'] });
+    },
   });
 }
 

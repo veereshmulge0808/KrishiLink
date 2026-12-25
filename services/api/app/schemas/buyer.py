@@ -25,6 +25,5 @@ class BuyerProfileResponse(BaseModel):
     credit_limit: int = 0
     credit_days: int = 0
     approved: bool = False
-    delivery_fee_per_kg: int = 0  # paise
 
     model_config = ConfigDict(from_attributes=True)

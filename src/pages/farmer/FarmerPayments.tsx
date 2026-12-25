@@ -89,8 +89,12 @@ export const FarmerPayments: React.FC = () => {
             rows={[
               { label: isKn ? 'ಹಬ್‌ನಲ್ಲಿ ಸ್ವೀಕರಿಸಿದ್ದು' : 'Accepted at the hub', value: `${selectedStatement.accepted_kg} kg` },
               { label: isKn ? 'ಬೆಳೆಯ ಮೌಲ್ಯ' : 'Value of your harvest', value: formatPaiseToRupees(selectedStatement.gross_amount) },
-              { label: `${isKn ? 'ಕಮಿಷನ್' : 'Commission'}${share(selectedStatement.commission_amount, selectedStatement.gross_amount)}`, value: `− ${formatPaiseToRupees(selectedStatement.commission_amount)}` },
-              { label: `${isKn ? 'ಸಾಗಾಣಿಕೆ ಪಾಲು' : 'Transport share'}${share(selectedStatement.logistics_share, selectedStatement.gross_amount)}`, value: `− ${formatPaiseToRupees(selectedStatement.logistics_share)}` },
+              // Older statements keep the deductions they were made with
+              ...[
+                { name: isKn ? 'ಕಮಿಷನ್' : 'Commission', part: selectedStatement.commission_amount },
+                { name: isKn ? 'ಸಾಗಾಣಿಕೆ ಪಾಲು' : 'Transport share', part: selectedStatement.logistics_share },
+              ].filter(({ part }) => part > 0).map(({ name, part }) => ({ label: `${name}${share(part, selectedStatement.gross_amount)}`, value: `− ${formatPaiseToRupees(part)}` })),
+              ...(selectedStatement.net_amount === selectedStatement.gross_amount ? [{ label: isKn ? 'ಕಡಿತ' : 'Taken off', value: isKn ? 'ಏನೂ ಇಲ್ಲ' : 'Nothing' }] : []),
               { label: t('farmer.netPayout'), value: formatPaiseToRupees(selectedStatement.net_amount), strong: true },
             ]}
           >

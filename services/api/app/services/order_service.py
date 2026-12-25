@@ -22,7 +22,7 @@ from app.schemas.order import OrderCreate, DeliveryItemReport
 from app.services.stock_service import get_hub_physical_stock, lock_hub_inventory
 from app.services.audit_service import audit
 from app.services.pricing_service import quoted_prices
-from app.services.settings_service import get_setting, get_time_setting
+from app.services.settings_service import fee_rate, get_setting, get_time_setting
 from app.core.exceptions import NotFoundException, OutOfStockException, CutoffPassedException, KrishiLinkException, ForbiddenException, BusinessRuleException, ConflictException
 
 MAX_WRONG_DELIVERY_CODES = 5
@@ -37,7 +37,7 @@ def get_locked_price_paise(db: Session, crop: Crop, today: date) -> int:
 
 
 def _delivery_fee_paise(db: Session, total_kg: float) -> int:
-    return int(round(total_kg * float(get_setting(db, "delivery_fee_per_kg")) * 100))
+    return int(round(total_kg * fee_rate(db, total_kg)))
 
 
 def create_buyer_order(
@@ -370,7 +370,9 @@ def allocate_order(db: Session, order_id: uuid.UUID, actor: User, confirmed: dic
     for crop_id, kg in confirmed.items():
         lines[crop_id].confirmed_kg = kg
     order.subtotal = sum(int(round((lines[c].price_per_kg_locked or 0) * kg)) for c, kg in confirmed.items())
-    order.delivery_fee = _delivery_fee_paise(db, sum(confirmed.values()))
+    # The rate stays the one the buyer ordered at, even when we can bring less than they asked for
+    ordered = sum(float(item.qty_kg) for item in order.items)
+    order.delivery_fee = int(round((order.delivery_fee or 0) * sum(confirmed.values()) / ordered))
     order.total = order.subtotal + order.delivery_fee
     order.status = OrderStatus.CONFIRMED
     if unpaid:

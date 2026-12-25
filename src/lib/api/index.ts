@@ -3,6 +3,8 @@ import { delay, ApiError, API_DEMO_MODE, requestApi } from './client';
 import { currentPosition } from '../currentPosition';
 import { getIstDateString, parseTimestamp } from '../format';
 import { getMyBuyerProfile } from './accounts';
+import { getFees } from './admin';
+import { feeFor } from '../fees';
 import { offlineQueue } from '../offlineQueue';
 import { unitPrice } from '../orderText';
 import { mockRealtime } from '../realtime/mockRealtime';
@@ -432,7 +434,7 @@ export async function createOrder(data: {
   });
 
   const buyer = await getMyBuyerProfile();
-  const deliveryFee = data.items.reduce((sum, item) => sum + item.qty_kg, 0) * buyer.delivery_fee_per_kg;
+  const deliveryFee = feeFor((await getFees()).steps, data.items.reduce((sum, item) => sum + item.qty_kg, 0));
   const orderId = 'order_' + Math.floor(100 + Math.random() * 900);
   const newOrder: Order = {
     id: orderId,

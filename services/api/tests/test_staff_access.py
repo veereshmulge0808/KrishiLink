@@ -23,7 +23,7 @@ PASSWORD, NEW_PASSWORD = "kolar-lorry-0430", "hsr-kitchen-0830"
 # Everything a visitor may call without logging in. A new address is private until it is added here on purpose.
 PUBLIC = {
     "GET /health", "GET /api/v1/health", "GET /api/v1/crops", "GET /api/v1/crops/{id}", "GET /api/v1/catalog/crops/{id}",
-    "GET /api/v1/catalog/crops/{id}/listings", "GET /api/v1/marketplace/listings", "GET /api/v1/prices/today",
+    "GET /api/v1/catalog/crops/{id}/listings", "GET /api/v1/marketplace/listings", "GET /api/v1/prices/today", "GET /api/v1/fees",
     "GET /api/v1/hubs", "GET /api/v1/hubs/{id}", "GET /api/v1/events/stream", "POST /api/v1/auth/login",
     "POST /api/v1/auth/register", "POST /api/v1/auth/demo-login", "POST /api/v1/auth/otp/request",
     "POST /api/v1/auth/otp/verify", "POST /api/v1/auth/refresh",

@@ -255,7 +255,7 @@ def test_checkout_persists_pending_order_and_history(api, seed_data):
     assert created["items"][0]["confirmed_kg"] == 0
     assert created["items"][0]["price_per_kg_locked"] == 2600
     assert created["address"] == request["address"]
-    assert created["total"] == 27500
+    assert created["total"] == 35000
     path = f"/api/v1/orders/history/{created['id']}"
     assert api.get(path, headers=headers).json()["delivery_code"] is None
     assert api.get("/api/v1/orders/history?status=PLACED", headers=headers).json()["items"][0]["id"] == created["id"]

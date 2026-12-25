@@ -25,6 +25,7 @@ from app.models.enums import (
 )
 from app.models.user import PasswordCredential
 from app.services.password_service import hash_password, password_matches, set_password
+from app.services.settings_service import fee_rate
 
 LOCAL_PASSWORD = "123456"  # farmers, buyers and drivers only
 FORECASTS = Path(__file__).resolve().parents[3] / "krishilink-ml/artifacts/published/latest/price_bands.json"
@@ -215,7 +216,7 @@ def seed() -> None:
                           price_per_kg_locked=round(float(db.get(PublishedPrice, (tomorrow, crops[slug].id)).reference) * 100))
                 for slug, kg in lines.items()
             ]
-            subtotal, fee = sum(round(i.price_per_kg_locked * i.qty_kg) for i in items), sum(lines.values()) * 150
+            subtotal, fee = sum(round(i.price_per_kg_locked * i.qty_kg) for i in items), sum(lines.values()) * fee_rate(db, sum(lines.values()))
             order = Order(buyer_id=user.id, delivery_hub_id=buyer.delivery_hub_id, delivery_date=tomorrow,
                           slot_start=time(8, 30), slot_end=time(11, 30), status=OrderStatus.PLACED, subtotal=subtotal,
                           delivery_fee=fee, total=subtotal + fee, payment_mode=PaymentMode.PREPAID,

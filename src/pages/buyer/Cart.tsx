@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { ArrowLeft, ArrowRight, Clock, Edit3, MapPin, Trash2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { EmptyState } from '../../components/common/EmptyState';
+import { FeeSteps } from '../../components/common/FeeSteps';
 import { Odometer } from '../../components/common/Odometer';
 import { TripScene } from '../../components/road/TripScene';
 import { cropArt, CropIcon } from '../../components/crop/CropIcon';
@@ -10,6 +11,7 @@ import { QuantityStepper } from '../../components/crop/QuantityStepper';
 import { UnitPrice } from '../../components/crop/UnitPrice';
 import { Button } from '../../components/ui/button';
 import { useCart } from '../../features/orders/useCart';
+import { feeSum } from '../../lib/fees';
 import { dropOut } from '../../lib/fly';
 import { useGlide } from '../../lib/motion';
 import { formatPaiseToRupees } from '../../lib/format';
@@ -24,6 +26,8 @@ export const Cart: React.FC = () => {
   const isKn = i18n.language === 'kn';
 
   const { address } = cart;
+  const next = cart.steps.find(({ from_kg }) => from_kg > cart.kg);
+  const missing = next ? Math.ceil(next.from_kg - cart.kg) : 0;
   const rows = useRef<HTMLUListElement>(null);
   useGlide(rows, cart.lines.map(({ crop }) => crop.id).join());
   const takeOut = (id: string, delay = 0) => {
@@ -129,9 +133,20 @@ export const Cart: React.FC = () => {
           <dl className="p-4 rounded-2xl bg-slate-100 dark:bg-slate-800/80 space-y-2 text-sm">
             <div className="flex justify-between"><dt>{isKn ? 'ತೂಕ' : 'Weight'}</dt><dd className="font-bold">{cart.kg} kg</dd></div>
             <div className="flex justify-between"><dt>{isKn ? 'ತರಕಾರಿ' : 'Produce'}</dt><dd className="font-bold">{formatPaiseToRupees(cart.produce)}</dd></div>
-            <div className="flex justify-between"><dt>{isKn ? 'ಡೆಲಿವರಿ' : 'Delivery'}</dt><dd className="font-bold">{formatPaiseToRupees(cart.delivery)}</dd></div>
+            <div className="flex justify-between gap-3">
+              <dt>{isKn ? 'ಸೇವೆ ಮತ್ತು ಡೆಲಿವರಿ' : 'Service and delivery'} <span className="block text-slate-600 dark:text-slate-300">{cart.ready && feeSum(cart.kg, cart.delivery)}</span></dt>
+              <dd className="font-bold">{cart.ready ? formatPaiseToRupees(cart.delivery) : '…'}</dd>
+            </div>
+            {cart.ready && <FeeSteps steps={cart.steps} kg={cart.kg} isKn={isKn} />}
+            {next && missing <= 30 && (
+              <p className="font-semibold">
+                {isKn
+                  ? `ಇನ್ನೂ ${missing} kg ಸೇರಿಸಿದರೆ ಪೂರ್ತಿ ಆರ್ಡರ್‌ಗೆ ಶುಲ್ಕ ${formatPaiseToRupees(next.per_kg)}/kg.`
+                  : `Add ${missing} kg and the fee is ${formatPaiseToRupees(next.per_kg)} per kg for the whole order.`}
+              </p>
+            )}
             <div className="pt-2 border-t border-slate-200 dark:border-slate-700 flex justify-between font-black text-base">
-              <dt>{isKn ? 'ಒಟ್ಟು' : 'Total'}</dt><dd className="text-primary"><Odometer>{formatPaiseToRupees(cart.total)}</Odometer></dd>
+              <dt>{isKn ? 'ಒಟ್ಟು' : 'Total'}</dt><dd className="text-primary"><Odometer>{cart.ready ? formatPaiseToRupees(cart.total) : '…'}</Odometer></dd>
             </div>
           </dl>
 

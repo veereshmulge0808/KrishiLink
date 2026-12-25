@@ -13,9 +13,9 @@ Addresses are below `/api/v1`. All calls go through `src/lib/api/client.ts`, whi
 
 | Screen | Calls |
 |---|---|
-| Market | `/crops`, `/marketplace/listings`, `/buyers/me`, `/events/stream` |
+| Market | `/crops`, `/marketplace/listings`, `/buyers/me`, `/fees`, `/events/stream` |
 | Crop | `/catalog/crops/{id}`, `/marketplace/listings`, `/events/stream` |
-| Cart, checkout | `/buyers/me`, `/crops`, `POST /orders/checkout` |
+| Cart, checkout | `/buyers/me`, `/crops`, `/fees`, `POST /orders/checkout` |
 | Orders | `/orders/history`, `/crops` |
 | Tracking | `/orders/{id}/tracking`, `…/delivery-code`, `…/cancel` |
 | Account | `GET, PUT /buyers/me`, `PUT /me` |

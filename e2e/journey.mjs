@@ -79,7 +79,7 @@ try {
   const quantity = buyer.locator('main ul li').first();
   await quantity.getByLabel('Quantity in kg').fill('40');
   await quantity.getByLabel('Quantity in kg').press('Enter');
-  await buyer.locator('main dl').last().getByText('40 kg').waitFor();
+  await buyer.locator('main dl').last().getByText('40 kg × ₹9').waitFor(); // the fee for an order under 100 kg
   await done(buyer, 'buyer fills the basket');
   await buyer.getByRole('button', { name: 'Review order' }).click();
   const shown = amount(await buyer.locator('dl').last().locator('dd').last().innerText());

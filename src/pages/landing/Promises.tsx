@@ -1,5 +1,6 @@
 import React from 'react';
 import { useSeen } from '../../components/common/Seen';
+import { useFees } from '../../features/pricing/hooks';
 import { PAINTS } from '../../theme/paints';
 
 interface Text { en: string; kn: string }
@@ -29,8 +30,8 @@ const PROMISES: Saying[] = [
     big: { en: '1 price', kn: '1 ಬೆಲೆ' },
     title: { en: 'and it stays', kn: 'ಬದಲಾಗುವುದಿಲ್ಲ' },
     text: {
-      en: 'The price you order at is the price you pay, even if the market jumps overnight.',
-      kn: 'ಆರ್ಡರ್ ಮಾಡಿದ ಬೆಲೆಯನ್ನೇ ಕೊಡುತ್ತೀರಿ, ರಾತ್ರೋರಾತ್ರಿ ಮಾರುಕಟ್ಟೆ ಬೆಲೆ ಏರಿದರೂ.',
+      en: 'The price and our fee are fixed when you order, even if the market jumps overnight. Bigger orders pay a smaller fee per kilogram.',
+      kn: 'ಆರ್ಡರ್ ಮಾಡಿದಾಗಲೇ ಬೆಲೆ ಮತ್ತು ಶುಲ್ಕ ನಿಗದಿ, ರಾತ್ರೋರಾತ್ರಿ ಮಾರುಕಟ್ಟೆ ಬೆಲೆ ಏರಿದರೂ. ಹೆಚ್ಚು ಆರ್ಡರ್ ಮಾಡಿದರೆ ಕೆಜಿ ಶುಲ್ಕ ಕಡಿಮೆ.',
     },
     plate: { en: 'For kitchens', kn: 'ಅಡುಗೆಮನೆಗೆ' },
   },
@@ -38,12 +39,23 @@ const PROMISES: Saying[] = [
     big: { en: '₹0', kn: '₹0' },
     title: { en: 'for what you return', kn: 'ವಾಪಸ್ ಕೊಟ್ಟಿದ್ದಕ್ಕೆ' },
     text: {
-      en: 'Check everything at your door. You pay only for the kilograms you accept.',
-      kn: 'ಬಾಗಿಲಲ್ಲೇ ಎಲ್ಲವನ್ನೂ ನೋಡಿ. ನೀವು ಒಪ್ಪಿದ ತೂಕಕ್ಕೆ ಮಾತ್ರ ಹಣ.',
+      en: 'Check everything at your door. You pay only for the kilograms you accept, with no fee on the rest.',
+      kn: 'ಬಾಗಿಲಲ್ಲೇ ಎಲ್ಲವನ್ನೂ ನೋಡಿ. ನೀವು ಒಪ್ಪಿದ ತೂಕಕ್ಕೆ ಮಾತ್ರ ಹಣ. ಉಳಿದದ್ದಕ್ಕೆ ಶುಲ್ಕವೂ ಇಲ್ಲ.',
     },
     plate: { en: 'For kitchens', kn: 'ಅಡುಗೆಮನೆಗೆ' },
   },
 ];
+
+/** Takes the first place while Settings takes nothing from the farmer. */
+const FULL_PRICE: Saying = {
+  big: { en: '100%', kn: '100%' },
+  title: { en: 'of the price is yours', kn: 'ಬೆಲೆ ನಿಮ್ಮದೇ' },
+  text: {
+    en: 'No commission, no transport charge. The lorry comes to your farm, and neighbours share it.',
+    kn: 'ಕಮಿಷನ್ ಇಲ್ಲ, ಸಾಗಣೆ ಖರ್ಚೂ ಇಲ್ಲ. ಲಾರಿ ನಿಮ್ಮ ತೋಟಕ್ಕೇ ಬರುತ್ತದೆ, ಅಕ್ಕಪಕ್ಕದ ರೈತರು ಅದನ್ನು ಹಂಚಿಕೊಳ್ಳುತ್ತಾರೆ.',
+  },
+  plate: { en: 'For farmers', kn: 'ರೈತರಿಗೆ' },
+};
 
 const Lamp = () => <span className="tail-lamp h-4 w-7 shrink-0 rounded-sm bg-red-500 sm:h-5 sm:w-8" />;
 const Tyres = ({ side }: { side: string }) => <span className={`absolute -bottom-7 ${side} h-10 w-[19%] rounded-b-md bg-[linear-gradient(90deg,#17181b_46%,#000_46%_54%,#17181b_54%)]`} />;
@@ -76,8 +88,12 @@ const Tail: React.FC<Saying & { paint: string; at: number; isKn: boolean }> = ({
 };
 
 /** Why anyone should use KrishiLink, painted where lorries carry their sayings: on the back. */
-export const Promises: React.FC<{ isKn: boolean }> = ({ isKn }) => (
-  <ul className="grid gap-x-7 gap-y-10 sm:grid-cols-2 xl:grid-cols-4">
-    {PROMISES.map((promise, i) => <Tail key={promise.big.en} {...promise} at={i} paint={PAINTS[i % PAINTS.length].id} isKn={isKn} />)}
-  </ul>
-);
+export const Promises: React.FC<{ isKn: boolean }> = ({ isKn }) => {
+  const { data: fees } = useFees();
+  const promises = fees?.farmer_share_pct === 100 ? [FULL_PRICE, ...PROMISES.slice(1)] : PROMISES;
+  return (
+    <ul className="grid gap-x-7 gap-y-10 sm:grid-cols-2 xl:grid-cols-4">
+      {promises.map((promise, i) => <Tail key={promise.plate.en + i} {...promise} at={i} paint={PAINTS[i % PAINTS.length].id} isKn={isKn} />)}
+    </ul>
+  );
+};

@@ -72,7 +72,6 @@ export interface MyBuyerProfile {
   delivery_hub_id: string | null;
   credit_limit: number; // paise
   credit_days: number;
-  delivery_fee_per_kg: number; // paise
   approved: boolean;
 }
 
@@ -96,7 +95,6 @@ export async function getMyBuyerProfile(): Promise<MyBuyerProfile> {
     delivery_hub_id: buyer.delivery_hub_id,
     credit_limit: buyer.credit_limit,
     credit_days: buyer.credit_days,
-    delivery_fee_per_kg: 150,
     approved: true,
   };
 }
