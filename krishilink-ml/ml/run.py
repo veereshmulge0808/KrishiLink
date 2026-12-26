@@ -4,9 +4,11 @@ from __future__ import annotations
 
 import argparse
 from datetime import date, timedelta
+import hashlib
 import logging
 from typing import Any, Dict
 
+from ml.config import current_source
 from ml.step1_ingest import run_ingest
 from ml.step3_price_model import PRICE_ARTIFACT_PATH, predict_price_bands, train_price_model
 from ml.step4_demand_model import DEMAND_ARTIFACT_PATH, predict_demand_and_curves, train_demand_model
@@ -18,19 +20,30 @@ if not logger.handlers:
     logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(message)s")
 
 
+def refresh_prices(days_back: int = 7) -> str:
+    """Pull the newest mandi prices and say how it went. A failure never stops the forecast."""
+    from ml.config import DATA_LIVE_DIR
+    from scripts.import_mandi_prices import STORE_PATH, update_from_api
+
+    try:
+        count = update_from_api(days_back, store_path=DATA_LIVE_DIR / STORE_PATH.name)
+        return "no DATA_GOV_IN_API_KEY set" if count is None else f"{count} rows fetched"
+    except Exception as exc:  # network or upstream trouble
+        logger.warning("Price refresh failed: %s", exc)
+        return f"failed: {type(exc).__name__}"
+
+
+def price_data_version() -> str:
+    """Changes whenever the stored mandi prices do. The same prices always give the same file."""
+    return hashlib.sha256(current_source("mandi_prices.csv.gz").read_bytes()).hexdigest()[:16]
+
+
 def refresh_sources() -> Dict[str, str]:
     """Pull the newest real prices and weather. A failed source never stops the forecast."""
     from ml.config import DATA_LIVE_DIR
     from scripts.fetch_weather import WEATHER_PATH, fetch_weather
-    from scripts.import_mandi_prices import STORE_PATH, update_from_api
 
-    status: Dict[str, str] = {}
-    try:
-        count = update_from_api(store_path=DATA_LIVE_DIR / STORE_PATH.name)
-        status["prices"] = "no DATA_GOV_IN_API_KEY set" if count is None else f"{count} rows fetched"
-    except Exception as exc:  # network or upstream trouble
-        status["prices"] = f"failed: {type(exc).__name__}"
-        logger.warning("Price refresh failed: %s", exc)
+    status: Dict[str, str] = {"prices": refresh_prices()}
     try:
         status["weather"] = f"updated to {fetch_weather(DATA_LIVE_DIR / WEATHER_PATH.name)['date'].max()}"
     except Exception as exc:
@@ -64,6 +77,7 @@ def run_daily(
     target_date = delivery_date or (date.today() + timedelta(days=1))
     as_of = target_date - timedelta(days=1)
     sources = refresh_sources() if refresh else {}
+    price_data = price_data_version()
 
     bundle = run_ingest(as_of_date=as_of, db_url=db_url, save_processed=True)
     if not PRICE_ARTIFACT_PATH.exists():
@@ -82,6 +96,7 @@ def run_daily(
     meta = {
         "as_of_date": as_of.isoformat(),
         "sources": sources,
+        "price_data": price_data,
         "latest_price_date": {str(k): str(v.date()) for k, v in latest_price.items()},
         "orders_source": demand_art["orders_source"],
         "metrics": {"price": price_art["metrics"], "demand": demand_art["metrics"]},

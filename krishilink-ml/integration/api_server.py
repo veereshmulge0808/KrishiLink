@@ -8,6 +8,7 @@ import json
 import logging
 import os
 import threading
+import time
 from typing import Any, Dict, Optional
 
 from fastapi import FastAPI, HTTPException, Query
@@ -17,7 +18,7 @@ from pydantic import BaseModel, Field
 
 from integration.ml_client import MLClient
 from ml.config import current_source
-from ml.run import run_daily, run_weekly
+from ml.run import price_data_version, refresh_prices, run_daily, run_weekly
 from ml.step3_price_model import PRICE_ARTIFACT_PATH
 from ml.step4b_eta_model import (
     ARTIFACT_PATH as ETA_ARTIFACT_PATH,
@@ -31,8 +32,10 @@ from routing.vrptw_solver import road_line, solve_vrptw
 logger = logging.getLogger("krishilink.ml_api")
 AUTO_PUBLISH = os.getenv("ML_AUTO_PUBLISH", "true").lower() in ("1", "true", "yes")
 AUTO_PUBLISH_CHECK_SECONDS = 900
+PRICE_CHECK_SECONDS = 3600
 RETRAIN_AFTER_DAYS = 7
 _publish_lock = threading.Lock()
+_prices_checked_at = float("-inf")
 
 
 def publish_if_missing(target: date) -> bool:
@@ -41,6 +44,24 @@ def publish_if_missing(target: date) -> bool:
         if (PUBLISHED_DIR / target.isoformat() / "run_summary.json").exists():
             return False
         run_daily(delivery_date=target, db_url=os.getenv("ML_DATABASE_URL"), refresh=True)
+        return True
+
+
+def publish_newer_prices(target: date) -> bool:
+    """Publish a day's forecasts again if mandi prices arrived after they were made.
+
+    The first forecast is made just after midnight and the markets report during the day, so new
+    prices are looked for every hour. Prices added from a file count too. Returns True when it published.
+    """
+    global _prices_checked_at
+    with _publish_lock:
+        if time.monotonic() - _prices_checked_at >= PRICE_CHECK_SECONDS:
+            _prices_checked_at = time.monotonic()
+            refresh_prices(days_back=2)
+        summary = json.loads((PUBLISHED_DIR / target.isoformat() / "run_summary.json").read_text(encoding="utf-8"))
+        if summary["meta"].get("price_data") == price_data_version():
+            return False
+        run_daily(delivery_date=target, db_url=os.getenv("ML_DATABASE_URL"))
         return True
 
 
@@ -67,8 +88,11 @@ def retrain_if_due(now: datetime | None = None) -> bool:
 def _keep_published(stop: threading.Event) -> None:
     while not stop.is_set():
         try:
-            if publish_if_missing(date.today() + timedelta(days=1)):
+            tomorrow = date.today() + timedelta(days=1)
+            if publish_if_missing(tomorrow):
                 retrain_if_due()  # once a day, after the newest prices were fetched
+            else:
+                publish_newer_prices(tomorrow)
         except Exception:
             logger.exception("Automatic forecast publish or training failed; will retry")
         stop.wait(AUTO_PUBLISH_CHECK_SECONDS)

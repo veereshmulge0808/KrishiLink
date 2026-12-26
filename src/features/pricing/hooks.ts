@@ -102,6 +102,7 @@ export function usePricingForecasts() {
     queryKey: ['pricing_forecasts'],
     queryFn: fetchPricingForecasts,
     retry: 1,
+    refetchInterval: 5 * 60_000, // new mandi prices change the suggestions during the day
   });
 }
 
