@@ -20,7 +20,7 @@ const RULES: [RegExp, CropArt][] = [
   [/cucumber|gourd|pumpkin|zucchini/i, 'gourd'],
 ];
 
-/** The drawing that fits a crop. New crops without a drawing get a mixed crate. */
+/** The picture that fits a crop. New crops without a picture get a mixed basket. */
 export const cropArt = (name = '', id = ''): CropArt =>
   RULES.find(([pattern]) => pattern.test(name) || pattern.test(id.replace(/_/g, ' ')))?.[1] ?? 'other';
 
@@ -37,4 +37,12 @@ export const CropIcon: React.FC<CropIconProps> = ({ cropId, name, size = 'md', c
   <svg viewBox="0 0 100 100" aria-hidden="true" className={`shrink-0 ${SIZES[size]} ${className}`}>
     <use href={`#crop-${cropArt(name, cropId)}`} />
   </svg>
+);
+
+/** A crop standing on the ground. It lands with its weight, and lifts off when it is touched. */
+export const StandingCrop: React.FC<{ name?: string; cropId?: string; className?: string }> = ({ name, cropId, className = '' }) => (
+  <span aria-hidden="true" className={`standing ${className}`}>
+    <span className="standing-shadow" />
+    <svg viewBox="0 0 100 100"><use href={`#crop-${cropArt(name, cropId)}`} /></svg>
+  </span>
 );

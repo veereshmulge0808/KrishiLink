@@ -109,7 +109,14 @@
   88% { transform: scale(1.02, .96); }
   100% { transform: none; }
 }
-.crate-drop { transform-origin: 50% 100%; animation: crate-drop .6s both; }
+.crate-drop { transform-box: fill-box; transform-origin: 50% 100%; animation: crate-drop .6s both; }
+/* The heap leaves the crate for a moment as it lands. A fuller crate is a higher heap, a new row moves the others back. */
+.heap-jump { animation: heap-jump .52s .33s backwards; }
+@keyframes heap-jump { 0% { transform: none; animation-timing-function: ease-out; } 38% { transform: translateY(-15px); animation-timing-function: ease-in; } 68% { transform: translateY(2px); animation-timing-function: ease-out; } 84% { transform: translateY(-3px); } }
+.crate-heap { transition: transform .45s cubic-bezier(.3, 1.4, .5, 1); }
+.crate-place { transition: transform .4s cubic-bezier(.3, .9, .3, 1); }
+.crate-shadow { animation: crate-shadow .6s backwards; transform-box: fill-box; transform-origin: 50% 50%; }
+@keyframes crate-shadow { from { transform: scale(.4); opacity: 0; } 55% { transform: scale(1.04); opacity: .34; } }
 @keyframes tick-up { from { transform: translateY(.45em); opacity: .1; } }
 .tick-up { display: inline-block; animation: tick-up .19s ease-out; }
 @keyframes sheet-up { from { transform: translateY(40px); opacity: 0; } }
@@ -172,6 +179,25 @@
 .hop { animation: hop .46s ease-out; transform-origin: 50% 90%; }
 .hop-over svg { transform-origin: 50% 90%; }
 @media (hover: hover) { .hop-over:hover svg { animation: hop .46s ease-out; } }
+
+/* A vegetable on the ground: it falls, lands and rocks to rest, and its shadow gathers under it. Touched, it lifts off */
+.standing { position: relative; display: block; aspect-ratio: 1; }
+.standing > svg { position: relative; display: block; width: 100%; height: 100%; transform-origin: 50% 96%; transition: transform .62s var(--fall); animation: crop-land .78s backwards calc(min(var(--i, 0), 14) * 48ms); }
+.standing-shadow { position: absolute; inset: auto 9% -1.5%; height: 13%; border-radius: 50%; background: radial-gradient(closest-side, rgb(11 9 5 / .46), rgb(11 9 5 / .2) 55%, transparent); transition: transform .62s var(--fall), opacity .62s var(--fall); animation: crop-shadow .78s backwards calc(min(var(--i, 0), 14) * 48ms); }
+@keyframes crop-land {
+  0% { transform: translateY(-130%) rotate(-10deg); opacity: 0; animation-timing-function: cubic-bezier(.5, 0, .9, .6); }
+  8% { opacity: 1; }
+  46% { transform: scale(1.07, .92); animation-timing-function: ease-out; }
+  64% { transform: translateY(-9%) rotate(4deg); animation-timing-function: ease-in; }
+  80% { transform: scale(1.025, .975); animation-timing-function: ease-out; }
+  90% { transform: rotate(-1.5deg); }
+}
+@keyframes crop-shadow { 0% { transform: scale(.35); opacity: 0; } 46% { transform: scale(1.08); opacity: 1; } 64% { transform: scale(.86); opacity: .75; } }
+@media (hover: hover) {
+  .touch-crop:hover .standing > svg { transform: translateY(-13%) rotate(-5deg) scale(1.06); transition: transform .3s cubic-bezier(.2, 1.5, .4, 1); }
+  .touch-crop:hover .standing-shadow { transform: scale(.74); opacity: .5; transition-duration: .3s; transition-timing-function: ease-out; }
+}
+.touch-crop:active .standing > svg { transform: scale(1.06, .92); transition-duration: .09s; }
 
 /* Odometer digits. The strip is drawn by the style sheet, so the text itself stays the plain number. */
 .digit { position: relative; display: inline-block; overflow: clip; vertical-align: bottom; -webkit-text-fill-color: transparent; }

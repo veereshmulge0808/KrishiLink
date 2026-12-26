@@ -6,7 +6,7 @@ import { EmptyState } from '../../components/common/EmptyState';
 import { ErrorState } from '../../components/common/ErrorState';
 import { Notice } from '../../components/common/Notice';
 import { CardSkeleton } from '../../components/common/Skeletons';
-import { CropIcon } from '../../components/crop/CropIcon';
+import { CropIcon, StandingCrop } from '../../components/crop/CropIcon';
 import { hourInKarnataka } from '../../components/road/sky';
 import { CRATE_KG } from '../../components/scale/CrateStack';
 import { Slip } from '../../components/scale/Slip';
@@ -198,19 +198,19 @@ export const FarmerToday: React.FC = () => {
               onAction={() => setAdding(true)}
             />
           ) : (
-            <ul className="rise grid grid-cols-3 gap-2 sm:grid-cols-4 sm:gap-3 xl:grid-cols-5 2xl:grid-cols-6 2xl:gap-4">
+            <ul className="grid grid-cols-3 gap-2 sm:grid-cols-4 sm:gap-3 xl:grid-cols-5 2xl:grid-cols-6 2xl:gap-4">
               {shown.map((crop, index) => {
                 const kg = listedKg.get(crop.id) ?? 0;
                 return (
-                  <li key={crop.id} style={{ '--i': index } as React.CSSProperties} className="hop-over">
+                  <li key={crop.id} style={{ '--i': index } as React.CSSProperties} className="touch-crop">
                     <button
                       type="button"
                       onClick={() => openCrop(crop)}
-                      className={`flex h-full w-full flex-col transition-transform active:scale-95 items-center rounded-xl border-2 px-1.5 pb-3 pt-3 text-center text-ink ${kg > 0 ? 'border-ink bg-sign-400 hover:bg-sign-300' : 'border-transparent bg-white hover:border-ink dark:bg-slate-900 dark:text-white dark:hover:border-white'}`}
+                      className={`flex h-full w-full flex-col transition-transform active:scale-95 items-center rounded-xl border-2 px-1.5 pb-3 pt-3 text-center sm:pb-4 sm:pt-4 text-ink ${kg > 0 ? 'border-ink bg-sign-400 hover:bg-sign-300' : 'border-transparent bg-white hover:border-ink dark:bg-slate-900 dark:text-white dark:hover:border-white'}`}
                     >
-                      <CropIcon cropId={crop.id} name={crop.name_en} size="xl" />
-                      <span className="mt-1.5 text-[1.0625rem] font-semibold leading-tight">{isKn ? crop.name_kn : crop.name_en}</span>
-                      <span className="mt-0.5 text-sm leading-tight">{kg > 0 ? (isKn ? `${kg} kg ಹೇಳಿದ್ದೀರಿ` : `${kg} kg listed`) : priceLabel(crop)}</span>
+                      <StandingCrop cropId={crop.id} name={crop.name_en} className="w-full max-w-[5.25rem] sm:max-w-[7.5rem] 2xl:max-w-[9.5rem]" />
+                      <span className="mt-2.5 text-[1.0625rem] font-semibold leading-tight 2xl:text-xl">{isKn ? crop.name_kn : crop.name_en}</span>
+                      <span className="mt-0.5 text-sm leading-tight 2xl:text-base">{kg > 0 ? (isKn ? `${kg} kg ಹೇಳಿದ್ದೀರಿ` : `${kg} kg listed`) : priceLabel(crop)}</span>
                     </button>
                   </li>
                 );
