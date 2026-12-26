@@ -432,6 +432,7 @@
   "Likely {price}": "ಅಂದಾಜು {price}",
   "Demo price": "ಮಾದರಿ ಬೆಲೆ",
   "Last market price: {day}": "ಕೊನೆಯ ಮಾರುಕಟ್ಟೆ ಬೆಲೆ: {day}",
+  "{n} day old": "{n} ದಿನ ಹಳೆಯದು",
   "{n} days old": "{n} ದಿನ ಹಳೆಯದು",
   "The range was right {percent}% of the time in tests": "ಪರೀಕ್ಷೆಯಲ್ಲಿ {percent}% ಬಾರಿ ಈ ವ್ಯಾಪ್ತಿ ಸರಿಯಾಗಿತ್ತು",
 

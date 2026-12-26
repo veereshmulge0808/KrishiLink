@@ -296,17 +296,17 @@ export const Pricing: React.FC = () => {
                 </div>
               )}
 
-              <div className="flex items-end justify-between gap-3">
-                <div className="text-xs text-slate-500 space-y-1">
+              {forecast.source !== 'mock' && <StatusBadge status={say(source.label)} variant={source.tone} className="!whitespace-normal" />}
+              <div className="!mt-1 flex items-end justify-between gap-3">
+                <div className="min-w-0 text-xs text-slate-500 space-y-1">
                   {forecast.source === 'mock' ? <p>{say('Demo price')}</p> : (
                     <>
-                      <StatusBadge status={say(source.label)} variant={source.tone} />
-                      {forecast.last_price_date && <p>{say('Last market price: {day}', { day: formatDate(forecast.last_price_date) })}{forecast.data_age_days ? `, ${say('{n} days old', { n: forecast.data_age_days })}` : ''}</p>}
+                      {forecast.last_price_date && <p>{say('Last market price: {day}', { day: formatDate(forecast.last_price_date) })}{forecast.data_age_days ? `, ${say(forecast.data_age_days === 1 ? '{n} day old' : '{n} days old', { n: forecast.data_age_days })}` : ''}</p>}
                       <p>{say('The range was right {percent}% of the time in tests', { percent: Math.round(forecast.confidence * 100) })}</p>
                     </>
                   )}
                 </div>
-                <Button size="sm" variant="outline" disabled={!published} onClick={() => setEditing(modelDraft(forecast, say, current, missingFor(forecast)))}>{say('Change')}</Button>
+                <Button size="sm" variant="outline" className="shrink-0" disabled={!published} onClick={() => setEditing(modelDraft(forecast, say, current, missingFor(forecast)))}>{say('Change')}</Button>
               </div>
             </article>
           );
