@@ -37,6 +37,7 @@ export const Forecasts: React.FC = () => {
     );
   }
 
+  const fromAppOrders = demand.forecasts[0]?.orders_source === 'app_database'; // one model makes all of them
   const hubs = [...new Map(demand.forecasts.map((row) => [row.hub_id, row.hub_name_en]))];
   const hub = hubs.some(([id]) => id === chosenHub) ? chosenHub : hubs[0]?.[0];
   const rows = demand.forecasts.filter((row) => row.hub_id === hub).sort((a, b) => b.q50_kg - a.q50_kg);
@@ -53,7 +54,9 @@ export const Forecasts: React.FC = () => {
         </select>
       </div>
 
-      <Notice tone="warning">{say('These forecasts were learnt from simulated orders. Treat them as an example until real orders have been collected for a few weeks.')}</Notice>
+      {fromAppOrders
+        ? <Notice tone="info">{say('These forecasts were learnt from the orders buyers placed in this app.')}</Notice>
+        : <Notice tone="warning">{say('These forecasts were learnt from simulated orders. Treat them as an example until real orders have been collected for a few weeks.')}</Notice>}
 
       {curve.length > 0 && (
         <section className="p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">

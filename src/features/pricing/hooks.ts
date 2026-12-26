@@ -37,6 +37,7 @@ export interface LiveDemandForecastRow {
   suggested_procurement_kg: number;
   is_cold_start: boolean;
   model_type: 'v1_baseline' | 'v2_lgbm';
+  orders_source: 'simulated' | 'app_database';
 }
 
 export interface LiveDemandCurvePoint {

@@ -442,6 +442,7 @@
   "No demand forecast": "ಬೇಡಿಕೆ ಮುನ್ಸೂಚನೆ ಇಲ್ಲ",
   "The forecast service has not produced a forecast yet.": "ಮುನ್ಸೂಚನೆ ಸೇವೆ ಇನ್ನೂ ಮುನ್ಸೂಚನೆ ನೀಡಿಲ್ಲ.",
   "These forecasts were learnt from simulated orders. Treat them as an example until real orders have been collected for a few weeks.": "ಈ ಮುನ್ಸೂಚನೆಗಳನ್ನು ಕಲ್ಪಿತ ಆರ್ಡರ್‌ಗಳಿಂದ ಕಲಿಯಲಾಗಿದೆ. ಕೆಲವು ವಾರ ನಿಜವಾದ ಆರ್ಡರ್‌ಗಳು ಸೇರುವವರೆಗೆ ಇವನ್ನು ಉದಾಹರಣೆ ಎಂದು ಮಾತ್ರ ನೋಡಿ.",
+  "These forecasts were learnt from the orders buyers placed in this app.": "ಖರೀದಿದಾರರು ಈ ಆ್ಯಪ್‌ನಲ್ಲಿ ಮಾಡಿದ ಆರ್ಡರ್‌ಗಳಿಂದ ಈ ಮುನ್ಸೂಚನೆಗಳನ್ನು ಕಲಿಯಲಾಗಿದೆ.",
   "Total needed by each hour": "ಪ್ರತಿ ಗಂಟೆಯವರೆಗೆ ಬೇಕಾದ ಒಟ್ಟು ಪ್ರಮಾಣ",
   "The line is the expected amount. The band shows the likely range.": "ಗೆರೆ ನಿರೀಕ್ಷಿತ ಪ್ರಮಾಣ. ಪಟ್ಟಿ ಸಂಭವನೀಯ ವ್ಯಾಪ್ತಿ ತೋರಿಸುತ್ತದೆ.",
   "Likely range": "ಸಂಭವನೀಯ ವ್ಯಾಪ್ತಿ",
