@@ -1,4 +1,5 @@
 import React from 'react';
+import { lorryColour } from '../../../theme/lorry';
 
 /** An ellipse as a path */
 const oval = (x: number, y: number, rx: number, ry: number) => `M${x - rx} ${y}a${rx} ${ry} 0 1 0 ${rx * 2} 0a${rx} ${ry} 0 1 0 ${-rx * 2} 0z`;
@@ -78,14 +79,14 @@ export const LorryAbove: React.FC<{ children: React.ReactNode }> = ({ children }
   <>
     <path d="M-15-34L-40-128Q-12-138 6-124L-4-36z" fill="url(#board-beam)" className="board-lit" />
     <path d="M15-34L40-128Q12-138-6-124L4-36z" fill="url(#board-beam)" className="board-lit" />
-    <rect x="-18" y="-17" width="36" height="55" rx="3" fill="rgb(var(--trim))" stroke="#fff" strokeWidth="1.500" />
+    <rect x="-18" y="-17" width="36" height="55" rx="3" fill={lorryColour('trim')} stroke="#fff" strokeWidth="1.500" />
     <rect x="-14.500" y="-13.500" width="29" height="48" fill="#8f6b3e" /><path d="M-14.500-1.500h29M-14.500 10.500h29M-14.500 22.500h29" stroke="#6f5029" strokeWidth="1" />
     {children}
     <path className="board-brake" d="M-16 36.500h8v3.500h-8zM8 36.500h8v3.500H8z" fill="#e2524d" />
     <path d="M-21-30h4v4h-4zM17-30h4v4h-4z" fill="#22262e" />
-    <path d="M-17-19v-11c0-6 4-9.500 9-9.500H8c5 0 9 3.500 9 9.500v11z" fill="rgb(var(--sign-400))" stroke="#fff" strokeWidth="1.500" />
+    <path d="M-17-19v-11c0-6 4-9.500 9-9.500H8c5 0 9 3.500 9 9.500v11z" fill={lorryColour('cab')} stroke="#fff" strokeWidth="1.500" />
     <path d="M-13-31.500q13-6 26 0l-2.500 5q-10.500-3.500-21 0z" fill="#bfe3f5" /><path d="M-9-33q4-1.200 8-1.300l-2 5q-3 .2-6.500 1z" fill="#fff" opacity=".8" />
-    <path d="M-13-24h26v4h-26z" fill="rgb(var(--trim))" />
+    <path d="M-13-24h26v4h-26z" fill={lorryColour('trim')} />
     <path d="M-14-38h6v2.500h-6zM8-38h6v2.500H8z" fill="#fffbe0" />
   </>
 );

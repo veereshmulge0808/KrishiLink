@@ -1,5 +1,5 @@
 import React from 'react';
-import { paintColour } from '../../theme/paints';
+import { lorryColour } from '../../theme/lorry';
 import type { CropArt } from '../crop/CropIcon';
 
 const PETALS = [0, 45, 90, 135, 180, 225, 270, 315];
@@ -14,19 +14,19 @@ export const Lorry: React.FC<{ loaded?: boolean; load?: CropArt[] }> = React.mem
   <g>
     <g data-part="body">
       <path d="M156 34h8v54h-8z" fill="#22262e" />
-      <path d="M4 26h154v68H4z" fill="rgb(var(--trim))" />
-      <path d="M10 32h142v40H10z" fill="rgb(var(--body-600))" />
+      <path d="M4 26h154v68H4z" fill={lorryColour('trim')} />
+      <path d="M10 32h142v40H10z" fill={lorryColour('body')} />
       <path d="M10 72h142v16H10z" fill="#fff" />
       {Array.from({ length: 9 }, (_, i) => (
-        <path key={i} d={`M${10 + i * 15.78} 88l7.89-16 7.89 16z`} fill={i % 2 ? paintColour('sign-400') : paintColour('leaf')} />
+        <path key={i} d={`M${10 + i * 15.78} 88l7.89-16 7.89 16z`} fill={i % 2 ? lorryColour('cab') : lorryColour('leaf')} />
       ))}
       <g transform="translate(81 52)">
         {PETALS.map((angle) => (
-          <ellipse key={angle} rx="5" ry="10" cy="-8" fill={angle % 90 ? paintColour('sign-400') : paintColour('petal')} transform={`rotate(${angle})`} />
+          <ellipse key={angle} rx="5" ry="10" cy="-8" fill={angle % 90 ? lorryColour('cab') : lorryColour('petal')} transform={`rotate(${angle})`} />
         ))}
         <circle r="5" fill="#fff" />
       </g>
-      <path d="M22 52h26M114 52h26" stroke="rgb(var(--sign-400))" strokeWidth="3" strokeLinecap="round" />
+      <path d="M22 52h26M114 52h26" stroke={lorryColour('cab')} strokeWidth="3" strokeLinecap="round" />
       <circle cx="35" cy="52" r="6" fill="#fff" />
       <circle cx="127" cy="52" r="6" fill="#fff" />
       {/* The outer group lets a crop drop in, the inner one lets it jostle on a bump */}
@@ -37,13 +37,13 @@ export const Lorry: React.FC<{ loaded?: boolean; load?: CropArt[] }> = React.mem
         : loaded && LOAD.map(([crop, x, y, size], i) => (
           <g key={x} className="load-item" style={{ '--i': i } as React.CSSProperties}><g data-part="crop"><use href={`#crop-${crop}`} x={x} y={y} width={size} height={size} /></g></g>
         ))}
-      <path d="M2 22h158v8H2z" fill="rgb(var(--sign-400))" />
-      <path d="M160 8h36c10 0 14 8 17 20l5 22c8 2 10 6 10 14v30h-68z" fill="rgb(var(--sign-400))" />
-      <path d="M160 0h42l-3 10h-39z" fill="rgb(var(--trim))" />
+      <path d="M2 22h158v8H2z" fill={lorryColour('cab')} />
+      <path d="M160 8h36c10 0 14 8 17 20l5 22c8 2 10 6 10 14v30h-68z" fill={lorryColour('cab')} />
+      <path d="M160 0h42l-3 10h-39z" fill={lorryColour('trim')} />
       <path d="M168 18h26c5 0 7 4 9 12l4 18h-39z" fill="#bfe3f5" />
       <path d="M168 18h13l-8 30h-5z" fill="#e9f7fd" />
-      <path d="M160 56h58v7h-58z" fill="rgb(var(--trim))" />
-      <path d="M168 68h22v18h-22z" fill="none" stroke="rgb(var(--trim))" strokeWidth="2.5" />
+      <path d="M160 56h58v7h-58z" fill={lorryColour('trim')} />
+      <path d="M168 68h22v18h-22z" fill="none" stroke={lorryColour('trim')} strokeWidth="2.5" />
       <circle cx="222" cy="73" r="6" fill="#fff" />
       <path d="M212 86h22v9h-22z" fill="#444" />
       <g data-part="lamp" fill="#ff8a1f"><path d="M206 88h5v5h-5z" /><path d="M-1 78h5v8h-5z" /></g>
@@ -56,15 +56,15 @@ export const Lorry: React.FC<{ loaded?: boolean; load?: CropArt[] }> = React.mem
           <path d="M0 14c2.400.4 4.600 2 5 5-2.700-.2-4.700-2-5-5zM0 14c-2.400.4-4.600 2-5 5 2.700-.2 4.700-2 5-5z" fill="#5fc04a" />
         </g>
       </g>
-      <g transform="translate(13 94)"><g data-part="flap"><path d="M-6 0H6v14H-6z" fill="rgb(var(--trim))" /><path d="M-6 9H6v5H-6z" fill="#fff" /></g></g>
+      <g transform="translate(13 94)"><g data-part="flap"><path d="M-6 0H6v14H-6z" fill={lorryColour('trim')} /><path d="M-6 9H6v5H-6z" fill="#fff" /></g></g>
       <path data-part="beam" d="M228 70l120-20v62z" fill="#fff6bf" opacity="0" />
     </g>
     {[38, 72, 192].map((x) => (
       <g key={x} transform={`translate(${x} 98)`}>
         <circle r="17" fill="#1b1b1b" />
         <g data-part="wheel">
-          <circle r="9" fill="rgb(var(--sign-400))" />
-          <path d="M-9 0H9M0-9V9" stroke="rgb(var(--trim))" strokeWidth="3" />
+          <circle r="9" fill={lorryColour('cab')} />
+          <path d="M-9 0H9M0-9V9" stroke={lorryColour('trim')} strokeWidth="3" />
         </g>
         <circle r="3" fill="#111" />
       </g>

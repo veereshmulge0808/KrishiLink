@@ -1,6 +1,5 @@
 import React, { useState } from 'react';
 import { useSay } from '../../i18n/say';
-import { PaintPicker } from '../../components/common/PaintPicker';
 import { Edit3, LocateFixed, LogOut } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { ErrorState } from '../../components/common/ErrorState';
@@ -129,11 +128,6 @@ export const BuyerAccount: React.FC = () => {
           </Button>
         </section>
       </div>
-
-      <section className="rounded-3xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
-        <h3 className="mb-3 font-black">{say('Paint of the lorry')}</h3>
-        <PaintPicker />
-      </section>
 
       <Button variant="outline" onClick={logout} className="md:self-start h-12 text-red-600 border-red-200 hover:bg-red-50 hover:text-red-700 dark:border-red-900 font-bold">
         <LogOut className="h-4 w-4 mr-2" />

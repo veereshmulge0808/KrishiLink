@@ -8,7 +8,6 @@ import { useTranslation } from 'react-i18next';
 import { useSay } from '../i18n/say';
 import { LanguageSwitch } from '../components/common/LanguageSwitch';
 import { Logo } from '../components/common/Logo';
-import { PaintPicker } from '../components/common/PaintPicker';
 import { LorryPicture } from '../components/road/Lorry';
 import { Notice } from '../components/common/Notice';
 import { TextField } from '../components/forms/Field';
@@ -185,8 +184,6 @@ export const AdminLayout: React.FC = () => {
             </Button>
           )}
           {passwordSaved && <Notice tone="success" className="mt-3">{say('Your password is changed. Every other device is logged out.')}</Notice>}
-          <p className="mb-2 mt-5 text-sm font-semibold">{say('Colours on this device')}</p>
-          <PaintPicker />
           {error && <Notice tone="error" className="mt-3">{error}</Notice>}
           <DialogFooter className="mt-5">
             <Button type="button" variant="outline" onClick={logout} className="text-red-600 border-red-200 hover:bg-red-50 hover:text-red-700 sm:mr-auto">
