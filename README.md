@@ -77,7 +77,7 @@ These hours come from the route planner: one vehicle, five farms near Kolar and 
 
 ### The look
 
-The site is painted like a Karnataka lorry, with signboard lettering, crates, a weighing dial and yellow printed slips. The lorry sways on its springs, and in the app things move to show what just happened: a crop flies into the basket, a paid statement is stamped. Each opening of the site brings a lorry in another colour. All movement stops for people who ask their device for less motion.
+The site is painted like a Karnataka lorry, with signboard lettering, crates, a weighing dial and yellow printed slips. The lorry sways on its springs, and in the app things move to show what just happened: a crop flies into the basket, a paid statement is stamped. Each opening of the site brings a lorry in another colour. The vegetables are photographs, and the team's menu is a farm road from above on which the lorry drives to the open page. All movement stops for people who ask their device for less motion.
 
 ## Built-in checks
 
