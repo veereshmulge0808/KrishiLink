@@ -203,8 +203,12 @@
 .step-line { transform-origin: 0 50%; animation: step-line .24s linear backwards; }
 @keyframes step-line { from { transform: scaleX(0); } }
 
-/* An empty crate drops and rocks to rest, then a leaf floats down onto it. The admin side gets the picture only. */
-.empty-crate .crate, .empty-crate .leaf { transform-box: fill-box; transform-origin: 50% 100%; }
+/* A page with nothing on it yet still fills the screen */
+.portal main > * > .empty-state, .portal main > .empty-state { min-height: min(62vh, 38rem); }
+
+/* An empty crate drops and rocks to rest, then a leaf swings down into it. The admin side gets the picture only. */
+.empty-crate .crate { transform-origin: 86px 76px; }
+.empty-crate .leaf-swing { transform-origin: 107px -72px; }
 .portal .empty-crate .crate { animation: empty-crate .8s both; }
 @keyframes empty-crate {
   0% { transform: translateY(-90px) rotate(-7deg); opacity: 0; animation-timing-function: cubic-bezier(.5, 0, .9, .6); }
@@ -214,15 +218,11 @@
   80% { transform: rotate(-1deg); }
   100% { transform: none; }
 }
-.portal .empty-crate .leaf { animation: leaf 2.1s .55s both; }
-@keyframes leaf {
-  0% { transform: translate(-34px, -84px) rotate(-46deg); opacity: 0; animation-timing-function: ease-in-out; }
-  12% { opacity: 1; }
-  32% { transform: translate(26px, -56px) rotate(26deg); animation-timing-function: ease-in-out; }
-  58% { transform: translate(-24px, -30px) rotate(-30deg); animation-timing-function: ease-in-out; }
-  82% { transform: translate(8px, -7px) rotate(12deg); animation-timing-function: ease-in-out; }
-  100% { transform: none; }
-}
+/* Two even movements at once: it sinks, and it swings from a point above itself, each swing smaller than the last */
+.portal .empty-crate .leaf-fall { animation: leaf-fall 3s .6s cubic-bezier(.32, .22, .62, 1) both; }
+.portal .empty-crate .leaf-swing { animation: leaf-swing 3s .6s ease-in-out both; }
+@keyframes leaf-fall { 0% { transform: translateY(-128px); opacity: 0; } 9% { opacity: 1; } }
+@keyframes leaf-swing { 0% { transform: rotate(-27deg); } 22% { transform: rotate(23deg); } 44% { transform: rotate(-17deg); } 64% { transform: rotate(10deg); } 82% { transform: rotate(-4deg); } }
 
 /* Lorry: the load drops in, wheels turn while a page loads */
 .load-item { transition: transform .62s var(--fall) calc(var(--i) * 95ms), opacity .12s calc(var(--i) * 95ms); }
