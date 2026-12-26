@@ -175,12 +175,17 @@ def ingest_orders(
     df = pd.DataFrame()
     if db_url:
         app_orders = _read_app_orders(db_url)
-        if app_orders["delivery_date"].nunique() >= MIN_ORDER_DAYS_FOR_ML:
+        if as_of_date is not None:
+            app_orders = app_orders[app_orders["delivery_date"] <= pd.Timestamp(as_of_date)]
+        # Only days with a real order count, not the zeros filled in between them
+        real = (app_orders["requested_kg"] > 0) & app_orders["crop_id"].isin(ACTIVE_TRAINABLE_CROPS)
+        order_days = app_orders.loc[real, "delivery_date"].nunique()
+        if order_days >= MIN_ORDER_DAYS_FOR_ML:
             df, source = app_orders, "app_database"
         else:
             logger.info(
                 "App database has %d order days (needs %d); using simulated orders",
-                app_orders["delivery_date"].nunique(),
+                order_days,
                 MIN_ORDER_DAYS_FOR_ML,
             )
     if source == "simulated":

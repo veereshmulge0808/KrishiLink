@@ -131,6 +131,7 @@ def train_demand_model(
         "baseline_spread": _baseline_spread(feats) if len(feats) else (0.7, 1.3),
         "history_days": {(str(h), str(c)): int(n) for (h, c), n in history.items()},
         "orders_source": orders_source,
+        "trained_through": str(orders["delivery_date"].max().date()),
         "trained_at": now.isoformat(),
     }
 

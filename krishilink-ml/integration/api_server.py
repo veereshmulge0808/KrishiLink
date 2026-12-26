@@ -19,7 +19,9 @@ from pydantic import BaseModel, Field
 from integration.ml_client import MLClient
 from ml.config import current_source
 from ml.run import price_data_version, refresh_prices, run_daily, run_weekly
+from ml.step1_ingest import ingest_orders
 from ml.step3_price_model import PRICE_ARTIFACT_PATH
+from ml.step4_demand_model import DEMAND_ARTIFACT_PATH
 from ml.step4b_eta_model import (
     ARTIFACT_PATH as ETA_ARTIFACT_PATH,
     PUBLISHED_PROFILE_PATH as ETA_PROFILE_PATH,
@@ -65,20 +67,33 @@ def publish_newer_prices(target: date) -> bool:
         return True
 
 
-def retrain_if_due(now: datetime | None = None) -> bool:
-    """Train again once a week, but only when newer real prices arrived. Returns True when it trained.
+def _has_new_orders(today: date) -> bool:
+    """True when the app holds enough real orders to learn from and the demand model has not seen them all."""
+    db_url = os.getenv("ML_DATABASE_URL")
+    if not db_url or not DEMAND_ARTIFACT_PATH.exists():
+        return False
+    orders, _, source = ingest_orders(db_url=db_url, as_of_date=today)
+    if source == "simulated":
+        return False
+    model = joblib.load(DEMAND_ARTIFACT_PATH)
+    return model["orders_source"] != source or str(orders["delivery_date"].max().date()) > model.get("trained_through", "")
 
+
+def retrain_if_due(now: datetime | None = None) -> bool:
+    """Train again once a week, but only on something new: newer real prices, or newer orders from the app.
+
+    Returns True when it trained.
     Training scores every model on later data than it learnt from, and keeps the simple rule
     wherever the model does not beat it.
     """
     if not PRICE_ARTIFACT_PATH.exists():
         return False
     model = joblib.load(PRICE_ARTIFACT_PATH)
-    age = (now or datetime.now(timezone.utc)) - datetime.fromisoformat(model["trained_at"])
-    if age < timedelta(days=RETRAIN_AFTER_DAYS):
+    now = now or datetime.now(timezone.utc)
+    if now - datetime.fromisoformat(model["trained_at"]) < timedelta(days=RETRAIN_AFTER_DAYS):
         return False
     newest = pd.read_csv(current_source("mandi_prices.csv.gz"), usecols=["date"])["date"].max()
-    if str(newest)[:10] <= model["trained_through"]:
+    if str(newest)[:10] <= model["trained_through"] and not _has_new_orders(now.astimezone().date()):
         return False
     with _publish_lock:
         run_weekly(db_url=os.getenv("ML_DATABASE_URL"))

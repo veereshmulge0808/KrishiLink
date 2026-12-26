@@ -54,7 +54,8 @@ def refresh_sources() -> Dict[str, str]:
 
 def run_weekly(db_url: str | None = None) -> Dict[str, Any]:
     """Sunday 11 PM job: retrain every model and re-check that each beats its baseline."""
-    bundle = run_ingest(db_url=db_url, save_processed=True)
+    # Orders for later days are still coming in and would look like a fall in demand
+    bundle = run_ingest(as_of_date=date.today(), db_url=db_url, save_processed=True)
     price = train_price_model(bundle.market_prices, bundle.holidays)
     demand = train_demand_model(
         bundle.orders, bundle.weather, bundle.holidays, bundle.market_prices, bundle.orders_source
