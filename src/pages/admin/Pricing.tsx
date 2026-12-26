@@ -13,7 +13,7 @@ import {
   usePricingForecasts, usePublishedPrices, usePublishPrices, type LiveMLPriceForecast, type PricingMode,
 } from '../../features/pricing/hooks';
 import type { DayPrices, DayTrade, MissingPrice, PublishedPrice } from '../../lib/api';
-import { formatDate, formatPaiseToRupees, formatPriceRange } from '../../lib/format';
+import { formatDate, formatPaiseToRupees, formatPriceRange, parseTimestamp } from '../../lib/format';
 
 /** How far each kind of estimate can be trusted. */
 const SOURCES: Record<PricingMode, { label: Text; tone: 'success' | 'info' | 'warning' }> = {
@@ -67,7 +67,8 @@ interface PriceDraft {
   low?: number;
   high?: number;
   price?: number;
-  /** Set when a model price is being changed, which needs a reason */
+  /** What the model suggests. Publishing anything else needs a reason */
+  suggested?: { low: number; high: number; price: number };
   reason?: string;
   trade?: DayTrade;
   /** The price before this one, to catch a typing mistake */
@@ -80,18 +81,30 @@ const forecastName = (forecast: LiveMLPriceForecast) => cropName({ name_en: fore
 
 const leastPrice = (current?: PublishedPrice) => (current && !current.can_go_down ? current.reference : undefined);
 
-const modelDraft = (forecast: LiveMLPriceForecast, say: Say, current?: PublishedPrice, missing?: MissingPrice): PriceDraft => ({
-  cropId: forecast.crop_id,
-  name: forecastName(forecast),
-  hint: say('The model expects {price} per kg, between {low} and {high}.', { price: rupees(forecast.p50), low: rupees(forecast.p10), high: rupees(forecast.p90) }),
-  low: current?.low ?? forecast.current_published_low,
-  high: current?.high ?? forecast.current_published_high,
-  price: current?.reference ?? forecast.p50,
-  reason: current?.override_reason ?? '',
-  trade: current ?? missing,
-  last: current?.reference ?? missing?.last_price?.reference,
-  least: leastPrice(current),
-});
+/**
+ * True when newer market prices changed the suggestion after the team had published it. A price the team
+ * chose itself stays its own decision, and one that may no longer go down cannot follow the market down.
+ */
+const hasMoved = (forecast: LiveMLPriceForecast, current?: PublishedPrice) =>
+  !!current?.published_at && !!forecast.generated_at && !current.override_reason
+  && parseTimestamp(forecast.generated_at) > parseTimestamp(current.published_at)
+  && (forecast.p50 > current.reference || (forecast.p50 < current.reference && current.can_go_down));
+
+const modelDraft = (forecast: LiveMLPriceForecast, say: Say, current?: PublishedPrice, missing?: MissingPrice): PriceDraft => {
+  const suggested = { low: forecast.current_published_low, high: forecast.current_published_high, price: forecast.p50 };
+  const start = current && !hasMoved(forecast, current) ? { low: current.low, high: current.high, price: current.reference } : suggested;
+  return {
+    cropId: forecast.crop_id,
+    name: forecastName(forecast),
+    hint: say('The model expects {price} per kg, between {low} and {high}.', { price: rupees(forecast.p50), low: rupees(forecast.p10), high: rupees(forecast.p90) }),
+    ...start,
+    suggested,
+    reason: current?.override_reason ?? '',
+    trade: current ?? missing,
+    last: current?.reference ?? missing?.last_price?.reference,
+    least: leastPrice(current),
+  };
+};
 
 const PriceForm: React.FC<{ draft: PriceDraft; onClose: () => void; onSaved: (message: string) => void }> = ({ draft, onClose, onSaved }) => {
   const say = useSay();
@@ -104,6 +117,8 @@ const PriceForm: React.FC<{ draft: PriceDraft; onClose: () => void; onSaved: (me
   const complete = !!low && !!high && !!price;
   const inOrder = Number(low) <= Number(price) && Number(price) <= Number(high);
   const wanted = toPaise(price);
+  const { suggested } = draft;
+  const needsReason = !!suggested && (wanted !== suggested.price || toPaise(low) !== suggested.low || toPaise(high) !== suggested.high);
   const tooLow = !!price && draft.least !== undefined && wanted < draft.least;
   const change = price && draft.last ? wanted / draft.last - 1 : 0;
   const gap = price && !tooLow && draft.trade ? priceGap(draft.trade, wanted) : 0;
@@ -115,7 +130,7 @@ const PriceForm: React.FC<{ draft: PriceDraft; onClose: () => void; onSaved: (me
       save={publish}
       disabled={!inOrder || tooLow}
       onSubmit={() => publish.mutate(
-        [{ crop_id: draft.cropId, low: toPaise(low), high: toPaise(high), reference: toPaise(price), override_reason: reason.trim() || undefined }],
+        [{ crop_id: draft.cropId, low: toPaise(low), high: toPaise(high), reference: toPaise(price), override_reason: (needsReason && reason.trim()) || undefined }],
         { onSuccess: () => { onSaved(say('{crop} published at {price} per kg.', { crop: draft.name, price: rupees(toPaise(price)) })); onClose(); } },
       )}
       onClose={onClose}
@@ -138,7 +153,7 @@ const PriceForm: React.FC<{ draft: PriceDraft; onClose: () => void; onSaved: (me
         <TextField label={say('Highest shown (₹)')} type="number" required min={0.5} max={100000} step="0.01" value={high} onChange={setHigh} />
       </div>
       {complete && !inOrder && <Notice tone="warning">{say('The price must be between the lowest and highest price shown.')}</Notice>}
-      {draft.reason !== undefined && (
+      {needsReason && (
         <TextField label={say('Reason for the change')} required maxLength={255} placeholder={say('Heavy rain in Kolar this morning')} value={reason} onChange={setReason} />
       )}
     </FormDialog>
@@ -232,6 +247,7 @@ export const Pricing: React.FC = () => {
   const publishedFor = (forecast: LiveMLPriceForecast) => published?.items.find((item) => item.slug === forecast.crop_id.replace(/_/g, '-'));
   const missingFor = (forecast: LiveMLPriceForecast) => published?.missing.find((item) => item.slug === forecast.crop_id.replace(/_/g, '-'));
   const waiting = forecasts.filter((forecast) => !publishedFor(forecast));
+  const moved = forecasts.filter((forecast) => hasMoved(forecast, publishedFor(forecast)));
   const publishWaiting = () => publish.mutate(
     waiting.map((forecast) => ({ crop_id: forecast.crop_id, low: forecast.current_published_low, high: forecast.current_published_high, reference: forecast.p50 })),
     { onSuccess: () => setMessage(say('{n} prices published.', { n: waiting.length })) },
@@ -257,12 +273,17 @@ export const Pricing: React.FC = () => {
         <Notice tone="warning">{say('These suggestions were made for {day}. The daily price run has not finished for the next day.', { day: formatDate(forecasts[0].date) })}</Notice>
       )}
 
+      {moved.length > 0 && (
+        <Notice tone="warning">{say('Newer market prices came in after you published. The suggestion changed for: {crops}.', { crops: moved.map(forecastName).join(', ') })}</Notice>
+      )}
+
       {byHand}
 
       <div className="grid sm:grid-cols-2 xl:grid-cols-3 gap-4">
         {forecasts.map((forecast) => {
           const current = publishedFor(forecast);
           const source = SOURCES[forecast.pricing_mode ?? 'ml_default'];
+          const change = moved.includes(forecast) ? forecast.p50 - current!.reference : 0;
           return (
             <article key={forecast.crop_id} className="p-5 rounded-2xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900 space-y-4">
               <div className="flex items-start justify-between gap-2">
@@ -280,6 +301,11 @@ export const Pricing: React.FC = () => {
                     ? say('Set by the team: {reason}. Model: {price}', { reason: current.override_reason, price: rupees(forecast.p50) })
                     : say('Likely {price}', { price: formatPriceRange(forecast.p10, forecast.p90) })}
                 </p>
+                {change !== 0 && (
+                  <p className="text-sm font-bold text-amber-800 dark:text-amber-300">
+                    {say(change > 0 ? 'The suggestion is now {price}, {change} more.' : 'The suggestion is now {price}, {change} less.', { price: rupees(forecast.p50), change: rupees(Math.abs(change)) })}
+                  </p>
+                )}
                 <DayTradeLine trade={current ?? missingFor(forecast)} />
               </div>
 
@@ -306,7 +332,7 @@ export const Pricing: React.FC = () => {
                     </>
                   )}
                 </div>
-                <Button size="sm" variant="outline" className="shrink-0" disabled={!published} onClick={() => setEditing(modelDraft(forecast, say, current, missingFor(forecast)))}>{say('Change')}</Button>
+                <Button size="sm" variant={change ? 'default' : 'outline'} className="shrink-0" disabled={!published} onClick={() => setEditing(modelDraft(forecast, say, current, missingFor(forecast)))}>{say('Change')}</Button>
               </div>
             </article>
           );

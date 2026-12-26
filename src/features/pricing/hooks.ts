@@ -23,6 +23,7 @@ export type LiveMLPriceForecast = MLPriceForecast & {
   is_stale?: boolean;
   last_price_date?: string;
   data_age_days?: number;
+  generated_at?: string;
   source?: 'live_ml' | 'mock';
 };
 
@@ -83,6 +84,7 @@ async function fetchPricingForecasts(): Promise<LiveMLPriceForecast[]> {
     is_stale: Boolean(payload.is_stale),
     last_price_date: item.last_price_date ?? undefined,
     data_age_days: item.data_age_days ?? undefined,
+    generated_at: item.generated_at,
     source: 'live_ml',
   }));
 }
