@@ -91,7 +91,7 @@ class DemandForecastRecord(BaseModel):
 class DemandCurvePoint(BaseModel):
     hub_id: str
     delivery_date: date
-    hour_ist: str  # "04:00" .. "10:00"
+    hour_ist: str  # "08:30" .. "11:30"
     q10_kg: float = Field(ge=0.0)
     q50_kg: float = Field(ge=0.0)
     q90_kg: float = Field(ge=0.0)

@@ -444,7 +444,7 @@
   "These forecasts were learnt from simulated orders. Treat them as an example until real orders have been collected for a few weeks.": "ಈ ಮುನ್ಸೂಚನೆಗಳನ್ನು ಕಲ್ಪಿತ ಆರ್ಡರ್‌ಗಳಿಂದ ಕಲಿಯಲಾಗಿದೆ. ಕೆಲವು ವಾರ ನಿಜವಾದ ಆರ್ಡರ್‌ಗಳು ಸೇರುವವರೆಗೆ ಇವನ್ನು ಉದಾಹರಣೆ ಎಂದು ಮಾತ್ರ ನೋಡಿ.",
   "These forecasts were learnt from the orders buyers placed in this app.": "ಖರೀದಿದಾರರು ಈ ಆ್ಯಪ್‌ನಲ್ಲಿ ಮಾಡಿದ ಆರ್ಡರ್‌ಗಳಿಂದ ಈ ಮುನ್ಸೂಚನೆಗಳನ್ನು ಕಲಿಯಲಾಗಿದೆ.",
   "Total needed by each hour": "ಪ್ರತಿ ಗಂಟೆಯವರೆಗೆ ಬೇಕಾದ ಒಟ್ಟು ಪ್ರಮಾಣ",
-  "The line is the expected amount. The band shows the likely range.": "ಗೆರೆ ನಿರೀಕ್ಷಿತ ಪ್ರಮಾಣ. ಪಟ್ಟಿ ಸಂಭವನೀಯ ವ್ಯಾಪ್ತಿ ತೋರಿಸುತ್ತದೆ.",
+  "The line is the expected amount and the band the likely range, spread evenly over the delivery hours.": "ಗೆರೆ ನಿರೀಕ್ಷಿತ ಪ್ರಮಾಣ, ಪಟ್ಟಿ ಸಂಭವನೀಯ ವ್ಯಾಪ್ತಿ. ಇದನ್ನು ತಲುಪಿಸುವ ಸಮಯದುದ್ದಕ್ಕೂ ಸಮನಾಗಿ ಹಂಚಲಾಗಿದೆ.",
   "Likely range": "ಸಂಭವನೀಯ ವ್ಯಾಪ್ತಿ",
   "Expected": "ನಿರೀಕ್ಷಿತ",
   "Suggested to collect": "ಸಂಗ್ರಹಿಸಲು ಸೂಚನೆ",

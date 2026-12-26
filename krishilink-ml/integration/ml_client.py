@@ -52,7 +52,7 @@ class MLClient:
         self, delivery_date: date, hub_id: Optional[str] = None
     ) -> Dict[str, Any]:
         """
-        Return per-hub demand forecasts and reconciled 04:00-10:00 IST hourly curve.
+        Return per-hub demand forecasts and the hourly curve over the delivery hours.
         Per BACKEND.md failure handling: if ML outputs for the date are missing, hide
         demand suggestions (`is_available = False`).
         """

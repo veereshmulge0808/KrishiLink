@@ -61,7 +61,7 @@ export const Forecasts: React.FC = () => {
       {curve.length > 0 && (
         <section className="p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
           <h3 className="font-black">{say('Total needed by each hour')}</h3>
-          <p className="text-sm text-slate-500 mb-4">{say('The line is the expected amount. The band shows the likely range.')}</p>
+          <p className="text-sm text-slate-500 mb-4">{say('The line is the expected amount and the band the likely range, spread evenly over the delivery hours.')}</p>
           <div className="h-72">
             <ResponsiveContainer width="100%" height="100%">
               <AreaChart data={curve} margin={{ left: 8, right: 8 }}>
