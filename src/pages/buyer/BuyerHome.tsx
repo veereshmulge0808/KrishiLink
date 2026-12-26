@@ -70,7 +70,7 @@ export const BuyerHome: React.FC = () => {
   return (
     <div className="flex flex-col gap-6">
       <section className="relative overflow-hidden rounded-2xl bg-primary text-white">
-        <TripScene moving={!!onTheRoad} city={onTheRoad ? 1 : 0} loaded={!!onTheRoad || hour > 5} maxLorry={210} lorryShare={0.42} className="h-36 sm:h-44" />
+        <TripScene moving={!!onTheRoad} city={onTheRoad ? 1 : 0} loaded={!!onTheRoad || hour > 5} maxLorry={210} lorryShare={0.42} className="h-36 sm:h-44 2xl:h-60" />
         <div className="flex flex-wrap items-end justify-between gap-x-8 gap-y-3 border-t-8 border-trim px-4 py-4 sm:px-6">
           <div>
             <h2>{onTheRoad ? (isKn ? 'ನಿಮ್ಮ ಆರ್ಡರ್ ದಾರಿಯಲ್ಲಿದೆ' : 'Your order is on the road') : isKn ? `${day} ಬೆಳಿಗ್ಗೆಗೆ ಆರ್ಡರ್ ಮಾಡಿ` : `Order for ${day} morning`}</h2>

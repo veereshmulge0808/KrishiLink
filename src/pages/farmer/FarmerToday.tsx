@@ -131,7 +131,7 @@ export const FarmerToday: React.FC = () => {
       </div>
       {remove.error && <Notice tone="error">{isClosed(remove.error) ? tooLate : errorText(remove.error, 'This harvest could not be taken back.')}</Notice>}
 
-      <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_360px] lg:items-start">
+      <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_340px] lg:items-start 2xl:grid-cols-[minmax(0,1fr)_420px] 2xl:gap-10">
         {(mine.length > 0 || listings.isError) && (
           <section className="lg:order-2">
             <h3 className="flex justify-between border-b-2 border-ink pb-2 text-lg font-semibold dark:border-slate-300">{isKn ? 'ನೀವು ಹೇಳಿದ್ದು' : 'What you listed'}</h3>
@@ -198,7 +198,7 @@ export const FarmerToday: React.FC = () => {
               onAction={() => setAdding(true)}
             />
           ) : (
-            <ul className="rise grid grid-cols-3 gap-2 sm:grid-cols-4 sm:gap-3 xl:grid-cols-5">
+            <ul className="rise grid grid-cols-3 gap-2 sm:grid-cols-4 sm:gap-3 xl:grid-cols-5 2xl:grid-cols-6 2xl:gap-4">
               {shown.map((crop, index) => {
                 const kg = listedKg.get(crop.id) ?? 0;
                 return (

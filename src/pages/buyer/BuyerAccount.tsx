@@ -85,7 +85,7 @@ export const BuyerAccount: React.FC = () => {
   ];
 
   return (
-    <div className="w-full max-w-5xl mx-auto flex flex-col gap-4">
+    <div className="flex flex-col gap-4">
       <h2 className="text-xl sm:text-2xl font-black">{t('buyer.accountTitle')}</h2>
       {message && <Notice tone="success" onClose={() => setMessage('')}>{message}</Notice>}
       {!profile.approved && <Notice tone="warning">{say('Our team still has to verify your business.')}</Notice>}
@@ -99,7 +99,7 @@ export const BuyerAccount: React.FC = () => {
         <Button onClick={openEditor} className="w-full sm:w-auto"><Edit3 className="h-4 w-4 mr-1.5" />{say('Edit details')}</Button>
       </section>
 
-      <div className="grid gap-4 md:grid-cols-2 md:items-start">
+      <div className="grid gap-4 md:grid-cols-2">
         <section className={card}>
           <h3 className="font-black mb-2">{say('Business')}</h3>
           <dl className="text-sm divide-y divide-slate-100 dark:divide-slate-800">

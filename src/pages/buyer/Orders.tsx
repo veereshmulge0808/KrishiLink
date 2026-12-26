@@ -21,7 +21,7 @@ export const Orders: React.FC = () => {
   const isKn = i18n.language === 'kn';
 
   return (
-    <div className="w-full max-w-6xl mx-auto flex flex-col gap-4">
+    <div className="flex flex-col gap-4">
       <h2 className="text-xl sm:text-2xl font-black">{t('buyer.ordersTitle')}</h2>
 
       {isLoading ? (
@@ -37,7 +37,7 @@ export const Orders: React.FC = () => {
           onAction={() => navigate('/buyer')}
         />
       ) : (
-        <div className="grid gap-4 md:grid-cols-2">
+        <div className="grid gap-4 grid-cols-[repeat(auto-fit,minmax(min(100%,23rem),1fr))]">
           {orders.map((order) => {
             const status = orderStatusText(order.status, isKn);
             const kg = order.items.reduce((sum, item) => sum + lineTotals(item, order.status).kg, 0);

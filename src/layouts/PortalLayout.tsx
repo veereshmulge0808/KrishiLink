@@ -63,8 +63,8 @@ export const PortalLayout: React.FC<PortalLayoutProps> = ({ subtitle, homePath, 
   return (
     <div className="portal min-h-screen bg-page dark:bg-slate-950 text-slate-900 dark:text-white flex flex-col font-sans">
       <ScrollRestoration />
-      <header style={still('header')} className="teeth sticky top-0 z-30 bg-primary px-4 text-white sm:px-6">
-        <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-3">
+      <header style={still('header')} className="teeth sticky top-0 z-30 bg-primary px-4 text-white sm:px-6 lg:px-8 2xl:px-10">
+        <div className="flex h-16 items-center justify-between gap-3">
           <Link to={homePath} viewTransition className="min-w-0">
             <Logo size="sm" subtitle={subtitle} textColor="text-white" />
           </Link>
@@ -98,7 +98,7 @@ export const PortalLayout: React.FC<PortalLayoutProps> = ({ subtitle, homePath, 
 
       <div className="[&>*:first-child]:pt-4">{banner}</div>
 
-      <main style={still('page')} className="flex-1 w-full max-w-7xl mx-auto p-4 pt-6 sm:p-6 sm:pt-8 pb-28 md:pb-12">
+      <main style={still('page')} className="flex-1 w-full p-4 pt-6 sm:p-6 sm:pt-8 lg:px-8 2xl:px-10 pb-28 md:pb-12">
         <Outlet />
       </main>
 

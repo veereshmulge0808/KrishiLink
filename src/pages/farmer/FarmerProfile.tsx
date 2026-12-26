@@ -99,7 +99,7 @@ export const FarmerProfile: React.FC = () => {
   ];
 
   return (
-    <div className="flex flex-col gap-4 w-full max-w-5xl mx-auto">
+    <div className="flex flex-col gap-4">
       {message && <Notice tone="success" onClose={() => setMessage('')}>{message}</Notice>}
       {!profile.approved && (
         <Notice tone="warning">
@@ -119,7 +119,7 @@ export const FarmerProfile: React.FC = () => {
         </Button>
       </section>
 
-      <div className="grid gap-4 md:grid-cols-2 md:items-start">
+      <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
         <section className="p-5 rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
           <h3 className="font-black mb-3">{isKn ? 'ನಿಮ್ಮ ತೋಟ' : 'Your farm'}</h3>
           <dl className="text-sm divide-y divide-slate-100 dark:divide-slate-800">
@@ -132,7 +132,7 @@ export const FarmerProfile: React.FC = () => {
           </dl>
         </section>
 
-        <div className="flex flex-col gap-4">
+        <div className="flex flex-col gap-4 xl:contents">
           <section className="p-5 rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-3">
             <h3 className="font-black">{isKn ? 'ತೋಟದ ಸ್ಥಳ' : 'Farm location'}</h3>
             <p className="text-sm text-slate-600 dark:text-slate-400">

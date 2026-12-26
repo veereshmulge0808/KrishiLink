@@ -104,7 +104,7 @@ export const NightRoad: React.FC<NightRoadProps> = ({ isKn, orderBy, header, chi
       <RoadScene ref={scene} hour={START.hour} className="!absolute inset-0" maxLorry={Math.min(560, Math.max(240, window.innerHeight * 0.54))} lorryShare={phone ? 0.6 : 0.72} left={phone ? 0.08 : 0.5} roadBelow={78} traffic />
       <div className="relative z-10">{header}</div>
 
-      <div className="relative z-10 mx-auto w-full max-w-7xl flex-1 px-5 pt-[clamp(1.25rem,5svh,4.5rem)] sm:px-8">
+      <div className="relative z-10 mx-auto w-full max-w-[112rem] flex-1 px-5 pt-[clamp(1.25rem,5svh,4.5rem)] sm:px-8">
         <div className={`transition-[opacity,transform] duration-500 ${shown && chapter === 0 ? '' : 'pointer-events-none -translate-y-10 opacity-0'}`} aria-hidden={chosen !== 0} {...(chosen !== 0 ? { inert: '' } : {})}>
           {children}
         </div>

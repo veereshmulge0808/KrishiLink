@@ -88,7 +88,7 @@ export const OrderTracking: React.FC = () => {
   const card = 'p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800';
 
   return (
-    <div className="w-full max-w-6xl mx-auto flex flex-col gap-4">
+    <div className="flex flex-col gap-4">
       <button type="button" onClick={() => navigate('/buyer/orders')} className="self-start min-h-[44px] flex items-center gap-1.5 text-sm font-bold text-slate-600 dark:text-slate-300">
         <ArrowLeft className="h-4 w-4" />
         {t('buyer.ordersTitle')}
@@ -101,7 +101,7 @@ export const OrderTracking: React.FC = () => {
             km={kmLeft}
             city={status === 'DELIVERED' || (kmLeft != null && kmLeft < 12) ? 1 : 0}
             hour={status === 'DELIVERED' ? 8.5 : undefined}
-            className="h-44 sm:h-56"
+            className="h-44 sm:h-56 2xl:h-72"
           />
         )}
         <div className="border-t-8 border-trim p-5">
@@ -137,7 +137,7 @@ export const OrderTracking: React.FC = () => {
         </div>
       </section>
 
-      <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_380px] lg:items-start">
+      <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_380px] 2xl:grid-cols-[minmax(0,1fr)_480px] lg:items-start">
         <div className="space-y-4">
           {onTheWay && (vehicle || destination) && (
             <div className="rounded-2xl overflow-hidden border border-slate-200 dark:border-slate-800">

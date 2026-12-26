@@ -26,7 +26,7 @@ export const WhoPays: React.FC<{ isKn: boolean }> = ({ isKn }) => {
 
   return (
     <section id="price" className="teeth bg-ink px-5 py-16 text-white [--teeth:#14171c] sm:px-8 lg:py-24">
-      <div className="mx-auto grid max-w-6xl gap-10 lg:grid-cols-[5fr_7fr] lg:items-center">
+      <div className="mx-auto grid max-w-[112rem] gap-10 lg:grid-cols-[5fr_7fr] lg:items-center">
         <div>
           <h2 className="lettered max-w-[14ch] text-[clamp(2.25rem,5vw,4rem)] leading-none">
             {share === 100

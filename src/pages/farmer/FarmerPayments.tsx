@@ -35,7 +35,7 @@ export const FarmerPayments: React.FC = () => {
         {t('farmer.paymentsTitle')}
       </h2>
 
-      <dl className="grid grid-cols-2 overflow-hidden rounded-2xl md:max-w-2xl">
+      <dl className="grid grid-cols-2 overflow-hidden rounded-2xl">
         <div className="bg-green-600 p-4 text-white sm:p-5">
           <dt>{isKn ? 'ನಿಮಗೆ ಸೇರಿದೆ' : 'Paid to you'}</dt>
           <dd className="mt-1 text-[1.75rem] font-bold leading-tight tabular-nums sm:text-4xl"><Odometer>{formatPaiseToRupees(totalPaid)}</Odometer></dd>

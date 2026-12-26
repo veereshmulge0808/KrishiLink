@@ -41,19 +41,17 @@ export const Cart: React.FC = () => {
 
   if (cart.lines.length === 0) {
     return (
-      <div className="w-full max-w-xl mx-auto">
-        <EmptyState
-          title={t('buyer.emptyCartTitle')}
-          description={t('buyer.emptyCartDesc')}
-          actionLabel={isKn ? 'ಮಾರುಕಟ್ಟೆಗೆ ಹೋಗಿ' : 'Go to the market'}
-          onAction={() => navigate('/buyer')}
-        />
-      </div>
+      <EmptyState
+        title={t('buyer.emptyCartTitle')}
+        description={t('buyer.emptyCartDesc')}
+        actionLabel={isKn ? 'ಮಾರುಕಟ್ಟೆಗೆ ಹೋಗಿ' : 'Go to the market'}
+        onAction={() => navigate('/buyer')}
+      />
     );
   }
 
   return (
-    <div className="w-full max-w-6xl mx-auto flex flex-col gap-5">
+    <div className="flex flex-col gap-5">
       <div className="flex items-center justify-between">
         <button type="button" onClick={() => navigate('/buyer')} className="min-h-[44px] flex items-center gap-1.5 text-sm font-bold text-slate-600 dark:text-slate-300 hover:text-slate-900">
           <ArrowLeft className="h-4 w-4" />
@@ -66,15 +64,15 @@ export const Cart: React.FC = () => {
       </div>
 
       <div className="overflow-hidden rounded-2xl bg-primary text-white">
-        <TripScene moving={false} city={0} load={cart.lines.map(({ crop }) => cropArt(crop.name_en, crop.id)).filter((art, i, all) => all.indexOf(art) === i)} maxLorry={230} lorryShare={0.55} className="h-32 sm:h-40" />
+        <TripScene moving={false} city={0} load={cart.lines.map(({ crop }) => cropArt(crop.name_en, crop.id)).filter((art, i, all) => all.indexOf(art) === i)} maxLorry={230} lorryShare={0.55} className="h-32 sm:h-40 2xl:h-52" />
         <h2 className="flex items-baseline justify-between gap-3 border-t-8 border-trim px-4 py-3 sm:px-6">
           {t('buyer.cartTitle')}
           <Odometer className="text-2xl">{`${cart.kg} kg`}</Odometer>
         </h2>
       </div>
 
-      <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_400px] lg:items-start">
-        <ul ref={rows} className="rise relative space-y-3">
+      <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_400px] lg:items-start 2xl:grid-cols-[minmax(0,1fr)_500px]">
+        <ul ref={rows} className="rise relative grid content-start gap-3 2xl:grid-cols-2">
           {cart.lines.map(({ crop, qty_kg, total }, index) => (
             <li key={crop.id} data-row={crop.id} style={{ '--i': index } as React.CSSProperties} className="p-4 rounded-2xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900 flex items-center justify-between gap-3">
               <div className="flex items-center gap-3 min-w-0">

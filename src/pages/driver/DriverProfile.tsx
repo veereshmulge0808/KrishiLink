@@ -50,7 +50,7 @@ export const DriverProfile: React.FC = () => {
   ];
 
   return (
-    <div className="flex flex-col gap-4 w-full max-w-5xl mx-auto">
+    <div className="flex flex-col gap-4">
       <section className="p-5 rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 flex flex-wrap items-center gap-5">
         <ProfilePhoto userId={user.id} name={user.name} isKn={isKn} />
         <div className="min-w-0 flex-1">
@@ -63,7 +63,7 @@ export const DriverProfile: React.FC = () => {
         </Button>
       </section>
 
-      <div className="grid gap-4 md:grid-cols-2 md:items-start">
+      <div className="grid gap-4 md:grid-cols-2">
         <section className="p-5 rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
           <h3 className="font-black mb-3">{isKn ? 'ವಾಹನ ಮತ್ತು ದಾಖಲೆ' : 'Vehicle and papers'}</h3>
           <dl className="text-sm divide-y divide-slate-100 dark:divide-slate-800">

@@ -74,7 +74,7 @@ export const DriverTrip: React.FC = () => {
         <TripStatusPill status={trip.status} />
       </div>
 
-      <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_400px] lg:items-start">
+      <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_400px] 2xl:grid-cols-[minmax(0,1fr)_480px] lg:items-start">
         <div className="relative rounded-3xl overflow-hidden border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 lg:sticky lg:top-24">
           {centre ? (
             <>

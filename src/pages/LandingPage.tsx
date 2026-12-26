@@ -48,7 +48,7 @@ export const LandingPage: React.FC = () => {
   const why = isKn ? 'ಕೃಷಿಲಿಂಕ್ ಏಕೆ?' : 'Why KrishiLink?';
 
   const header = (
-    <header className="mx-auto flex w-full max-w-7xl items-center justify-between gap-2 px-4 py-4 sm:px-8">
+    <header className="mx-auto flex w-full max-w-[112rem] items-center justify-between gap-2 px-4 py-4 sm:px-8">
       <Logo size="sm" textColor="text-white" />
       <div className="flex shrink-0 items-center gap-2">
         <LanguageSwitch />
@@ -77,7 +77,7 @@ export const LandingPage: React.FC = () => {
       </NightRoad>
 
       <section id="route" className="teeth bg-primary px-5 py-16 text-white [--teeth:rgb(var(--body-600))] sm:px-8 lg:py-24">
-        <div className="mx-auto max-w-7xl">
+        <div className="mx-auto max-w-[112rem]">
           <h2 className="lettered max-w-[18ch] text-[clamp(2.25rem,5vw,4rem)] leading-none">
             {isKn ? 'ಲಾರಿ ಎಲ್ಲಿದೆ ಎಂದು ನೋಡುತ್ತಿರಿ' : 'Watch the lorry on the real road'}
           </h2>
@@ -91,7 +91,7 @@ export const LandingPage: React.FC = () => {
       </section>
 
       <section id="weighing" className="teeth bg-sign-400 px-5 py-16 [--teeth:rgb(var(--sign-400))] sm:px-8 lg:py-24">
-        <div className="mx-auto grid max-w-6xl items-center gap-10 lg:grid-cols-2">
+        <div className="mx-auto grid max-w-[112rem] items-center gap-10 lg:grid-cols-2">
           <div>
             <h2 className="lettered max-w-[14ch] text-[clamp(2.25rem,5vw,4rem)] leading-none">
               {isKn ? 'ತೂಕ ನಿಮ್ಮ ಕಣ್ಣ ಮುಂದೆ' : 'The farmer sees every kilogram'}
@@ -110,7 +110,7 @@ export const LandingPage: React.FC = () => {
       <WhoPays isKn={isKn} />
 
       <section id="places" className="px-5 py-16 sm:px-8 lg:py-24">
-        <div className="mx-auto max-w-6xl">
+        <div className="mx-auto max-w-[112rem]">
           <h2 className="lettered text-[clamp(2.25rem,5vw,4rem)] leading-none">{isKn ? 'ನಾವು ಎಲ್ಲಿದ್ದೇವೆ' : 'Where we drive'}</h2>
           <div className="mt-8 grid gap-12 md:grid-cols-2">
             <PlaceSigns title={isKn ? 'ಇಲ್ಲಿಂದ ಸಂಗ್ರಹಿಸುತ್ತೇವೆ' : 'We collect around'} places={PLACES.collect.map(name)} arrow="in" />
@@ -127,7 +127,7 @@ export const LandingPage: React.FC = () => {
       </section>
 
       <section id="why" className="relative overflow-hidden bg-primary-100 px-5 pb-14 pt-16 sm:px-8 lg:pt-24">
-        <div className="mx-auto max-w-7xl">
+        <div className="mx-auto max-w-[112rem]">
           <h2 ref={sign} className={`lettered text-[clamp(2.25rem,5vw,4rem)] leading-none ${signSeen ? '' : 'opacity-0'}`}>
             {signSeen ? <Painted text={why} /> : why}
           </h2>
@@ -166,7 +166,7 @@ export const LandingPage: React.FC = () => {
       <RoundTrip isKn={isKn} from="chikkaballapur" hour={7.2} left={19.4} traffic maxLorry={330} lorryShare={0.55} className="h-64 sm:h-80" />
 
       <footer className="bg-ink px-5 py-10 text-slate-200 sm:px-8">
-        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-5">
+        <div className="mx-auto flex max-w-[112rem] flex-wrap items-center justify-between gap-5">
           <Logo textColor="text-white" />
           <p className="max-w-md text-[.9375rem]">
             {isKn ? 'ಚಾಲಕರ ಮತ್ತು ತಂಡದ ಖಾತೆಗಳನ್ನು ನಮ್ಮ ತಂಡ ತೆರೆಯುತ್ತದೆ. ' : 'Driver and staff accounts are opened by our team. '}
