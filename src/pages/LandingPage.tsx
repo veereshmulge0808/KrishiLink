@@ -7,6 +7,8 @@ import { useSeen, WhenSeen } from '../components/common/Seen';
 import { CropArt } from '../components/crop/CropIcon';
 import { RoundTrip } from '../components/road/RoundTrip';
 import { CrateStack } from '../components/scale/CrateStack';
+import { useClosingTimes } from '../features/pricing/hooks';
+import { sayTime } from '../lib/closing';
 import { NightRoad } from './landing/NightRoad';
 import { PlaceSigns } from './landing/PlaceSigns';
 import { Promises } from './landing/Promises';
@@ -39,6 +41,7 @@ const Painted: React.FC<{ text: string }> = ({ text }) => (
 export const LandingPage: React.FC = () => {
   const { i18n } = useTranslation();
   const isKn = i18n.language === 'kn';
+  const orderBy = useClosingTimes().order;
   const name = ([en, kn]: string[]) => (isKn ? kn : en);
   const [row, landed] = useSeen<HTMLUListElement>(0.6);
   const [sign, signSeen] = useSeen<HTMLHeadingElement>(1);
@@ -58,14 +61,14 @@ export const LandingPage: React.FC = () => {
 
   return (
     <div className="bg-white text-ink">
-      <NightRoad isKn={isKn} header={header}>
+      <NightRoad isKn={isKn} orderBy={orderBy} header={header}>
         <h1 className="lettered max-w-[15ch] text-[clamp(2.6rem,min(8.2vw,11svh),6.25rem)] leading-[.98] text-white [text-shadow:.035em_.035em_0_rgb(var(--trim))]">
           <Painted text={isKn ? 'ತಾಜಾ ತರಕಾರಿ, ಬೆಳಿಗ್ಗೆ ನಿಮ್ಮ ಅಡುಗೆಮನೆಗೆ' : 'Fresh vegetables, in your kitchen by morning'} />
         </h1>
         <p className="mt-4 max-w-lg text-lg leading-snug [text-shadow:0_1px_3px_rgb(0_0_0/.45)] sm:text-xl">
           {isKn
-            ? 'ಸಣ್ಣ ರೈತರಿಂದ ಬೆಂಗಳೂರಿನ ಹೋಟೆಲ್, ಹಾಸ್ಟೆಲ್ ಮತ್ತು ಅಂಗಡಿಗಳಿಗೆ. ರಾತ್ರಿ 8ರೊಳಗೆ ಆರ್ಡರ್ ಮಾಡಿ, ಬೆಳಿಗ್ಗೆ 11:30ರೊಳಗೆ ಪಡೆಯಿರಿ.'
-            : 'Straight from small farms to restaurants, hostels and shops in Bengaluru. Order by 8 pm, delivered by 11:30 am.'}
+            ? `ಸಣ್ಣ ರೈತರಿಂದ ಬೆಂಗಳೂರಿನ ಹೋಟೆಲ್, ಹಾಸ್ಟೆಲ್ ಮತ್ತು ಅಂಗಡಿಗಳಿಗೆ. ${sayTime(orderBy, true)}ರೊಳಗೆ ಆರ್ಡರ್ ಮಾಡಿ, ಬೆಳಿಗ್ಗೆ 11:30ರೊಳಗೆ ಪಡೆಯಿರಿ.`
+            : `Straight from small farms to restaurants, hostels and shops in Bengaluru. Order by ${sayTime(orderBy, false)}, delivered by 11:30 am.`}
         </p>
         <div className="mt-6 flex flex-wrap gap-3">
           <Link to={BUY} className={`${button} bg-sign-400 text-ink hover:bg-sign-300`}>{isKn ? 'ಅಡುಗೆಮನೆಗೆ ಆರ್ಡರ್ ಮಾಡಿ' : 'Order for my kitchen'}</Link>

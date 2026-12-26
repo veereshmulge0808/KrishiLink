@@ -13,13 +13,15 @@ import { Button } from '../../components/ui/button';
 import { Sheet } from '../../components/ui/sheet';
 import { useCrops } from '../../features/catalog/hooks';
 import { useCreateFarmerListing, useDeleteFarmerListing, useFarmerListings, useFarmerThreshold, useUpdateFarmerListing } from '../../features/listings/hooks';
+import { useClosingTimes } from '../../features/pricing/hooks';
+import { hourOf, sayTime } from '../../lib/closing';
 import { formatPaiseToRupees, getIstDateString } from '../../lib/format';
 import { unitPrice } from '../../lib/orderText';
 import { useMarketplaceEvents } from '../../lib/realtime/marketplaceEvents';
 import { useAuthStore } from '../../stores/authStore';
 import { Crop, FarmerListing } from '../../types';
 import { AddCropSheet } from './AddCropSheet';
-import { dayLabel, errorText, LISTING_CUTOFF_HOUR, openDays } from './harvest';
+import { dayLabel, errorText, openDays } from './harvest';
 import { HarvestSheet } from './HarvestSheet';
 
 const OPEN = ['ELIGIBLE', 'SCHEDULED', 'INELIGIBLE', 'DRAFT'];
@@ -90,7 +92,8 @@ export const FarmerToday: React.FC = () => {
     }
   };
 
-  const days = openDays();
+  const closes = useClosingTimes().listing;
+  const days = openDays(hourOf(closes));
   const status = (listing: FarmerListing) =>
     listing.status === 'ELIGIBLE'
       ? { text: isKn ? 'ಖರೀದಿದಾರರಿಗೆ ಕಾಣುತ್ತಿದೆ' : 'Buyers can see it', tone: 'text-green-700 dark:text-green-400' }
@@ -105,8 +108,8 @@ export const FarmerToday: React.FC = () => {
       <div>
         <h2>{isKn ? 'ಏನು ಕಟಾವಿಗೆ ಸಿದ್ಧವಿದೆ?' : 'What is ready to cut?'}</h2>
         <p className="mt-1 text-lg text-slate-600 dark:text-slate-300">
-          {hourInKarnataka() < LISTING_CUTOFF_HOUR
-            ? isKn ? 'ಸಂಜೆ 6ರೊಳಗೆ ಹೇಳಿ, ಲಾರಿ ನಾಳೆ ಬೆಳಿಗ್ಗೆ ಬರುತ್ತದೆ.' : 'Tell us by 6 pm and the lorry comes tomorrow morning.'
+          {hourInKarnataka() < hourOf(closes)
+            ? isKn ? `${sayTime(closes, true)}ರೊಳಗೆ ಹೇಳಿ, ಲಾರಿ ನಾಳೆ ಬೆಳಿಗ್ಗೆ ಬರುತ್ತದೆ.` : `Tell us by ${sayTime(closes, false)} and the lorry comes tomorrow morning.`
             : isKn ? `ಈಗ ಪಟ್ಟಿ ಮಾಡಿದರೆ ಲಾರಿ ${dayLabel(days[0], true)} ಬರುತ್ತದೆ.` : `List it now and the lorry comes on ${dayLabel(days[0], false)}.`}
         </p>
       </div>

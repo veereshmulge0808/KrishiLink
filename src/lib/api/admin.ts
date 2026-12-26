@@ -2,6 +2,7 @@
 import { AlertItem, BuyerProfile, DriverProfile, FarmerProfile, FarmerSettlement, Order, Trip, TripStop, Vehicle } from '../../types';
 import { API_DEMO_MODE, ApiError, delay, requestApi } from './client';
 import { mockDb } from './mock/db';
+import type { ClosingTimes } from '../closing';
 import type { Fees } from '../fees';
 
 const at = (path: string, id: string, action = '') => `${path}/${encodeURIComponent(id)}${action}`;
@@ -455,6 +456,12 @@ export async function getFees(): Promise<Fees> {
     ],
     farmer_share_pct: 100 - commission_pct - logistics_share_pct,
   };
+}
+
+/** When farmers and kitchens have to be done for the next day. Public, like the fees. */
+export async function getClosingTimes(): Promise<ClosingTimes> {
+  if (!API_DEMO_MODE) return requestApi('/closing-times');
+  return { listing: demoSettings.listing_cutoff_time, order: demoSettings.order_cutoff_time };
 }
 
 export async function updateSettings(changes: Partial<BusinessSettings>): Promise<BusinessSettings> {

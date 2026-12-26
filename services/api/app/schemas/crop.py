@@ -120,3 +120,9 @@ class FeeStep(BaseModel):
 class FeesResponse(BaseModel):
     steps: List[FeeStep]
     farmer_share_pct: float  # of the published price
+
+
+class ClosingTimesResponse(BaseModel):
+    """When the lists for the next day close, as "18:00" in India."""
+    listing: str  # farmers
+    order: str  # kitchens

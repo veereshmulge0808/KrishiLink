@@ -16,10 +16,10 @@ import { useCrops } from '../../features/catalog/hooks';
 import { useOrders } from '../../features/orders/hooks';
 import { useCart } from '../../features/orders/useCart';
 import { useReorder } from '../../features/orders/useReorder';
+import { useClosingTimes } from '../../features/pricing/hooks';
+import { hourOf, sayTime } from '../../lib/closing';
 import { formatPaiseToRupees } from '../../lib/format';
 import { useMarketplaceEvents } from '../../lib/realtime/marketplaceEvents';
-
-const CUTOFF_HOUR = 20;
 
 const weekday = (offset: number, isKn: boolean) =>
   new Date(Date.now() + offset * 86_400_000).toLocaleDateString(isKn ? 'kn-IN' : 'en-IN', { weekday: 'long', timeZone: 'Asia/Kolkata' });
@@ -48,6 +48,7 @@ export const BuyerHome: React.FC = () => {
   const { reorder, ready } = useReorder();
   const cart = useCart();
   const hour = useHour();
+  const closes = useClosingTimes().order;
   const { data: crops = [], isLoading, isError, refetch } = useCrops({
     query: search.trim() || undefined,
     category,
@@ -57,7 +58,7 @@ export const BuyerHome: React.FC = () => {
 
   const onTheRoad = orders.find(({ status }) => status === 'OUT_FOR_DELIVERY');
   const last = orders.find(({ status }) => status !== 'CANCELLED');
-  const minutesLeft = Math.max(0, Math.floor((CUTOFF_HOUR - hour) * 60));
+  const minutesLeft = Math.max(0, Math.floor((hourOf(closes) - hour) * 60));
   const day = weekday(minutesLeft > 0 ? 1 : 2, isKn);
   const left = minutesLeft >= 60
     ? isKn ? `${Math.floor(minutesLeft / 60)} ಗಂಟೆ ${minutesLeft % 60} ನಿಮಿಷ` : `${Math.floor(minutesLeft / 60)} h ${minutesLeft % 60} min`
@@ -75,8 +76,8 @@ export const BuyerHome: React.FC = () => {
             <h2>{onTheRoad ? (isKn ? 'ನಿಮ್ಮ ಆರ್ಡರ್ ದಾರಿಯಲ್ಲಿದೆ' : 'Your order is on the road') : isKn ? `${day} ಬೆಳಿಗ್ಗೆಗೆ ಆರ್ಡರ್ ಮಾಡಿ` : `Order for ${day} morning`}</h2>
             <p className="mt-1 text-blue-100">
               {!onTheRoad && (minutesLeft > 0
-                ? isKn ? `ರಾತ್ರಿ 8ರವರೆಗೆ. ಇನ್ನೂ ${left} ಇದೆ.` : `Open until 8 pm tonight, ${left} left.`
-                : isKn ? 'ಇಂದಿನ ಸಮಯ ಮುಗಿದಿದೆ, ಮುಂದಿನ ದಿನಕ್ಕೆ ತಲುಪುತ್ತದೆ.' : 'Tonight’s list has closed, so this goes with the next one.')}{' '}
+                ? isKn ? `${sayTime(closes, true)}ರವರೆಗೆ. ಇನ್ನೂ ${left} ಇದೆ.` : `Open until ${sayTime(closes, false)} today, ${left} left.`
+                : isKn ? 'ಇಂದಿನ ಸಮಯ ಮುಗಿದಿದೆ, ಮುಂದಿನ ದಿನಕ್ಕೆ ತಲುಪುತ್ತದೆ.' : 'Today’s list has closed, so this goes with the next one.')}{' '}
               <Link to="/buyer/account" className="underline underline-offset-4 hover:text-white">
                 {profile?.address ? (isKn ? `ತಲುಪಿಸುವ ಸ್ಥಳ: ${profile.address}` : `To ${profile.address}`) : isKn ? 'ವಿಳಾಸ ಸೇರಿಸಿ' : 'Add your address'}
               </Link>

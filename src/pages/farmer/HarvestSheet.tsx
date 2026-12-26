@@ -7,6 +7,8 @@ import { inputClass } from '../../components/forms/Field';
 import { CRATE_KG, CrateStack } from '../../components/scale/CrateStack';
 import { Button } from '../../components/ui/button';
 import { Sheet, SheetTitle } from '../../components/ui/sheet';
+import { useClosingTimes } from '../../features/pricing/hooks';
+import { sayTime } from '../../lib/closing';
 import { Crop, FarmerListing } from '../../types';
 import { choice, dayLabel } from './harvest';
 
@@ -31,6 +33,7 @@ interface HarvestSheetProps {
 /** How much of one crop is ready: counted in crates, the way it stands on the field. */
 export const HarvestSheet: React.FC<HarvestSheetProps> = ({ crop, editing, minimum, priceOn, days, saving, error, onSave, onClose }) => {
   const isKn = useTranslation().i18n.language === 'kn';
+  const closes = sayTime(useClosingTimes().listing, isKn);
   const [kg, setKg] = useState(editing?.est_kg ?? Math.max(CRATE_KG * 2, minimum));
   const [date, setDate] = useState(editing?.listing_date ?? days[0]);
   const [time, setTime] = useState((editing?.ready_by || '05:00 AM').toUpperCase());
@@ -89,8 +92,8 @@ export const HarvestSheet: React.FC<HarvestSheetProps> = ({ crop, editing, minim
           </div>
           <p className="mt-1.5 text-sm text-slate-600 dark:text-slate-300">
             {price.out
-              ? isKn ? 'ಈ ದಿನದ ಬೆಲೆ ಬಂದಿದೆ. ಹಿಂದಿನ ಸಂಜೆ 6ರ ನಂತರ ಅದು ಹೆಚ್ಚಾಗಬಹುದು, ಕಡಿಮೆ ಆಗುವುದಿಲ್ಲ.' : 'The price for this day is out. After 6 pm the evening before, it can go up but not down.'
-              : isKn ? 'ಈ ದಿನದ ಬೆಲೆ ಹಿಂದಿನ ದಿನ ಬರುತ್ತದೆ. ಒಪ್ಪಿಗೆಯಾಗದಿದ್ದರೆ ಆ ಸಂಜೆ 6ರೊಳಗೆ ಬೆಳೆಯನ್ನು ಹಿಂಪಡೆಯಬಹುದು.' : 'The price for this day comes out the day before. If it does not suit you, take the harvest back by 6 pm that evening.'}
+              ? isKn ? `ಈ ದಿನದ ಬೆಲೆ ಬಂದಿದೆ. ಹಿಂದಿನ ದಿನ ${closes}ರ ನಂತರ ಅದು ಹೆಚ್ಚಾಗಬಹುದು, ಕಡಿಮೆ ಆಗುವುದಿಲ್ಲ.` : `The price for this day is out. After ${closes} the day before, it can go up but not down.`
+              : isKn ? `ಈ ದಿನದ ಬೆಲೆ ಹಿಂದಿನ ದಿನ ಬರುತ್ತದೆ. ಒಪ್ಪಿಗೆಯಾಗದಿದ್ದರೆ ಆ ದಿನ ${closes}ರೊಳಗೆ ಬೆಳೆಯನ್ನು ಹಿಂಪಡೆಯಬಹುದು.` : `The price for this day comes out the day before. If it does not suit you, take the harvest back by ${closes} that day.`}
           </p>
         </fieldset>
         <label className="flex items-center justify-between gap-3">

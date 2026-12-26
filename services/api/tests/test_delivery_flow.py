@@ -194,6 +194,13 @@ def test_settings_are_validated_and_change_behaviour(api, who, seed_data):
     assert order["delivery_fee"] == 9500 and order["payment_upi_id"] == "pilot@okbank"
 
 
+def test_pages_show_the_closing_times_from_settings(api, who, seed_data):
+    assert api.get(f"{API}/closing-times").json() == {"listing": "18:00", "order": "20:00"}  # public
+    times = {"settings": {"listing_cutoff_time": "17:30", "order_cutoff_time": "19:00"}}
+    assert api.put(f"{API}/admin/settings", headers=who["admin"], json=times).status_code == 200
+    assert api.get(f"{API}/closing-times").json() == {"listing": "17:30", "order": "19:00"}
+
+
 def test_bigger_orders_pay_less_per_kg(api, who, seed_data):
     fees = api.get(f"{API}/fees").json()  # public: the landing page shows it
     assert fees == {"steps": [{"from_kg": 0, "per_kg": 900}, {"from_kg": 100, "per_kg": 800}, {"from_kg": 250, "per_kg": 700}],

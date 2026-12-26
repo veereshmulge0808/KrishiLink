@@ -1,6 +1,7 @@
 import React, { useRef, useState } from 'react';
 import { BESIDE, Moment, useJourney } from '../../components/road/journey';
 import { RoadHandle, RoadScene } from '../../components/road/RoadScene';
+import { sayTime } from '../../lib/closing';
 import { prefersStill } from '../../lib/motion';
 
 interface Chapter {
@@ -65,12 +66,14 @@ const MOMENTS = [START, ...CHAPTERS.map(({ moment }) => moment)];
 
 interface NightRoadProps {
   isKn: boolean;
+  /** When kitchens finish ordering, as "20:00" */
+  orderBy: string;
   header: React.ReactNode;
   children: React.ReactNode;
 }
 
 /** The first screen and the way of working, told as one night. Tapping a time drives the lorry there. */
-export const NightRoad: React.FC<NightRoadProps> = ({ isKn, header, children }) => {
+export const NightRoad: React.FC<NightRoadProps> = ({ isKn, orderBy, header, children }) => {
   const box = useRef<HTMLElement>(null);
   const scene = useRef<RoadHandle>(null);
   const [chosen, setChosen] = useState(0);
@@ -78,6 +81,7 @@ export const NightRoad: React.FC<NightRoadProps> = ({ isKn, header, children }) 
   const [chapter, setChapter] = useState(0);
   const waiting = useRef<number | null>(null);
   const language = isKn ? 'kn' : 'en';
+  const times = CHAPTERS.map(({ time }, index) => (index === 0 ? sayTime(orderBy, isKn) : time[language]));
   const journey = useJourney(box, scene, START, isKn, (hour) => {
     if (waiting.current === null || Math.abs(MOMENTS[waiting.current].hour - hour) > 0.6) return;
     setChapter(waiting.current);
@@ -104,7 +108,7 @@ export const NightRoad: React.FC<NightRoadProps> = ({ isKn, header, children }) 
         <div className={`transition-[opacity,transform] duration-500 ${shown && chapter === 0 ? '' : 'pointer-events-none -translate-y-10 opacity-0'}`} aria-hidden={chosen !== 0} {...(chosen !== 0 ? { inert: '' } : {})}>
           {children}
         </div>
-        {CHAPTERS.map(({ time, title, text }, index) => {
+        {CHAPTERS.map(({ title, text }, index) => {
           const on = shown && chapter === index + 1;
           const day = index > 2; // the sky is bright by then
           return (
@@ -113,7 +117,7 @@ export const NightRoad: React.FC<NightRoadProps> = ({ isKn, header, children }) 
               aria-hidden={!on}
               className={`absolute inset-x-5 top-[clamp(1.25rem,5svh,4.5rem)] max-w-xl transition-[opacity,transform] duration-500 sm:inset-x-8 ${day ? 'text-ink' : 'text-white [text-shadow:0_1px_3px_rgb(0_0_0/.45)]'} ${on ? '' : `pointer-events-none opacity-0 ${chapter >= index + 1 ? '-translate-y-10' : 'translate-y-10'}`}`}
             >
-              <p className={`lettered text-[clamp(3.25rem,9vw,6.5rem)] leading-[.95] [text-shadow:.04em_.04em_0_rgb(var(--trim))] ${day ? 'text-white' : 'text-sign-400'}`}>{time[language]}</p>
+              <p className={`lettered text-[clamp(3.25rem,9vw,6.5rem)] leading-[.95] [text-shadow:.04em_.04em_0_rgb(var(--trim))] ${day ? 'text-white' : 'text-sign-400'}`}>{times[index]}</p>
               <h2 className="lettered mt-3 text-[clamp(1.9rem,4vw,3rem)] leading-[1.05] [text-shadow:none]">{title[language]}</h2>
               <p className="mt-3 max-w-md text-lg font-[450] leading-snug">{text[language]}</p>
             </div>
@@ -124,15 +128,15 @@ export const NightRoad: React.FC<NightRoadProps> = ({ isKn, header, children }) 
       <div className="relative z-10 mx-auto mb-[calc(.75rem+env(safe-area-inset-bottom))] w-full max-w-3xl px-3">
         <p className="mb-1.5 text-center text-[.9375rem] font-medium text-white">{isKn ? 'ಸಮಯ ಒತ್ತಿ, ಆಗ ಏನಾಗುತ್ತದೆ ನೋಡಿ' : 'Tap a time to see what happens then'}</p>
         <nav aria-label={isKn ? 'ಸಮಯ' : 'Times of the night'} className="flex items-center gap-1">
-          {[{ en: '7 pm', kn: 'ಸಂಜೆ 7' }, ...CHAPTERS.map(({ time }) => time)].map((time, index) => (
+          {[isKn ? 'ಸಂಜೆ 7' : '7 pm', ...times].map((time, index) => (
             <button
-              key={time.en}
+              key={index}
               type="button"
               onClick={() => goTo(index)}
               aria-pressed={chosen === index}
               className={`min-h-[44px] flex-1 rounded-md px-1 transition-colors text-[.9375rem] font-semibold leading-tight ${chosen === index ? 'bg-sign-400 text-ink' : 'bg-black/45 text-white hover:bg-black/70'}`}
             >
-              {time[language].replace(isKn ? 'ಬೆಳಿಗ್ಗೆ 11:30ರೊಳಗೆ' : 'By 11:30 am', isKn ? 'ಬೆಳಿಗ್ಗೆ 11:30' : '11:30 am')}
+              {time.replace(isKn ? 'ಬೆಳಿಗ್ಗೆ 11:30ರೊಳಗೆ' : 'By 11:30 am', isKn ? 'ಬೆಳಿಗ್ಗೆ 11:30' : '11:30 am')}
             </button>
           ))}
         </nav>

@@ -11,6 +11,8 @@ import { Field, inputClass, TextField } from '../../components/forms/Field';
 import { MIN_PASSWORD, PasswordInput } from '../../components/forms/PasswordInput';
 import { PhoneInput } from '../../components/forms/PhoneInput';
 import { Button } from '../../components/ui/button';
+import { useClosingTimes } from '../../features/pricing/hooks';
+import { sayTime } from '../../lib/closing';
 import { API_DEMO_MODE, requestApi } from '../../lib/api/client';
 import { BUYER_TYPES } from '../../lib/constants';
 import { buyerType } from '../../lib/buyerType';
@@ -27,6 +29,7 @@ export const Login: React.FC = () => {
   const queries = useQueryClient();
   const [searchParams] = useSearchParams();
   const { i18n } = useTranslation();
+  const closes = useClosingTimes();
   const isKn = i18n.language === 'kn';
   const { acceptSession, ended, fetchCurrentUser, loginWithPhone, switchDemoRole } = useAuthStore();
 
@@ -107,7 +110,7 @@ export const Login: React.FC = () => {
         <div className="hidden border-t-8 border-trim px-8 py-8 text-white lg:block">
           <h2 className="text-4xl">{isKn ? 'ಹೊಲದಿಂದ ಅಡುಗೆಮನೆಗೆ, ಒಂದೇ ರಾತ್ರಿಯಲ್ಲಿ' : 'From the farm to the kitchen overnight'}</h2>
           <p className="mt-2 max-w-md text-lg text-blue-100">
-            {isKn ? 'ರಾತ್ರಿ 8ರೊಳಗೆ ಆರ್ಡರ್ ಮಾಡಿ, ಬೆಳಿಗ್ಗೆ 11:30ರೊಳಗೆ ಪಡೆಯಿರಿ.' : 'Farmers list by 6 pm, kitchens order by 8 pm, and the lorry is there by 11:30 am.'}
+            {isKn ? `${sayTime(closes.order, true)}ರೊಳಗೆ ಆರ್ಡರ್ ಮಾಡಿ, ಬೆಳಿಗ್ಗೆ 11:30ರೊಳಗೆ ಪಡೆಯಿರಿ.` : `Farmers list by ${sayTime(closes.listing, false)}, kitchens order by ${sayTime(closes.order, false)}, and the lorry is there by 11:30 am.`}
           </p>
         </div>
       </section>

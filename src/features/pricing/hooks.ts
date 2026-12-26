@@ -2,6 +2,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import {
   getAdminOverview,
   getAlerts,
+  getClosingTimes,
   getFees,
   getPricingForecasts,
   getPublishedPrices,
@@ -9,6 +10,7 @@ import {
   publishPrices,
   updateSettings,
 } from '../../lib/api';
+import type { ClosingTimes } from '../../lib/closing';
 import { MLPriceForecast } from '../../types';
 import { API_DEMO_MODE, requestApi } from '../../lib/api/client';
 import { planDemoRoutes } from '../../lib/api/mock/demoRoutes';
@@ -154,6 +156,12 @@ export function useSettings() {
 /** What the kitchen pays us per kg, and the farmer's share of the price. */
 export const useFees = () => useQuery({ queryKey: ['fees'], queryFn: getFees });
 
+/** The usual hours, shown for the moment until the ones from Settings arrive */
+const USUAL: ClosingTimes = { listing: '18:00', order: '20:00' };
+
+/** When farmers and kitchens have to be done for the next day. */
+export const useClosingTimes = (): ClosingTimes => useQuery({ queryKey: ['closing_times'], queryFn: getClosingTimes }).data ?? USUAL;
+
 export function useUpdateSettings() {
   const qc = useQueryClient();
   return useMutation({
@@ -161,6 +169,7 @@ export function useUpdateSettings() {
     onSuccess: (settings) => {
       qc.setQueryData(['settings'], settings);
       qc.invalidateQueries({ queryKey: ['fees'] });
+      qc.invalidateQueries({ queryKey: ['closing_times'] });
     },
   });
 }
