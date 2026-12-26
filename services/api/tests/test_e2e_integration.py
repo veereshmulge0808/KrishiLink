@@ -58,6 +58,7 @@ from app.core.exceptions import (
     KrishiLinkException, ForbiddenException, BusinessRuleException,
     ConflictException
 )
+from tests.conftest import before_closing
 from app.services import auth_service, listing_service, trip_service
 from app.schemas.order import OrderCreate, OrderItemCreate
 from app.core.exceptions import OutOfStockException
@@ -197,14 +198,14 @@ def test_01d_role_escalation_blocked(db, ctx):
 
 def test_02_farmer_declare_listing(db, ctx):
     """Farmer creates a listing through the same service used by the API."""
-    listing = listing_service.create_or_update_listing(
-        db=db,
-        farmer_id=ctx["farmer_user"].id,
-        crop_id=ctx["tomato"].id,
-        listing_date=ctx["delivery_date"],
-        est_kg=100.0,
-        enforce_cutoff=False,
-    )
+    with before_closing():
+        listing = listing_service.create_or_update_listing(
+            db=db,
+            farmer_id=ctx["farmer_user"].id,
+            crop_id=ctx["tomato"].id,
+            listing_date=ctx["delivery_date"],
+            est_kg=100.0,
+        )
     ctx["listing_id"] = listing.id
     assert listing.est_kg == 100.0
     assert listing.status == ListingStatus.ELIGIBLE

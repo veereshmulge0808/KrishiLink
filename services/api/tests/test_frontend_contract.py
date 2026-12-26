@@ -12,7 +12,7 @@ from app.models.enums import LedgerReason, TripStatus, TripType
 from app.models.payment import Settlement
 from app.models.stock import HubStockStatus, StockLedger
 from app.models.trip import Trip
-from conftest import TestingSessionLocal, make_auth_headers
+from conftest import TestingSessionLocal, before_closing, make_auth_headers
 
 
 @pytest.fixture
@@ -269,9 +269,10 @@ def test_pickup_assignment_completion_and_hub_grades(api, seed_data):
     driver = make_auth_headers(seed_data["driver_user"])
     staff = make_auth_headers(seed_data["hub_staff_user"])
     crop_id = str(seed_data["tomato"].id)
-    listing = api.post("/api/v1/farmers/me/listings", headers=farmer, json={
-        "crop_id": crop_id, "est_kg": 25, "listing_date": ist_today().isoformat(),
-    }).json()
+    with before_closing():
+        listing = api.post("/api/v1/farmers/me/listings", headers=farmer, json={
+            "crop_id": crop_id, "est_kg": 25, "listing_date": ist_today().isoformat(),
+        }).json()
     assert listing["status"] == "ELIGIBLE"
     location = {"lat": 13.2, "lng": 77.8}
     assigned = api.post("/api/v1/admin/assign", headers=admin, json={

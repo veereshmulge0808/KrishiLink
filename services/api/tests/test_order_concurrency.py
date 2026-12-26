@@ -8,6 +8,7 @@ from app.routers.farmers import submit_listing
 from app.routers.hubs import api_hub_weigh_in
 from app.services.order_service import create_buyer_order
 from app.core.exceptions import OutOfStockException
+from tests.conftest import before_closing
 
 
 def test_safe_atomic_inventory_and_concurrency(db_session, seed_data):
@@ -20,15 +21,16 @@ def test_safe_atomic_inventory_and_concurrency(db_session, seed_data):
     today = ist_today()
 
     # Step 1: Farmer declares 500 kg in harvest listing
-    listing = submit_listing(
-        data=FarmerListingCreate(
-            crop_id=tomato_id,
-            est_kg=500.0,
-            listing_date=today
-        ),
-        current_user=farmer_user,
-        db=db_session
-    )
+    with before_closing():
+        listing = submit_listing(
+            data=FarmerListingCreate(
+                crop_id=tomato_id,
+                est_kg=500.0,
+                listing_date=today
+            ),
+            current_user=farmer_user,
+            db=db_session
+        )
     assert listing.status == ListingStatus.ELIGIBLE
 
     # Step 2: VERIFY uncollected farmer estimate is NOT treated as physical hub stock

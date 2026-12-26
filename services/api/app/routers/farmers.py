@@ -19,8 +19,8 @@ from app.schemas.farmer import (
     FarmerListingCreate, FarmerListingUpdate, FarmerListingResponse, FarmerListingsResponse
 )
 from app.core.dependencies import require_roles
-from app.core.exceptions import NotFoundException, ForbiddenException, CutoffPassedException
-from app.services.listing_service import create_or_update_listing, check_cutoff_passed, get_applicable_threshold, listing_cutoff
+from app.core.exceptions import NotFoundException, ForbiddenException
+from app.services.listing_service import create_or_update_listing, get_applicable_threshold, listing_cutoff, refuse_if_closed
 from app.services.audit_service import audit
 from app.services.events import publish_marketplace_event
 from app.services.settlement_service import payout_references
@@ -165,7 +165,6 @@ def submit_listing(
         est_kg=data.est_kg,
         ready_from=data.ready_from,
         ready_by=data.ready_by,
-        enforce_cutoff=False  # Allow flexible creation in pilot; enforcement checked in service
     )
 
     crop = db.query(Crop).filter(Crop.id == data.crop_id).first()
@@ -268,8 +267,7 @@ def edit_listing(
     if listing.status not in (ListingStatus.DRAFT, ListingStatus.ELIGIBLE, ListingStatus.INELIGIBLE):
         raise ForbiddenException(f"Cannot edit listing in status '{listing.status.value}'")
 
-    if check_cutoff_passed(listing.listing_date, db):
-        raise CutoffPassedException(cutoff_time=f"D-1 {listing_cutoff(listing.listing_date, db):%H:%M} IST", action="editing listing")
+    refuse_if_closed(db, listing.listing_date, "editing listing")
 
     min_kg = get_applicable_threshold(db, current_user.id, listing.crop_id)
     listing.est_kg = data.est_kg
@@ -332,8 +330,7 @@ def cancel_listing(
     if listing.status not in (ListingStatus.DRAFT, ListingStatus.ELIGIBLE, ListingStatus.INELIGIBLE):
         raise ForbiddenException(f"Cannot cancel listing in status '{listing.status.value}'")
 
-    if check_cutoff_passed(listing.listing_date, db):
-        raise CutoffPassedException(cutoff_time=f"D-1 {listing_cutoff(listing.listing_date, db):%H:%M} IST", action="cancelling listing")
+    refuse_if_closed(db, listing.listing_date, "cancelling listing")
 
     listing.status = ListingStatus.CANCELLED
     db.commit()

@@ -13,7 +13,7 @@ from app.models.payment import Payment
 from app.models.platform import AuditLog
 from app.models.stock import StockLedger
 from app.services.stock_service import get_hub_physical_stock
-from tests.conftest import make_auth_headers
+from tests.conftest import before_closing, make_auth_headers
 
 API = "/api/v1"
 
@@ -323,6 +323,11 @@ def _publish(api, who, seed_data, day, reference):
     return api.post(f"{API}/admin/prices", headers=who["admin"], json={"date": str(day), "items": [item]})
 
 
+def list_tomatoes(api, who, seed_data, day, kg=80):
+    return api.post(f"{API}/farmers/me/listings", headers=who["farmer"], json={
+        "crop_id": str(seed_data["tomato"].id), "est_kg": kg, "listing_date": str(day)})
+
+
 def _tomato(api, who, day):
     prices = api.get(f"{API}/admin/prices?date={day}", headers=who["admin"]).json()
     return next(row for row in prices["items"] + prices["missing"] if row["slug"] == "tomato"), prices["fees"]
@@ -353,9 +358,8 @@ def test_a_price_does_not_go_down_once_farmers_are_committed(api, who, seed_data
     settings = {"settings": {"listing_cutoff_time": cutoff}}
     assert api.put(f"{API}/admin/settings", headers=who["admin"], json=settings).status_code == 200
     assert _publish(api, who, seed_data, day, 2900).status_code == 200, "nobody has listed this crop yet"
-    listing = api.post(f"{API}/farmers/me/listings", headers=who["farmer"], json={
-        "crop_id": str(seed_data["tomato"].id), "est_kg": 80, "listing_date": str(day)})
-    assert listing.status_code == 201
+    with before_closing():
+        assert list_tomatoes(api, who, seed_data, day).status_code == 201
 
     row, _ = _tomato(api, who, day)
     assert row["listed_kg"] == 80 and row["can_go_down"] == (lower == 200)
@@ -363,6 +367,26 @@ def test_a_price_does_not_go_down_once_farmers_are_committed(api, who, seed_data
     assert _publish(api, who, seed_data, day, 3100).status_code == 200
     mine = api.get(f"{API}/farmers/me/listings", headers=who["farmer"]).json()["items"]
     assert next(row for row in mine if row["listing_date"] == str(day))["price_per_kg"] == 3100
+
+
+def test_nothing_in_the_farmers_list_changes_after_it_closes(api, who, seed_data):
+    tomorrow = ist_today() + timedelta(days=1)
+    with before_closing():
+        listing = list_tomatoes(api, who, seed_data, tomorrow).json()
+    closed = {"settings": {"listing_cutoff_time": "00:00"}}  # the list for tomorrow closed when today began
+    assert api.put(f"{API}/admin/settings", headers=who["admin"], json=closed).status_code == 200
+
+    mine = f"{API}/farmers/me/listings/{listing['id']}"
+    refused = [
+        list_tomatoes(api, who, seed_data, tomorrow, kg=30),  # listing the crop again would replace the 80 kg
+        list_tomatoes(api, who, seed_data, ist_today()),
+        api.put(mine, headers=who["farmer"], json={"est_kg": 30}),
+        api.delete(mine, headers=who["farmer"]),
+    ]
+    assert [(answer.status_code, answer.json()["error"]["code"]) for answer in refused] == [(400, "CUTOFF_PASSED")] * 4
+    items = api.get(f"{API}/farmers/me/listings", headers=who["farmer"]).json()["items"]
+    assert [(item["est_kg"], item["status"]) for item in items] == [(80, "ELIGIBLE")]
+    assert list_tomatoes(api, who, seed_data, tomorrow + timedelta(days=1)).status_code == 201, "the day after is still open"
 
 
 def test_the_team_is_reminded_of_tomorrows_price(api, who, seed_data):
@@ -375,8 +399,8 @@ def test_the_team_is_reminded_of_tomorrows_price(api, who, seed_data):
 
     assert _publish(api, who, seed_data, today, 3000).status_code == 200
     assert not reminded()
-    api.post(f"{API}/farmers/me/listings", headers=who["farmer"], json={
-        "crop_id": str(seed_data["tomato"].id), "est_kg": 80, "listing_date": str(tomorrow)})
+    with before_closing():
+        list_tomatoes(api, who, seed_data, tomorrow)
     assert reminded()
     assert _publish(api, who, seed_data, tomorrow, 3000).status_code == 200
     assert not reminded()

@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { Pencil, Plus, Search, Trash2 } from 'lucide-react';
+import { useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { EmptyState } from '../../components/common/EmptyState';
 import { ErrorState } from '../../components/common/ErrorState';
@@ -14,6 +15,7 @@ import { Sheet } from '../../components/ui/sheet';
 import { useCrops } from '../../features/catalog/hooks';
 import { useCreateFarmerListing, useDeleteFarmerListing, useFarmerListings, useFarmerThreshold, useUpdateFarmerListing } from '../../features/listings/hooks';
 import { useClosingTimes } from '../../features/pricing/hooks';
+import { ApiError } from '../../lib/api/client';
 import { hourOf, sayTime } from '../../lib/closing';
 import { formatPaiseToRupees, getIstDateString } from '../../lib/format';
 import { unitPrice } from '../../lib/orderText';
@@ -23,6 +25,9 @@ import { Crop, FarmerListing } from '../../types';
 import { AddCropSheet } from './AddCropSheet';
 import { dayLabel, errorText, openDays } from './harvest';
 import { HarvestSheet } from './HarvestSheet';
+
+/** The server takes nothing for a day after its list has closed */
+const isClosed = (error: unknown) => error instanceof ApiError && error.code === 'CUTOFF_PASSED';
 
 const OPEN = ['ELIGIBLE', 'SCHEDULED', 'INELIGIBLE', 'DRAFT'];
 
@@ -38,11 +43,12 @@ export const FarmerToday: React.FC = () => {
   const create = useCreateFarmerListing();
   const update = useUpdateFarmerListing();
   const remove = useDeleteFarmerListing();
+  const queryClient = useQueryClient();
 
   const [search, setSearch] = useState('');
   const [open, setOpen] = useState<{ crop: Crop; editing: FarmerListing | null } | null>(null);
   const [adding, setAdding] = useState(false);
-  const [problem, setProblem] = useState<string | null>(null);
+  const [problem, setProblem] = useState<unknown>(null);
   const [printed, setPrinted] = useState<FarmerListing | null>(null);
 
   const mine = useMemo(() => listings.data ?? [], [listings.data]);
@@ -76,8 +82,15 @@ export const FarmerToday: React.FC = () => {
 
   const openCrop = (crop: Crop, editing: FarmerListing | null = null) => {
     setProblem(null);
+    remove.reset(); // an old message about another harvest
     setAdding(false);
     setOpen({ crop, editing });
+  };
+  /** The list closed, or the hour was changed in Settings, while this page was open */
+  const noticeClosing = (error: unknown) => {
+    if (!isClosed(error)) return;
+    queryClient.invalidateQueries({ queryKey: ['closing_times'] });
+    queryClient.invalidateQueries({ queryKey: ['farmer_listings'] });
   };
   const save = async (harvest: { est_kg: number; ready_by: string; listing_date: string }) => {
     if (!open) return;
@@ -88,12 +101,15 @@ export const FarmerToday: React.FC = () => {
         : await create.mutateAsync({ farmer_id: farmerId, crop_id: open.crop.id, ...harvest }));
       setOpen(null);
     } catch (error) {
-      setProblem(errorText(error, 'Your harvest could not be listed. Please try again.'));
+      noticeClosing(error);
+      setProblem(error);
     }
   };
 
   const closes = useClosingTimes().listing;
   const days = openDays(hourOf(closes));
+  const listClosed = isKn ? `ಈ ದಿನದ ಪಟ್ಟಿ ಹಿಂದಿನ ದಿನ ${sayTime(closes, true)}ಕ್ಕೆ ಮುಗಿದಿದೆ.` : `The list for this day closed at ${sayTime(closes, false)} the day before.`;
+  const tooLate = `${listClosed} ${isKn ? 'ಈಗ ಬದಲಿಸಲು ಅಥವಾ ಹಿಂಪಡೆಯಲು ಆಗುವುದಿಲ್ಲ.' : 'This harvest can no longer be changed or taken back.'}`;
   const status = (listing: FarmerListing) =>
     listing.status === 'ELIGIBLE'
       ? { text: isKn ? 'ಖರೀದಿದಾರರಿಗೆ ಕಾಣುತ್ತಿದೆ' : 'Buyers can see it', tone: 'text-green-700 dark:text-green-400' }
@@ -113,7 +129,7 @@ export const FarmerToday: React.FC = () => {
             : isKn ? `ಈಗ ಪಟ್ಟಿ ಮಾಡಿದರೆ ಲಾರಿ ${dayLabel(days[0], true)} ಬರುತ್ತದೆ.` : `List it now and the lorry comes on ${dayLabel(days[0], false)}.`}
         </p>
       </div>
-      {remove.error && <Notice tone="error">{errorText(remove.error, 'This harvest could not be taken back.')}</Notice>}
+      {remove.error && <Notice tone="error">{isClosed(remove.error) ? tooLate : errorText(remove.error, 'This harvest could not be taken back.')}</Notice>}
 
       <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_360px] lg:items-start">
         {(mine.length > 0 || listings.isError) && (
@@ -143,7 +159,7 @@ export const FarmerToday: React.FC = () => {
                         <button type="button" onClick={() => openCrop(crop, listing)} aria-label={`${isKn ? 'ಬದಲಿಸಿ' : 'Change'} ${cropName(listing)}`} className="flex h-11 w-11 items-center justify-center rounded-lg hover:bg-slate-200 dark:hover:bg-slate-800"><Pencil className="h-5 w-5" /></button>
                       )}
                       {canChange && (
-                        <button type="button" disabled={remove.isPending} onClick={() => remove.mutate(listing.id)} aria-label={`${isKn ? 'ತೆಗೆದುಹಾಕಿ' : 'Take back'} ${cropName(listing)}`} className="-ml-3 flex h-11 w-11 items-center justify-center rounded-lg text-red-700 hover:bg-red-50 disabled:opacity-40 dark:text-red-400 dark:hover:bg-red-950"><Trash2 className="h-5 w-5" /></button>
+                        <button type="button" disabled={remove.isPending} onClick={() => remove.mutate(listing.id, { onError: noticeClosing })} aria-label={`${isKn ? 'ತೆಗೆದುಹಾಕಿ' : 'Take back'} ${cropName(listing)}`} className="-ml-3 flex h-11 w-11 items-center justify-center rounded-lg text-red-700 hover:bg-red-50 disabled:opacity-40 dark:text-red-400 dark:hover:bg-red-950"><Trash2 className="h-5 w-5" /></button>
                       )}
                     </li>
                   );
@@ -214,7 +230,9 @@ export const FarmerToday: React.FC = () => {
           priceOn={(day) => priceOn(open.crop, day)}
           days={days}
           saving={create.isPending || update.isPending}
-          error={problem}
+          error={!problem ? null
+            : !isClosed(problem) ? errorText(problem, 'Your harvest could not be listed. Please try again.')
+              : open.editing ? tooLate : `${listClosed} ${isKn ? 'ಬೇರೆ ದಿನ ಆರಿಸಿ.' : 'Please choose a later day.'}`}
           onSave={save}
           onClose={() => setOpen(null)}
         />
