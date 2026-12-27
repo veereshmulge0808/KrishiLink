@@ -119,6 +119,9 @@ export const FarmerToday: React.FC = () => {
           ? { text: isKn ? 'ತೆಗೆದುಕೊಂಡು ಹೋಗಿದ್ದೇವೆ' : 'Collected', tone: 'text-slate-600 dark:text-slate-300' }
           : { text: isKn ? `${listing.min_kg_applied} kg ಗಿಂತ ಕಡಿಮೆ` : `Under ${listing.min_kg_applied} kg`, tone: 'text-sign-700 dark:text-sign-400' };
 
+  // The farmer's own list is above the crops on a phone. Arriving later, it would push them away under a finger
+  if (listings.isLoading) return <CardSkeleton count={6} />;
+
   return (
     <div className="flex flex-col gap-6">
       <div>
