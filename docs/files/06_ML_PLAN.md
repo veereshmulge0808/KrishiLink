@@ -193,7 +193,7 @@ Not ML but your team will need it:
 
 ## 11. LLM layer (reasoning/"features to be refined" in notebook)
 
-Use an LLM (e.g., Claude via API) behind your backend, **with strict tool/schema boundaries**:
+Use an LLM behind your backend, **with strict tool/schema boundaries**:
 1. **Farmer voice/text listing in Kannada** → structured JSON `{crop, kg, ready_by}` (farmer says "ಇವತ್ತು 200 ಕೆಜಿ ಟೊಮೆಟೊ ಇದೆ"). Confirm back to the farmer before saving.
 2. **Admin daily brief**: "Tomato likely to rise 15–25% tomorrow (heavy rain in Kolar); Hub South LOW on beans; suggested transfer…". Generated from model outputs, not invented.
 3. **Natural-language admin queries** ("which hubs are low on onion?") → mapped to SQL/API calls via tool use (read-only).
