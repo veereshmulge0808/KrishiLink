@@ -2,6 +2,7 @@ import React from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ChevronRight, Package, RotateCcw } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import { useSay } from '../../i18n/say';
 import { EmptyState } from '../../components/common/EmptyState';
 import { ErrorState } from '../../components/common/ErrorState';
 import { TableSkeleton } from '../../components/common/Skeletons';
@@ -19,6 +20,7 @@ export const Orders: React.FC = () => {
   const { reorder, ready } = useReorder();
   const { t, i18n } = useTranslation();
   const isKn = i18n.language === 'kn';
+  const say = useSay();
 
   return (
     <div className="flex flex-col gap-4">
@@ -27,7 +29,7 @@ export const Orders: React.FC = () => {
       {isLoading ? (
         <TableSkeleton rows={4} />
       ) : error ? (
-        <ErrorState title="Could not load your orders" message={error.message} onRetry={() => refetch()} />
+        <ErrorState title={say('Could not load your orders')} message={error.message} onRetry={() => refetch()} />
       ) : orders.length === 0 ? (
         <EmptyState
           icon={<Package className="h-8 w-8" />}

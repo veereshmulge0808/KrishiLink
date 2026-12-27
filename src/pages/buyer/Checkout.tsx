@@ -3,6 +3,7 @@ import { flushSync } from 'react-dom';
 import { Navigate, useNavigate } from 'react-router-dom';
 import { ArrowLeft } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import { useSay } from '../../i18n/say';
 import { Notice } from '../../components/common/Notice';
 import { PaymentDue } from '../../components/common/PaymentDue';
 import { Slip } from '../../components/scale/Slip';
@@ -22,6 +23,7 @@ export const Checkout: React.FC = () => {
   const createOrder = useCreateOrder();
   const { t, i18n } = useTranslation();
   const isKn = i18n.language === 'kn';
+  const say = useSay();
   const [order, setOrder] = useState<Order | null>(null);
   const [key] = useState(() => `${Date.now()}-${Math.random().toString(36).slice(2)}`);
 
@@ -41,7 +43,7 @@ export const Checkout: React.FC = () => {
                   <span>
                     <span className="block font-bold">{(isKn ? item.crop?.name_kn : item.crop?.name_en) ?? item.crop_name}</span>
                     {line.kg} kg × {formatPaiseToRupees(line.price)}
-                    {item.note === 'PARTIAL' && ` (you asked for ${item.qty_kg} kg)`}
+                    {item.note === 'PARTIAL' && ` (${say('you asked for {kg} kg', { kg: item.qty_kg })})`}
                   </span>
                   <span className="font-bold tabular-nums">{formatPaiseToRupees(line.total)}</span>
                 </li>
@@ -57,7 +59,7 @@ export const Checkout: React.FC = () => {
               <span className="font-bold tabular-nums">{formatPaiseToRupees(order.delivery_fee)}</span>
             </p>
           )}
-          <p className="flex justify-between border-t-2 border-ink pt-2 text-xl font-bold"><span>Total</span><span className="tabular-nums">{formatPaiseToRupees(order.total)}</span></p>
+          <p className="flex justify-between border-t-2 border-ink pt-2 text-xl font-bold"><span>{say('Total')}</span><span className="tabular-nums">{formatPaiseToRupees(order.total)}</span></p>
         </Slip>
 
         <div className="space-y-5">

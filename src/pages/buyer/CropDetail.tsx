@@ -12,12 +12,14 @@ import { ArrowLeft } from 'lucide-react';
 import { Button } from '../../components/ui/button';
 import { ErrorState } from '../../components/common/ErrorState';
 import { useTranslation } from 'react-i18next';
+import { useSay } from '../../i18n/say';
 
 export const CropDetail: React.FC = () => {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const { t, i18n } = useTranslation();
   const isKn = i18n.language === 'kn';
+  const say = useSay();
 
   useMarketplaceEvents();
 
@@ -33,8 +35,8 @@ export const CropDetail: React.FC = () => {
     return (
       <div className="p-4">
         <ErrorState
-          title="Crop unavailable"
-          message="We could not load this crop's latest harvest details."
+          title={say('Crop unavailable')}
+          message={say("We could not load this crop's latest harvest details.")}
           onRetry={() => refetch()}
         />
       </div>
