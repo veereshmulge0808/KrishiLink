@@ -135,7 +135,7 @@ export const Transfers: React.FC = () => {
           <Button type="submit" disabled={!input || recordAction.isPending}>{say('Confirm')}</Button>
         </form>
       </Dialog>
-      <div className="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-5 gap-4 overflow-x-auto pb-4">
+      <div className="grid grid-cols-1 md:grid-cols-3 xl:grid-cols-5 gap-4 overflow-x-auto pb-4">
         {columns.map((col) => {
           const colItems = transfers.filter((t) => t.status === col.id);
 

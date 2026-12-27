@@ -41,7 +41,7 @@ export const TransferRequestCard: React.FC<TransferRequestCardProps> = ({
       className={`rounded-2xl border border-slate-200 bg-white p-4 shadow-sm hover:shadow transition-all dark:border-slate-800 dark:bg-slate-900 ${className}`}
     >
       {/* Top Header */}
-      <div className="flex items-center justify-between gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
           <CropIcon cropId={transfer.crop_id} name={transfer.crop?.name_en} size="sm" />
           <div>
@@ -62,21 +62,16 @@ export const TransferRequestCard: React.FC<TransferRequestCardProps> = ({
 
       {/* Movement Details */}
       <div className="mt-3 p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 text-xs space-y-1">
-        <div className="flex items-center justify-between text-slate-600 dark:text-slate-300">
-          <span className="font-semibold line-clamp-1">{transfer.from_hub?.name}</span>
-          <ArrowRight className="h-3 w-3 shrink-0 mx-1 text-slate-400" />
-          <span className="font-bold line-clamp-1 text-slate-900 dark:text-white">
-            {transfer.to_hub?.name}
-          </span>
-        </div>
-        <div className="flex items-center justify-between text-xs text-slate-400">
-          <span>{transfer.distance_km} km</span>
-          <span>{say('about {n} h on the road', { n: transfer.eta_hours })}</span>
-        </div>
+        <p className="font-semibold text-slate-600 dark:text-slate-300">{transfer.from_hub?.name}</p>
+        <p className="flex items-start gap-1 font-bold text-slate-900 dark:text-white">
+          <ArrowRight className="mt-0.5 h-3 w-3 shrink-0 text-slate-400" />
+          {transfer.to_hub?.name}
+        </p>
+        <p className="text-slate-500 dark:text-slate-400">{transfer.distance_km} km, {say('about {n} h on the road', { n: transfer.eta_hours })}</p>
       </div>
 
       {/* Action Buttons based on state */}
-      <div className="mt-3.5 flex items-center justify-end gap-1.5 pt-2 border-t border-slate-100 dark:border-slate-800">
+      <div className="mt-3.5 flex flex-wrap items-center justify-end gap-1.5 pt-2 border-t border-slate-100 dark:border-slate-800">
         {transfer.status === 'REQUESTED' && (
           <>
             {onReject && (
