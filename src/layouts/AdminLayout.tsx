@@ -52,7 +52,7 @@ export const AdminLayout: React.FC = () => {
         { label: t('admin.dispatch'), path: '/admin/dispatch', Icon: Send },
         { label: t('admin.trips'), path: '/admin/trips', Icon: Truck },
         { label: t('admin.hubs'), path: '/admin/hubs', Icon: Warehouse, hubStaff: true },
-        { label: t('admin.transfers'), path: '/admin/transfers', Icon: ArrowLeftRight },
+        { label: t('admin.transfers'), path: '/admin/transfers', Icon: ArrowLeftRight, hubStaff: true },
       ],
     },
     {

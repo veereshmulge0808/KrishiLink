@@ -269,7 +269,6 @@
   "Stock at each hub": "ಪ್ರತಿ ಹಬ್‌ನ ದಾಸ್ತಾನು",
   "Choose Low or Out to ask another hub for stock.": "ಬೇರೆ ಹಬ್‌ನಿಂದ ತರಿಸಲು \"ಕಡಿಮೆ ಇದೆ\" ಅಥವಾ \"ಖಾಲಿಯಾಗಿದೆ\" ಆಯ್ಕೆಮಾಡಿ.",
   "Stock marked as: {status}.": "ದಾಸ್ತಾನು ಗುರುತಿಸಲಾಗಿದೆ: {status}.",
-  "Transfer of {kg} kg requested.": "{kg} kg ವರ್ಗಾವಣೆ ಕೇಳಲಾಗಿದೆ.",
   "All hubs": "ಎಲ್ಲಾ ಹಬ್‌ಗಳು",
   "Kind of hub": "ಹಬ್ ಬಗೆ",
   "Capacity": "ಸಾಮರ್ಥ್ಯ",
@@ -297,7 +296,6 @@
   "{kg} kg of {crop}. You can follow it under Transfers.": "{crop}, {kg} kg. \"ವರ್ಗಾವಣೆ\" ಪುಟದಲ್ಲಿ ನೋಡಬಹುದು.",
   "Crop & Destination Hub": "ಬೆಳೆ ಮತ್ತು ತಲುಪಬೇಕಾದ ಹಬ್",
   "Select Donor Hub (Sorted by Distance)": "ಕಳುಹಿಸುವ ಹಬ್ ಆಯ್ಕೆಮಾಡಿ (ಹತ್ತಿರದ್ದು ಮೊದಲು)",
-  "No other hubs currently report SUFFICIENT stock for this crop.": "ಈ ಬೆಳೆ ಸಾಕಷ್ಟು ಇರುವ ಬೇರೆ ಹಬ್ ಈಗ ಇಲ್ಲ.",
   "{km} km away, about {n} h on the road": "{km} ಕಿ.ಮೀ. ದೂರ, ಸುಮಾರು {n} ಗಂಟೆ ಪ್ರಯಾಣ",
   "about {n} h on the road": "ಸುಮಾರು {n} ಗಂಟೆ ಪ್ರಯಾಣ",
   "Enough": "ಸಾಕಷ್ಟಿದೆ",
@@ -600,5 +598,8 @@
   "This is {percent}% above the last price, {price}. Check for a typing mistake.": "ಇದು ಹಿಂದಿನ ಬೆಲೆ {price} ಗಿಂತ {percent}% ಹೆಚ್ಚು. ಬರೆಯುವಾಗ ತಪ್ಪಾಗಿದೆಯೇ ನೋಡಿ.",
   "This is {percent}% below the last price, {price}. Check for a typing mistake.": "ಇದು ಹಿಂದಿನ ಬೆಲೆ {price} ಗಿಂತ {percent}% ಕಡಿಮೆ. ಬರೆಯುವಾಗ ತಪ್ಪಾಗಿದೆಯೇ ನೋಡಿ.",
   "Orders already placed pay {price} per kg on average. At this price we lose {amount} on them.": "ಈಗಾಗಲೇ ಬಂದ ಆರ್ಡರ್‌ಗಳ ಸರಾಸರಿ ಬೆಲೆ ಕೆಜಿಗೆ {price}. ಈ ಬೆಲೆಗೆ ಅವುಗಳಲ್ಲಿ ನಮಗೆ {amount} ನಷ್ಟ.",
-  "Orders already placed pay {price} per kg on average. At this price we gain {amount} on them.": "ಈಗಾಗಲೇ ಬಂದ ಆರ್ಡರ್‌ಗಳ ಸರಾಸರಿ ಬೆಲೆ ಕೆಜಿಗೆ {price}. ಈ ಬೆಲೆಗೆ ಅವುಗಳಲ್ಲಿ ನಮಗೆ {amount} ಲಾಭ."
+  "Orders already placed pay {price} per kg on average. At this price we gain {amount} on them.": "ಈಗಾಗಲೇ ಬಂದ ಆರ್ಡರ್‌ಗಳ ಸರಾಸರಿ ಬೆಲೆ ಕೆಜಿಗೆ {price}. ಈ ಬೆಲೆಗೆ ಅವುಗಳಲ್ಲಿ ನಮಗೆ {amount} ಲಾಭ.",
+  "Could not load the hubs": "ಹಬ್‌ಗಳು ಸಿಗಲಿಲ್ಲ",
+  "Could not load the transfers": "ವರ್ಗಾವಣೆಗಳು ಸಿಗಲಿಲ್ಲ",
+  "No other hub has enough of this crop right now.": "ಈಗ ಬೇರೆ ಯಾವ ಹಬ್‌ನಲ್ಲೂ ಈ ಬೆಳೆ ಸಾಕಷ್ಟಿಲ್ಲ."
 }

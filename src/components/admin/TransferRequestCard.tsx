@@ -43,7 +43,7 @@ export const TransferRequestCard: React.FC<TransferRequestCardProps> = ({
       {/* Top Header */}
       <div className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-2">
-          <CropIcon size="sm" />
+          <CropIcon cropId={transfer.crop_id} name={transfer.crop?.name_en} size="sm" />
           <div>
             <h4 className="font-bold text-sm text-slate-900 dark:text-white leading-tight">
               {isKn ? transfer.crop?.name_kn : transfer.crop?.name_en}

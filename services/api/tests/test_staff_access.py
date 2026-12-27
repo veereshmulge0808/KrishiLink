@@ -33,7 +33,7 @@ HUB_STAFF_MAY = {
     "POST /api/v1/admin/trips/{trip_id}/hub-receive", "GET /api/v1/hubs/me", "GET /api/v1/hubs/stock-matrix",
     "GET /api/v1/hubs/{id}/inbound-trips", "GET /api/v1/hubs/{id}/stock-ledger", "GET /api/v1/hubs/{id}/stock-status",
     "PUT /api/v1/hubs/{id}/stock-status/{crop_id}", "POST /api/v1/hubs/{id}/receipts", "POST /api/v1/hubs/{id}/stock-adjust",
-    "GET /api/v1/transfers", "POST /api/v1/transfers", "POST /api/v1/transfers/{transfer_id}/receive",
+    "GET /api/v1/transfers", "GET /api/v1/transfers/donors", "POST /api/v1/transfers", "POST /api/v1/transfers/{transfer_id}/receive",
     "GET /api/v1/pricing/bands", "GET /api/v1/demand/dashboard", "POST /api/v1/ml/eta/predict",
     "POST /api/v1/ml/eta/matrix", "GET /api/v1/ml/eta/profile",
 }
@@ -88,6 +88,19 @@ def test_hub_staff_see_only_their_own_hub(api, who, seed_data):
     for part in ("inbound-trips", "stock-ledger", "stock-status"):
         assert api.get(f"{API}/hubs/{own}/{part}", headers=who["hub_staff"]).status_code == 200
         assert api.get(f"{API}/hubs/{other}/{part}", headers=who["hub_staff"]).status_code == 403
+
+
+def test_hub_staff_ask_another_hub_for_stock(api, who, seed_data):
+    own, other, tomato = (str(seed_data[key].id) for key in ("main_hub", "village_hub", "tomato"))
+    staff, admin = who["hub_staff"], who["admin"]
+    assert api.put(f"{API}/hubs/{other}/stock-status/{tomato}", headers=admin, json={"status": "SUFFICIENT"}).status_code == 200
+    donors = lambda hub: api.get(f"{API}/transfers/donors", headers=staff, params={"hub_id": hub, "crop_id": tomato})
+    assert [item["hub_id"] for item in donors(own).json()["items"]] == [other]
+    assert donors(other).status_code == 403
+    ask = lambda source, target: api.post(f"{API}/transfers", headers=staff, json={"from_hub_id": source, "to_hub_id": target, "crop_id": tomato, "requested_kg": 20})
+    assert ask(other, own).status_code == 201
+    assert ask(other, other).status_code == 403
+    assert [item["to_hub_id"] for item in api.get(f"{API}/transfers", headers=staff).json()["items"]] == [own]
 
 
 def test_nobody_can_make_themselves_staff(api):

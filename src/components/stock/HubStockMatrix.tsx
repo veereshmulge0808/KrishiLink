@@ -1,32 +1,35 @@
 import React, { useState } from 'react';
 import { cropName, type Text, useSay } from '../../i18n/say';
 import { CropIcon } from '../crop/CropIcon';
-import { clickable } from '../../lib/clickable';
 import { Hub, Crop, StockStatus, HubType } from '../../types';
 import { StockStatusButtons } from './StockStatusButtons';
 import { StockSuggestionChip } from './StockSuggestionChip';
 import { Sheet, SheetHeader, SheetTitle, SheetDescription } from '../ui/sheet';
 import { Button } from '../ui/button';
 import { ArrowRight, Send, Filter, CheckCircle2 } from 'lucide-react';
+import { Notice } from '../common/Notice';
+import { useCreateTransfer, useDonorHubs } from '../../features/transfers/hooks';
 import { useTranslation } from 'react-i18next';
 import { calculateDistanceKm } from '../../lib/geo';
 
 const HUB_KINDS: Record<'all' | HubType, Text> = { all: 'All', main: 'Main', village: 'Village', city: 'City' };
 
 interface HubStockMatrixProps {
+  /** The hubs of the table */
   hubs: Hub[];
+  /** Every hub, to find one that can send stock */
+  allHubs: Hub[];
   crops: Crop[];
   matrix: Record<string, Record<string, { status: StockStatus; suggested: StockStatus; set_by: string; set_at: string; exact_kg?: number }>>;
   onUpdateStatus: (hubId: string, cropId: string, status: StockStatus) => void;
-  onRequestTransfer: (data: { from_hub_id: string; to_hub_id: string; crop_id: string; requested_kg: number }) => void;
 }
 
 export const HubStockMatrix: React.FC<HubStockMatrixProps> = ({
   hubs,
+  allHubs,
   crops,
   matrix,
   onUpdateStatus,
-  onRequestTransfer,
 }) => {
   const say = useSay();
   const { t, i18n } = useTranslation();
@@ -41,9 +44,10 @@ export const HubStockMatrix: React.FC<HubStockMatrixProps> = ({
     crop: Crop;
     currentStatus: StockStatus;
   } | null>(null);
-  const [selectedDonorHubId, setSelectedDonorHubId] = useState<string>('');
-  const [requestKg, setRequestKg] = useState<number>(200);
-  const [requestSuccess, setRequestSuccess] = useState(false);
+  const [chosenDonorId, setChosenDonorId] = useState('');
+  const [requestKg, setRequestKg] = useState('200');
+  const donors = useDonorHubs(selectedCell?.hub.id, selectedCell?.crop.id);
+  const request = useCreateTransfer();
 
   const filteredHubs = hubs.filter(
     (h) => hubTypeFilter === 'all' || h.type === hubTypeFilter
@@ -52,52 +56,27 @@ export const HubStockMatrix: React.FC<HubStockMatrixProps> = ({
     (c) => cropCategoryFilter === 'all' || c.category === cropCategoryFilter
   );
 
-  // Find candidate donor hubs that have SUFFICIENT stock for this crop
-  const donorCandidates = selectedCell
-    ? hubs
-        .filter((h) => {
-          if (h.id === selectedCell.hub.id) return false;
-          const status = matrix[h.id]?.[selectedCell.crop.id]?.status;
-          return status === 'SUFFICIENT';
-        })
-        .map((donor) => {
-          const dist = calculateDistanceKm(selectedCell.hub.location, donor.location);
-          return {
-            hub: donor,
-            distanceKm: dist,
-            etaHours: Math.round((dist / 35) * 10) / 10,
-          };
-        })
-        .sort((a, b) => a.distanceKm - b.distanceKm)
-    : [];
+  // The hubs that can send this crop, the nearest first
+  const donorCandidates = (donors.data ?? [])
+    .flatMap(({ hub_id, kg }) => {
+      const hub = allHubs.find(({ id }) => id === hub_id);
+      if (!hub || !selectedCell) return [];
+      const distanceKm = Math.round(calculateDistanceKm(selectedCell.hub.location, hub.location) * 10) / 10;
+      return [{ hub, kg, distanceKm, etaHours: Math.round((distanceKm / 35) * 10) / 10 }];
+    })
+    .sort((a, b) => a.distanceKm - b.distanceKm);
+  const donorId = donorCandidates.some(({ hub }) => hub.id === chosenDonorId) ? chosenDonorId : donorCandidates[0]?.hub.id;
 
-  const handleCellClick = (hub: Hub, crop: Crop, status: StockStatus) => {
-    if (status === 'LOW' || status === 'OUT') {
-      setSelectedCell({ hub, crop, currentStatus: status });
-      setRequestSuccess(false);
-      // Preselect nearest donor if available
-      const potentialDonors = hubs.filter(
-        (h) => h.id !== hub.id && matrix[h.id]?.[crop.id]?.status === 'SUFFICIENT'
-      );
-      if (potentialDonors.length > 0) {
-        setSelectedDonorHubId(potentialDonors[0].id);
-      }
-    }
+  const openRequest = (hub: Hub, crop: Crop, status: StockStatus) => {
+    request.reset();
+    setChosenDonorId('');
+    setSelectedCell({ hub, crop, currentStatus: status });
   };
 
-  const handleSendTransferRequest = () => {
-    if (!selectedCell || !selectedDonorHubId) return;
-    onRequestTransfer({
-      from_hub_id: selectedDonorHubId,
-      to_hub_id: selectedCell.hub.id,
-      crop_id: selectedCell.crop.id,
-      requested_kg: requestKg,
-    });
-    setRequestSuccess(true);
-    setTimeout(() => {
-      setSelectedCell(null);
-      setRequestSuccess(false);
-    }, 1500);
+  const sendRequest = (event: React.FormEvent) => {
+    event.preventDefault();
+    if (!selectedCell || !donorId) return;
+    request.mutate({ from_hub_id: donorId, to_hub_id: selectedCell.hub.id, crop_id: selectedCell.crop.id, requested_kg: Number(requestKg) });
   };
 
   return (
@@ -130,12 +109,14 @@ export const HubStockMatrix: React.FC<HubStockMatrixProps> = ({
           <select
             value={cropCategoryFilter}
             onChange={(e) => setCropCategoryFilter(e.target.value)}
+            aria-label={say('All Crop Categories')}
             className="text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3 py-1.5 font-medium text-slate-700 dark:text-slate-200"
           >
             <option value="all">{say('All Crop Categories')}</option>
             <option value="fruit_veg">{say('Fruit Vegetables')}</option>
             <option value="roots">{say('Roots & Tubers')}</option>
             <option value="leafy">{say('Leafy Greens')}</option>
+            <option value="gourds">{say('Gourds')}</option>
             <option value="herbs">{say('Herbs')}</option>
           </select>
         </div>
@@ -187,12 +168,8 @@ export const HubStockMatrix: React.FC<HubStockMatrixProps> = ({
 
                 {/* Crop status cells */}
                 {filteredCrops.map((crop) => {
-                  const cell = matrix[hub.id]?.[crop.id] || {
-                    status: 'SUFFICIENT',
-                    suggested: 'SUFFICIENT',
-                    set_by: 'System',
-                    set_at: '',
-                  };
+                  const cell = matrix[hub.id]?.[crop.id];
+                  if (!cell) return <td key={crop.id} className="p-2.5 text-center text-xs text-slate-500">{say('Not recorded')}</td>;
 
                   const isLowOrOut = cell.status === 'LOW' || cell.status === 'OUT';
 
@@ -215,7 +192,8 @@ export const HubStockMatrix: React.FC<HubStockMatrixProps> = ({
                           />
                           {isLowOrOut && (
                             <button
-                              onClick={() => handleCellClick(hub, crop, cell.status)}
+                              type="button"
+                              onClick={() => openRequest(hub, crop, cell.status)}
                               className="text-xs font-bold text-blue-600 hover:text-blue-800 hover:underline inline-flex items-center gap-0.5 dark:text-blue-400"
                             >
                               {say('Request')} <ArrowRight className="h-2.5 w-2.5" />
@@ -239,7 +217,7 @@ export const HubStockMatrix: React.FC<HubStockMatrixProps> = ({
         side="right"
       >
         {selectedCell && (
-          <div className="flex flex-col h-full justify-between">
+          <form onSubmit={sendRequest} className="flex flex-col h-full justify-between">
             <div>
               <SheetHeader>
                 <SheetTitle className="flex items-center gap-2">
@@ -251,12 +229,12 @@ export const HubStockMatrix: React.FC<HubStockMatrixProps> = ({
                 </SheetDescription>
               </SheetHeader>
 
-              {requestSuccess ? (
+              {request.isSuccess ? (
                 <div className="p-8 text-center flex flex-col items-center justify-center">
                   <CheckCircle2 className="h-16 w-16 text-emerald-600 mb-2 animate-bounce" />
                   <h4 className="text-lg font-bold text-slate-900 dark:text-white">{say('Transfer Requested!')}</h4>
                   <p className="text-sm text-slate-500 mt-1">
-                    {say('{kg} kg of {crop}. You can follow it under Transfers.', { kg: requestKg, crop: cropName(selectedCell.crop) })}
+                    {say('{kg} kg of {crop}. You can follow it under Transfers.', { kg: request.data.requested_kg, crop: cropName(selectedCell.crop) })}
                   </p>
                 </div>
               ) : (
@@ -279,18 +257,22 @@ export const HubStockMatrix: React.FC<HubStockMatrixProps> = ({
                     <label className="text-xs font-bold text-slate-500 block mb-2">
                       {say('Select Donor Hub (Sorted by Distance)')}
                     </label>
-                    {donorCandidates.length === 0 ? (
-                      <p className="text-xs text-red-500 p-3 bg-red-50 rounded-xl">
-                        {say('No other hubs currently report SUFFICIENT stock for this crop.')}
-                      </p>
+                    {donors.error ? (
+                      <Notice tone="error">{donors.error.message}</Notice>
+                    ) : donors.isLoading ? (
+                      <p className="p-3 text-sm text-slate-500">{t('common.loading')}</p>
+                    ) : donorCandidates.length === 0 ? (
+                      <Notice tone="warning">{say('No other hub has enough of this crop right now.')}</Notice>
                     ) : (
                       <div className="space-y-2">
-                        {donorCandidates.map(({ hub: donor, distanceKm, etaHours }) => (
-                          <div
+                        {donorCandidates.map(({ hub: donor, kg, distanceKm, etaHours }) => (
+                          <button
                             key={donor.id}
-                            {...clickable(() => setSelectedDonorHubId(donor.id))}
-                            className={`p-3 rounded-xl border cursor-pointer transition-all flex items-center justify-between ${
-                              selectedDonorHubId === donor.id
+                            type="button"
+                            aria-pressed={donorId === donor.id}
+                            onClick={() => setChosenDonorId(donor.id)}
+                            className={`w-full text-left p-3 rounded-xl border transition-all flex items-center justify-between gap-3 ${
+                              donorId === donor.id
                                 ? 'border-primary bg-primary-50 dark:bg-emerald-950/40 ring-1 ring-primary'
                                 : 'border-slate-200 hover:bg-slate-50 dark:border-slate-700 dark:hover:bg-slate-800'
                             }`}
@@ -303,40 +285,45 @@ export const HubStockMatrix: React.FC<HubStockMatrixProps> = ({
                                 {say('{km} km away, about {n} h on the road', { km: distanceKm, n: etaHours })}
                               </p>
                             </div>
-                            <span className="text-xs px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-bold">
-                              {say('Enough')}
+                            <span className="shrink-0 text-xs px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-bold">
+                              {kg > 0 ? `${kg.toLocaleString('en-IN')} kg` : say('Enough')}
                             </span>
-                          </div>
+                          </button>
                         ))}
                       </div>
                     )}
                   </div>
 
                   <div>
-                    <label className="text-xs font-bold text-slate-500 block mb-2">
+                    <label htmlFor="request-kg" className="text-xs font-bold text-slate-500 block mb-2">
                       {say('Quantity to Request (kg)')}
                     </label>
                     <div className="flex items-center gap-3">
                       <input
+                        id="request-kg"
                         type="number"
-                        min={50}
-                        step={50}
+                        required
+                        min={1}
+                        max={100000}
                         value={requestKg}
-                        onChange={(e) => setRequestKg(Number(e.target.value))}
+                        onChange={(e) => setRequestKg(e.target.value)}
                         className="w-full rounded-xl border border-slate-200 px-4 py-2.5 font-bold text-slate-900 dark:bg-slate-800 dark:border-slate-700 dark:text-white"
                       />
                       <span className="font-semibold text-slate-500">kg</span>
                     </div>
                   </div>
+                  {request.error && <Notice tone="error">{request.error.message}</Notice>}
                 </div>
               )}
             </div>
 
-            {!requestSuccess && (
+            {request.isSuccess ? (
+              <Button type="button" size="lg" onClick={() => setSelectedCell(null)} className="w-full">{say('Close')}</Button>
+            ) : (
               <div className="pt-4 border-t border-slate-200 dark:border-slate-800 mt-6">
                 <Button
-                  onClick={handleSendTransferRequest}
-                  disabled={!selectedDonorHubId || donorCandidates.length === 0}
+                  type="submit"
+                  disabled={!donorId || request.isPending}
                   className="w-full py-3 h-12 flex items-center justify-center gap-2 font-bold"
                 >
                   <Send className="h-4 w-4" />
@@ -344,7 +331,7 @@ export const HubStockMatrix: React.FC<HubStockMatrixProps> = ({
                 </Button>
               </div>
             )}
-          </div>
+          </form>
         )}
       </Sheet>
     </div>

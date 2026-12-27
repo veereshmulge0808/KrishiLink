@@ -17,10 +17,11 @@ from app.services import transfer_service
 router = APIRouter(prefix="/transfers", tags=["Inter-hub Transfers"])
 
 
-def _assert_hub_access(db: Session, user: User, hub_id: uuid.UUID) -> None:
+def _assert_hub_access(db: Session, user: User, *hub_ids: uuid.UUID) -> None:
+    """Hub staff have to work at one of these hubs."""
     if user.role in (UserRole.ADMIN, UserRole.SUPER_ADMIN):
         return
-    if not db.get(HubStaff, (user.id, hub_id)):
+    if not any(db.get(HubStaff, (user.id, hub_id)) for hub_id in hub_ids):
         raise ForbiddenException("Hub staff may only operate transfers for an assigned hub")
 
 
@@ -33,9 +34,17 @@ def list_transfers(status_filter: Optional[TransferStatus] = Query(None, alias="
     return {"items": [TransferOut.model_validate(item).model_dump(mode="json") for item in items], "total": len(items)}
 
 
+@router.get("/donors")
+def list_donor_hubs(hub_id: uuid.UUID, crop_id: uuid.UUID, db: Session = Depends(get_db), user: User = Depends(require_roles(UserRole.ADMIN, UserRole.SUPER_ADMIN, UserRole.HUB_STAFF))):
+    """The other hubs that have enough of a crop, for a hub that is running out of it."""
+    _assert_hub_access(db, user, hub_id)
+    return {"items": transfer_service.donor_hubs(db, hub_id, crop_id)}
+
+
 @router.post("", response_model=TransferOut, status_code=status.HTTP_201_CREATED)
 def create_transfer(payload: TransferCreate, db: Session = Depends(get_db), user: User = Depends(require_roles(UserRole.ADMIN, UserRole.SUPER_ADMIN, UserRole.HUB_STAFF))):
-    _assert_hub_access(db, user, payload.from_hub_id)
+    # Staff ask for stock for their own hub, or offer what their hub has too much of. The team approves either.
+    _assert_hub_access(db, user, payload.from_hub_id, payload.to_hub_id)
     return transfer_service.create_transfer(db, user, **payload.model_dump())
 
 

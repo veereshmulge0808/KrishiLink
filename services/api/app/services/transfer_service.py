@@ -5,12 +5,12 @@ from sqlalchemy.orm import Session
 
 from app.core.exceptions import BusinessRuleException, ConflictException, NotFoundException, OutOfStockException
 from app.models.crop import Crop
-from app.models.enums import LedgerReason, TransferStatus, TripStatus, TripType
+from app.models.enums import LedgerReason, StockStatus, TransferStatus, TripStatus, TripType
 from app.models.hub import Hub
 from app.models.stock import StockLedger
 from app.models.trip import Trip, TransferRequest
 from app.models.user import User
-from app.services.stock_service import get_hub_physical_stock
+from app.services.stock_service import get_hub_physical_stock, get_stock_matrix_data
 
 
 def list_transfers(db: Session, status: TransferStatus | None = None,
@@ -21,6 +21,14 @@ def list_transfers(db: Session, status: TransferStatus | None = None,
     if status:
         query = query.filter(TransferRequest.status == status)
     return query.order_by(TransferRequest.created_at.desc()).all()
+
+
+def donor_hubs(db: Session, hub_id: uuid.UUID, crop_id: uuid.UUID) -> list[dict]:
+    return [
+        {"hub_id": hub["id"], "kg": float(cell["exact_kg"])}
+        for hub in get_stock_matrix_data(db)["hubs"] if hub["id"] != hub_id
+        for cell in hub["cells"] if cell["crop_id"] == crop_id and cell["status"] == StockStatus.SUFFICIENT
+    ]
 
 
 def create_transfer(db: Session, actor: User, *, from_hub_id: uuid.UUID, to_hub_id: uuid.UUID, crop_id: uuid.UUID, requested_kg: float, urgency: str = "NORMAL") -> TransferRequest:

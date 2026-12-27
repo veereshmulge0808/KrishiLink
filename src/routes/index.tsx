@@ -145,14 +145,14 @@ const routes: RouteObject[] = [
       </RoleGuard>
     ),
     children: [
-      // Hub staff may open the hub pages only
+      // Hub staff may open the hub pages and the transfers of their hub
       { path: 'hubs', element: <SuspenseWrapper><Hubs /></SuspenseWrapper> },
       { path: 'hubs/:id', element: <SuspenseWrapper><HubDetail /></SuspenseWrapper> },
+      { path: 'transfers', element: <SuspenseWrapper><Transfers /></SuspenseWrapper> },
       {
         element: <RoleGuard allowedRoles={['admin']}><Outlet /></RoleGuard>,
         children: [
           { index: true, element: <SuspenseWrapper><ControlTower /></SuspenseWrapper> },
-          { path: 'transfers', element: <SuspenseWrapper><Transfers /></SuspenseWrapper> },
           { path: 'dispatch', element: <SuspenseWrapper><Dispatch /></SuspenseWrapper> },
           { path: 'trips', element: <SuspenseWrapper><AdminTrips /></SuspenseWrapper> },
           { path: 'trips/:id', element: <SuspenseWrapper><AdminTripDetail /></SuspenseWrapper> },

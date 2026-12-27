@@ -1,11 +1,20 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { getTransfers, createTransfer, updateTransferStatus } from '../../lib/api';
+import { getTransfers, createTransfer, getDonorHubs, updateTransferStatus } from '../../lib/api';
 
 export function useTransfers(status?: string) {
   return useQuery({
     queryKey: ['transfers', status],
     queryFn: () => getTransfers(status),
     refetchInterval: 5000,
+  });
+}
+
+export function useDonorHubs(hubId = '', cropId = '') {
+  return useQuery({
+    queryKey: ['donor_hubs', hubId, cropId],
+    queryFn: () => getDonorHubs(hubId, cropId),
+    enabled: !!hubId && !!cropId,
+    gcTime: 0, // another hub may have sold its stock since
   });
 }
 

@@ -1124,6 +1124,18 @@ async function transferPresenter() {
   };
 }
 
+/** The other hubs that have enough of a crop, and how much is in their store by weight */
+export async function getDonorHubs(hubId: string, cropId: string): Promise<{ hub_id: string; kg: number }[]> {
+  if (!API_DEMO_MODE) {
+    const query = new URLSearchParams({ hub_id: hubId, crop_id: cropId });
+    return (await requestApi<{ items: { hub_id: string; kg: number }[] }>(`/transfers/donors?${query}`)).items;
+  }
+  await delay(120);
+  return mockDb.hubs
+    .filter(({ id }) => id !== hubId && mockDb.stockMatrix[id]?.[cropId]?.status === 'SUFFICIENT')
+    .map(({ id }) => ({ hub_id: id, kg: mockDb.stockMatrix[id][cropId].exact_kg ?? 0 }));
+}
+
 export async function createTransfer(data: {
   from_hub_id: string;
   to_hub_id: string;

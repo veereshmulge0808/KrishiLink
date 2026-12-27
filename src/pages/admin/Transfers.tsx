@@ -1,9 +1,11 @@
 import React, { useState } from 'react';
 import { useSay } from '../../i18n/say';
+import { useStockMatrix } from '../../features/hubs/hooks';
 import { useTransfers, useUpdateTransferStatus } from '../../features/transfers/hooks';
 import { TransferRequestCard } from '../../components/admin/TransferRequestCard';
 import { TransferStatus } from '../../types';
-import { ArrowLeftRight, Check, Plus } from 'lucide-react';
+import { ErrorState } from '../../components/common/ErrorState';
+import { TableSkeleton } from '../../components/common/Skeletons';
 import { Button } from '../../components/ui/button';
 import { Dialog, DialogTitle } from '../../components/ui/dialog';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -13,11 +15,13 @@ import { useAuthStore } from '../../stores/authStore';
 
 export const Transfers: React.FC = () => {
   const say = useSay();
-  const { data: transfers = [] } = useTransfers();
+  const { data: transfers = [], isLoading, error, refetch } = useTransfers();
   const updateStatusMutation = useUpdateTransferStatus();
   const queries = useQueryClient();
   const role = useAuthStore((state) => state.role);
   const canDispatch = API_DEMO_MODE || role === 'admin';
+  const { data: stock } = useStockMatrix(); // hub staff see their own hubs in it
+  const mayReceive = (hubId: string) => canDispatch || !!stock?.hubs.some(({ id }) => id === hubId);
   const [action, setAction] = useState<{ id: string; kind: 'assign' | 'dispatch' | 'receive'; trip?: string }>();
   const [input, setInput] = useState('');
   const choices = useQuery({
@@ -92,6 +96,9 @@ export const Transfers: React.FC = () => {
     openAction({ id, kind: 'receive' });
   };
 
+  if (isLoading) return <TableSkeleton rows={4} />;
+  if (error && transfers.length === 0) return <ErrorState title={say('Could not load the transfers')} message={error.message} onRetry={() => refetch()} />;
+
   return (
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
@@ -159,7 +166,7 @@ export const Transfers: React.FC = () => {
                       onApprove={canDispatch ? handleApprove : undefined}
                       onAssignDriver={canDispatch ? handleAssignDriver : undefined}
                       onReject={canDispatch ? handleReject : undefined}
-                      onReceive={handleReceive}
+                      onReceive={mayReceive(tr.to_hub_id) ? handleReceive : undefined}
                     />
                   ))
                 )}
