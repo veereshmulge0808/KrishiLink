@@ -240,7 +240,7 @@ try {
   await done(admin, 'admin records the payout');
 
   // The buyer gets the money for the returned kg back
-  await admin.getByRole('button', { name: 'Refund', exact: true }).click();
+  await admin.locator('tbody').getByRole('button', { name: 'Refund', exact: true }).click();
   await admin.getByLabel(/Refund reference/).fill('UTR112233445566');
   await done(admin, 'admin sends the refund');
   await admin.getByRole('button', { name: 'Mark as sent' }).click();

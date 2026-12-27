@@ -12,6 +12,7 @@
     "preview": "vite preview",
     "check": "tsc --noEmit",
     "test:journey": "node e2e/journey.mjs",
+    "test:options": "node e2e/options.mjs",
     "test:screens": "node e2e/screens.mjs",
     "drive": "node e2e/drive.mjs"
   },
