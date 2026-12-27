@@ -85,6 +85,8 @@ function ChangeMapView({ center, zoom }: { center: [number, number]; zoom?: numb
     return () => {
       clearTimeout(timer);
       ro?.disconnect();
+      // Leaflet does not cancel its zoom timer when a map is removed, and would then look for a map that is gone
+      (map as unknown as { _animatingZoom: boolean })._animatingZoom = false;
     };
   }, [map]);
   return null;
