@@ -1,37 +1,40 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useFarmerThreshold, useUpdateFarmerThreshold } from '../../features/listings/hooks';
 import { useCrops } from '../../features/catalog/hooks';
 import { CropIcon } from '../../components/crop/CropIcon';
 import { inputClass } from '../../components/forms/Field';
 import { KgInput } from '../../components/forms/KgInput';
+import { ErrorState } from '../../components/common/ErrorState';
 import { Notice } from '../../components/common/Notice';
+import { CardSkeleton } from '../../components/common/Skeletons';
 import { Button } from '../../components/ui/button';
 import { ArrowLeft, Check, ChevronDown, ChevronUp } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { useAuthStore } from '../../stores/authStore';
 
+type Saved = NonNullable<ReturnType<typeof useFarmerThreshold>['data']>;
+
+/** The form opens with the saved numbers. Before they are here there is nothing to type into, so nothing typed is lost. */
 export const FarmerThreshold: React.FC = () => {
+  const isKn = useTranslation().i18n.language === 'kn';
+  const farmerId = useAuthStore((s) => s.user)?.id || 'u_farmer_1';
+  const { data: saved, error, refetch } = useFarmerThreshold(farmerId);
+  if (saved) return <ThresholdForm farmerId={farmerId} saved={saved} />;
+  if (error) return <ErrorState title={isKn ? 'ಮಾಹಿತಿ ಬರಲಿಲ್ಲ' : 'Your numbers could not be loaded'} message={error.message} onRetry={() => refetch()} />;
+  return <CardSkeleton count={2} />;
+};
+
+const ThresholdForm: React.FC<{ farmerId: string; saved: Saved }> = ({ farmerId, saved }) => {
   const navigate = useNavigate();
   const { t, i18n } = useTranslation();
   const isKn = i18n.language === 'kn';
-  const user = useAuthStore((s) => s.user);
-  const farmerId = user?.id || 'u_farmer_1';
-
-  const { data: thresholdData } = useFarmerThreshold(farmerId);
   const { data: crops = [] } = useCrops();
   const updateThresholdMutation = useUpdateFarmerThreshold();
 
-  const [minKg, setMinKg] = useState<number>(30);
+  const [minKg, setMinKg] = useState(saved.default_min_kg);
   const [showOverrides, setShowOverrides] = useState(false);
-  const [perCrop, setPerCrop] = useState<Record<string, number>>({});
-
-  useEffect(() => {
-    if (thresholdData) {
-      setMinKg(thresholdData.default_min_kg);
-      setPerCrop(thresholdData.crop_thresholds || {});
-    }
-  }, [thresholdData]);
+  const [perCrop, setPerCrop] = useState<Record<string, number>>(saved.crop_thresholds || {});
 
   const handleSave = () =>
     updateThresholdMutation.mutate(

@@ -4,6 +4,10 @@
 
 Farmers list what they will harvest. Kitchens order in the evening at a price fixed for the day. Overnight the team plans the lorry routes, and by 11:30 the next morning the vegetables are collected, weighed twice and delivered. KrishiLink is the website that runs all of it, in English and Kannada.
 
+### [Open the live site: krishilink-1lcc.onrender.com](https://krishilink-1lcc.onrender.com)
+
+Everything on it is sample data. Look around as a buyer (`9876543201`), a farmer (`9876543202`) or a driver (`9876543203`), all with the password `123456`. The free server sleeps when nobody uses it, so the first page can take about a minute.
+
 ![The KrishiLink landing page: a painted lorry drives from the evening order to the morning delivery](docs/images/one-night.webp)
 
 [What it solves](#what-it-solves) · [One night, step by step](#one-night-step-by-step) · [Who uses it](#who-uses-it) · [Built-in checks](#built-in-checks) · [Start it](#start-it-on-your-computer) · [Test it](#test-it) · [How it is built](#how-it-is-built)
@@ -175,7 +179,7 @@ Seven of the ten crops have no real price after April 2026. A free data.gov.in k
 
 ## Show it online for free
 
-`render.yaml` and the `Dockerfile` put the whole platform, with sample data, on [Render](https://render.com)'s free plan.
+`render.yaml` and the `Dockerfile` put the whole platform, with sample data, on [Render](https://render.com)'s free plan. The live site <https://krishilink-1lcc.onrender.com> runs this way. To put up a copy of your own:
 
 1. In the Render dashboard choose **New > Blueprint** and connect this repository.
 2. Type a password of at least 8 characters for `STAFF_PASSWORD`. It opens the admin and hub staff logins. The other sample logins keep the password `123456`, because everything in this copy is invented.
