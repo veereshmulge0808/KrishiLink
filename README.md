@@ -173,6 +173,21 @@ flowchart LR
 
 Seven of the ten crops have no real price after April 2026. A free data.gov.in key fixes this.
 
+## Show it online for free
+
+`render.yaml` and the `Dockerfile` put the whole platform, with sample data, on [Render](https://render.com)'s free plan.
+
+1. In the Render dashboard choose **New > Blueprint** and connect this repository.
+2. Type a password of at least 8 characters for `STAFF_PASSWORD`. It opens the admin and hub staff logins. The other sample logins keep the password `123456`, because everything in this copy is invented.
+3. Choose **Deploy Blueprint** and open the address that Render shows.
+
+The free server sleeps after 15 minutes without visitors and needs about a minute to wake up. **Each time it starts again with fresh sample data**, so it is for showing the platform, not for real orders. To try the same container on your computer:
+
+```bash
+docker build -t krishilink .
+docker run --rm -p 10000:10000 -e SECRET_KEY="$(openssl rand -base64 48)" -e STAFF_PASSWORD=choose-one krishilink
+```
+
 ## Go live
 
 Use PostgreSQL, and copy `services/api/.env.example` to `services/api/.env` with your own secret key. The API refuses to start in production without one. OSRM and OpenStreetMap run public servers that are for light use only, so plan your own or a paid service for real traffic.

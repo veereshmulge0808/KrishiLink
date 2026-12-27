@@ -2,6 +2,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI, Request, status
 from sqlalchemy import text
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import JSONResponse
 from fastapi.exceptions import RequestValidationError
 from app.config import settings
@@ -14,6 +15,7 @@ from app.routers import (
     driver_router, directory_router, transfers_router, events_router
 )
 from app.routers.ml_proxy import router as ml_proxy_router
+from app.website import Website
 
 
 @asynccontextmanager
@@ -107,3 +109,8 @@ def health_check():
     if not db_ok:
         return JSONResponse(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, content=payload)
     return payload
+
+
+if settings.WEB_DIR:  # last, so every API address comes first
+    app.add_middleware(GZipMiddleware, compresslevel=5)
+    app.mount("/", Website(directory=settings.WEB_DIR), name="website")

@@ -1,0 +1,27 @@
+# Only what the Dockerfile copies. Local databases, keys and passwords never go into an image
+*
+!package.json
+!package-lock.json
+!index.html
+!vite.config.ts
+!tsconfig.json
+!tsconfig.node.json
+!tailwind.config.js
+!postcss.config.js
+!public
+!src
+!scripts
+!services
+!krishilink-ml
+**/__pycache__
+**/.pytest_cache
+**/.env*
+**/*.db
+**/*.db-journal
+**/.local-secret-key
+**/*.staff-logins.txt
+services/api/tests
+krishilink-ml/tests
+krishilink-ml/data/live
+krishilink-ml/data/processed
+krishilink-ml/data/raw_synthetic_backup

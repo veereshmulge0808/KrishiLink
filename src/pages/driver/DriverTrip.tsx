@@ -8,7 +8,7 @@ import { LiveMap } from '../../components/map/LiveMap';
 import { StatusStepper } from '../../components/trip/StatusStepper';
 import { StopCard } from '../../components/trip/StopCard';
 import { TripStatusPill } from '../../components/trip/TripStatusPill';
-import { useArriveAtStop, useDriverTrip, useReachedHub, useReturnTrip, useStartTrip } from '../../features/trips/hooks';
+import { useArriveAtStop, useDriverTrip, useOfflineQueue, useReachedHub, useReturnTrip, useStartTrip } from '../../features/trips/hooks';
 import { useTripRoad } from '../../features/tracking/hooks';
 import { useChannel } from '../../lib/realtime/useChannel';
 import { Trip } from '../../types';
@@ -24,6 +24,7 @@ export const DriverTrip: React.FC = () => {
   const arrive = useArriveAtStop();
   const reachedHub = useReachedHub();
   const finish = useReturnTrip();
+  const { pending } = useOfflineQueue();
   const [follow, setFollow] = useState(true);
   const [demoLocation, setDemoLocation] = useState<Trip['current_location']>();
 
@@ -113,6 +114,7 @@ export const DriverTrip: React.FC = () => {
             trip={trip}
             stop={activeStop}
             busy={actions.some((action) => action.isPending)}
+            unsent={pending > 0}
             onStart={() => start.mutate(trip)}
             onArrive={() => activeStop && arrive.mutate({ tripId: trip.id, stopId: activeStop.id })}
             onOpenStop={() => activeStop && openStop(activeStop.id)}

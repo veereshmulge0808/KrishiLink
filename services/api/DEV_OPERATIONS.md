@@ -8,7 +8,7 @@ Without a `.env` file the API runs in development mode on `services/api/krishili
 
 | Variable | Purpose |
 |---|---|
-| `ENVIRONMENT` | `development` or `production`. Production refuses to start without its own `SECRET_KEY` |
+| `ENVIRONMENT` | `development`, `production`, or `sample` for an online copy with invented data only. The last two refuse to start without their own `SECRET_KEY` |
 | `DEBUG` | `false` in production |
 | `SECRET_KEY` | Signs logins, at least 32 characters. Changing it signs everyone out. In development a random one is kept in `.local-secret-key` |
 | `ALLOWED_ORIGINS` | Web addresses that may call the API, separated by commas |
@@ -16,6 +16,8 @@ Without a `.env` file the API runs in development mode on `services/api/krishili
 | `ML_SERVICE_URL` | Address of the forecasting service |
 | `ACCESS_TOKEN_EXPIRE_MINUTES`, `REFRESH_TOKEN_EXPIRE_DAYS` | 120 and 30 by default |
 | `MOCK_OTP` | Login codes without SMS, development only |
+| `WEB_DIR` | Folder of the built website, when the API serves it too. Empty by default |
+| `STAFF_PASSWORD` | Admin and hub staff password in the sample data, at least 8 characters when `ENVIRONMENT` is `sample` |
 
 Business rules such as cut-off times and fees are **not** environment settings. An admin changes them on the Settings screen.
 
@@ -23,7 +25,7 @@ Business rules such as cut-off times and fees are **not** environment settings. 
 
 | Command | Purpose |
 |---|---|
-| `python -m app.seed_local` | Add missing sample data. Works only on a local SQLite database |
+| `python -m app.seed_local` | Add missing sample data. Works only on a SQLite file, in `development` or `sample` |
 | `python -m app.create_admin --phone … --name …` | Create an administrator, or hub staff with `--hub "Hub name"`. Asks for a password of at least 12 characters |
 | `python -m app.create_admin --phone … --new-password` | Replace a forgotten staff password |
 | `python -m uvicorn app.main:app --reload` | API only |
