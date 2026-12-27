@@ -74,6 +74,7 @@ class TripDetail(TripSummary):
     driver: Optional[dict] = None
     current_location: Optional[dict] = None
     hub_receipts: list[dict] = Field(default_factory=list)
+    farmer_wait_minutes: int = 10  # from Settings: how long a driver waits before a farm may be skipped
 
 
 # ─── Admin Assign ─────────────────────────────────────────────────────────────

@@ -810,6 +810,7 @@ type TripRecord = Pick<Trip, 'id' | 'type' | 'status' | 'driver_id' | 'vehicle_i
   destination?: { name: string } | null;
   current_location?: Trip['current_location'] | null;
   hub_receipts?: { kg_hub: number }[];
+  farmer_wait_minutes?: number;
   stops: (Omit<TripStop, 'name' | 'address' | 'eta' | 'expected_kg'> & {
     name: string | null;
     address: string | null;

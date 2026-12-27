@@ -7,8 +7,6 @@ import { KgInput } from '../forms/KgInput';
 import { dialMax, WeighDial } from '../scale/WeighDial';
 import { Button } from '../ui/button';
 
-const WAIT_MINUTES = 10;
-
 interface ReceiptFormProps {
   /** Crops that may be recorded at this stop. Live stops always have exactly one. */
   crops: Crop[];
@@ -16,6 +14,8 @@ interface ReceiptFormProps {
   vehicleCapacityKg?: number;
   loadedKg?: number;
   arrivedAt?: string;
+  /** How long to wait for an absent farmer */
+  waitMinutes?: number;
   saving?: boolean;
   onSubmit: (line: { crop_id: string; kg_received: number; grade: Grade }) => void;
   onSkip: (reason: string) => void;
@@ -23,7 +23,7 @@ interface ReceiptFormProps {
 
 /** The measured weight and grade of one farmer's crop. */
 export const ReceiptForm: React.FC<ReceiptFormProps> = ({
-  crops, expectedKg, vehicleCapacityKg, loadedKg = 0, arrivedAt, saving = false, onSubmit, onSkip,
+  crops, expectedKg, vehicleCapacityKg, loadedKg = 0, arrivedAt, waitMinutes = 10, saving = false, onSubmit, onSkip,
 }) => {
   const { t, i18n } = useTranslation();
   const isKn = i18n.language === 'kn';
@@ -40,7 +40,7 @@ export const ReceiptForm: React.FC<ReceiptFormProps> = ({
     return () => window.clearInterval(timer);
   }, [absentSince]);
 
-  const secondsLeft = absentSince === null ? 0 : Math.max(0, Math.ceil((absentSince + WAIT_MINUTES * 60_000 - now) / 1000));
+  const secondsLeft = absentSince === null ? 0 : Math.max(0, Math.ceil((absentSince + waitMinutes * 60_000 - now) / 1000));
   const total = loadedKg + kg;
   const overloaded = !!vehicleCapacityKg && total > vehicleCapacityKg;
   const changeKg = (value: number) => {
@@ -157,7 +157,7 @@ export const ReceiptForm: React.FC<ReceiptFormProps> = ({
           <div className="p-4 rounded-2xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 space-y-3">
             <p className="flex items-start gap-2 text-amber-900 dark:text-amber-200 font-bold text-sm">
               <AlertTriangle className="h-4 w-4 mt-0.5 shrink-0" />
-              {t('driver.farmerWaitNotice')}
+              {t('driver.farmerWaitNotice', { count: waitMinutes })}
             </p>
             {secondsLeft > 0 && (
               <p className="flex items-center gap-2 text-sm font-bold text-amber-800 dark:text-amber-300">

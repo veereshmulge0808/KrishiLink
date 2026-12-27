@@ -94,6 +94,7 @@ export const DriverStop: React.FC = () => {
             vehicleCapacityKg={trip.vehicle?.capacity_kg}
             loadedKg={trip.total_actual_kg}
             arrivedAt={stop.arrived_at}
+            waitMinutes={trip.farmer_wait_minutes}
             saving={saving}
             onSubmit={savePickup}
             onSkip={skipStop}

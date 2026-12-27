@@ -427,7 +427,9 @@ def test_arrival_needs_the_driver_to_be_there_or_the_team_to_confirm(api, who, s
     trip = response.json()["id"]
     api.post(f"{API}/trips/{trip}/acknowledge", headers=who["driver"])
     assert api.post(f"{API}/trips/{trip}/start", headers=who["driver"]).status_code == 200
+    assert api.put(f"{API}/admin/settings", headers=who["admin"], json={"settings": {"farmer_wait_minutes": 4}}).status_code == 200
     detail = api.get(f"{API}/driver/me/trips/{trip}", headers=who["driver"]).json()
+    assert detail["farmer_wait_minutes"] == 4  # the waiting time of Settings reaches the driver
     arrive = f"{API}/trips/{trip}/stops/{detail['stops'][0]['id']}/arrive"
     near = {"lat": 12.9027, "lng": 77.6}  # about 300 m away
 

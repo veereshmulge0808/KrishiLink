@@ -157,7 +157,7 @@
     "farmerConfirmTap": "The farmer agrees",
     "saveReceipt": "Save weight",
     "farmerUnavailable": "Farmer not there",
-    "farmerWaitNotice": "Please wait at least 10 minutes and attempt 2 phone calls before skipping.",
+    "farmerWaitNotice": "Please wait at least {{count}} minutes and attempt 2 phone calls before skipping.",
     "skipStop": "Skip Stop with Reason",
     "buyerConfirmOtp": "Enter Buyer Delivery OTP",
     "deliveryComplete": "Delivery Handed Over",
