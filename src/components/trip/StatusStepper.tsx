@@ -9,6 +9,8 @@ interface StatusStepperProps {
   /** The next stop that is not finished, if any */
   stop?: TripStop;
   busy?: boolean;
+  /** Records saved on the phone are still on their way to the server */
+  unsent?: boolean;
   onStart: () => void;
   onArrive: () => void;
   onOpenStop: () => void;
@@ -18,7 +20,7 @@ interface StatusStepperProps {
 
 /** One large button with the driver's next step. */
 export const StatusStepper: React.FC<StatusStepperProps> = ({
-  trip, stop, busy = false, onStart, onArrive, onOpenStop, onReachedHub, onReturn,
+  trip, stop, busy = false, unsent = false, onStart, onArrive, onOpenStop, onReachedHub, onReturn,
 }) => {
   const { i18n } = useTranslation();
   const isKn = i18n.language === 'kn';
@@ -61,13 +63,21 @@ export const StatusStepper: React.FC<StatusStepperProps> = ({
     );
   }
 
+  // The server refuses these two until it has every stop
+  const mustWait = unsent && (next.action === onReachedHub || next.action === onReturn);
+
   return (
     <div className="space-y-2">
-      <Button onClick={next.action} disabled={busy} size="xl" className={`w-full text-white font-black ${next.colour}`}>
+      <Button onClick={next.action} disabled={busy || mustWait} size="xl" className={`w-full text-white font-black ${next.colour}`}>
         <next.Icon className="h-6 w-6 mr-2" />
         {next.label}
       </Button>
-      {trip.status === 'AT_HUB' && (
+      {mustWait && (
+        <p className="text-sm text-center text-slate-500">
+          {isKn ? 'ಉಳಿಸಿದ ದಾಖಲೆಗಳನ್ನು ಕಳುಹಿಸಿದ ನಂತರ ಮುಂದುವರಿಯಬಹುದು.' : 'You can go on once your saved records are sent.'}
+        </p>
+      )}
+      {!mustWait && trip.status === 'AT_HUB' && (
         <p className="text-sm text-center text-slate-500">
           {isKn ? 'ಹಬ್ ಸಿಬ್ಬಂದಿ ತೂಕ ದಾಖಲಿಸಿದ ನಂತರ ಮುಗಿಸಬಹುದು.' : 'You can finish after the hub staff record the weight.'}
         </p>
