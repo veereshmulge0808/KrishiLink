@@ -45,7 +45,7 @@ export const LandingPage: React.FC = () => {
   const name = ([en, kn]: string[]) => (isKn ? kn : en);
   const [row, landed] = useSeen<HTMLUListElement>(0.6);
   const [sign, signSeen] = useSeen<HTMLHeadingElement>(1);
-  const why = isKn ? 'ಕೃಷಿಲಿಂಕ್ ಏಕೆ?' : 'Why KrishiLink?';
+  const why = isKn ? 'KrishiLink ಏಕೆ?' : 'Why KrishiLink?';
 
   const header = (
     <header className="mx-auto flex w-full max-w-[112rem] items-center justify-between gap-2 px-4 py-4 sm:px-8">

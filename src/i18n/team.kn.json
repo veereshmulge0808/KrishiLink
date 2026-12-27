@@ -76,7 +76,7 @@
   "An unexpected error occurred while loading data. Please try again.": "ಮಾಹಿತಿ ತೆರೆಯುವಾಗ ತೊಂದರೆ ಆಯಿತು. ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.",
   "Could not save": "ಉಳಿಸಲು ಆಗಲಿಲ್ಲ",
   "The request timed out. Please check your connection and try again.": "ಉತ್ತರ ಬರಲು ತುಂಬಾ ಸಮಯ ಆಯಿತು. ನೆಟ್‌ವರ್ಕ್ ನೋಡಿ ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.",
-  "KrishiLink cannot be reached. Check your network and try again.": "ಕೃಷಿಲಿಂಕ್ ಸಂಪರ್ಕ ಸಿಗುತ್ತಿಲ್ಲ. ನೆಟ್‌ವರ್ಕ್ ನೋಡಿ ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.",
+  "KrishiLink cannot be reached. Check your network and try again.": "KrishiLink ಸಂಪರ್ಕ ಸಿಗುತ್ತಿಲ್ಲ. ನೆಟ್‌ವರ್ಕ್ ನೋಡಿ ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.",
   "Weight in kg": "ತೂಕ, kg ನಲ್ಲಿ",
   "Clear input": "ಅಳಿಸಿ",
   "Backspace": "ಒಂದು ಅಂಕಿ ಅಳಿಸಿ",

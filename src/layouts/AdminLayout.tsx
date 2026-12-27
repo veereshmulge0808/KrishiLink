@@ -16,7 +16,7 @@ import { ChangePassword } from '../components/admin/ChangePassword';
 import { RoadMenu } from '../components/admin/RoadMenu';
 import { useAlerts } from '../features/pricing/hooks';
 import { updateMyName } from '../lib/api';
-import { APP_NAME, APP_NAME_KN } from '../lib/constants';
+import { APP_NAME } from '../lib/constants';
 import { API_DEMO_MODE } from '../lib/api/client';
 import { useAuthStore } from '../stores/authStore';
 import { useUiStore } from '../stores/uiStore';
@@ -87,7 +87,7 @@ export const AdminLayout: React.FC = () => {
   };
 
   // The lorry of the logo is the one on the road
-  const name = (shown: boolean, size = 'text-3xl') => <p className={`relative h-[72px] pl-[84px] pt-5 leading-none ${size}`}>{shown && <span className="lettered [text-shadow:0_2px_6px_#000]">{i18n.language === 'kn' ? APP_NAME_KN : APP_NAME}</span>}</p>;
+  const name = (shown: boolean, size = 'text-3xl') => <p className={`relative h-[72px] pl-[84px] pt-5 leading-none ${size}`}>{shown && <span className="lettered [text-shadow:0_2px_6px_#000]">{APP_NAME}</span>}</p>;
 
   const today = new Intl.DateTimeFormat(i18n.language === 'kn' ? 'kn-IN' : 'en-IN', { timeZone: 'Asia/Kolkata', weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' }).format(new Date());
   const initials = (user?.name ?? 'A').split(' ').filter(Boolean).slice(0, 2).map((word) => word[0].toUpperCase()).join('');

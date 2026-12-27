@@ -1,5 +1,5 @@
+/** The company name stays the same in every language */
 export const APP_NAME = 'KrishiLink';
-export const APP_NAME_KN = 'ಕೃಷಿಲಿಂಕ್';
 export const APP_TAGLINE = 'Karnataka Farm-to-Buyer Fresh Logistics Network';
 
 export const STOCK_STATUS = {
