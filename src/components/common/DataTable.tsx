@@ -1,5 +1,5 @@
 import React, { useState, useMemo } from 'react';
-import { Download, Search, ChevronLeft, ChevronRight, ArrowUpDown } from 'lucide-react';
+import { ArrowDown, ArrowUp, ArrowUpDown, ChevronLeft, ChevronRight, Download, Search } from 'lucide-react';
 import { useSay } from '../../i18n/say';
 import { Button } from '../ui/button';
 import { TableSkeleton } from './Skeletons';
@@ -40,7 +40,7 @@ export function DataTable<T extends Record<string, any>>({
   const [search, setSearch] = useState('');
   const [sortKey, setSortKey] = useState<keyof T | null>(null);
   const [sortOrder, setSortOrder] = useState<'asc' | 'desc'>('asc');
-  const [currentPage, setCurrentPage] = useState(1);
+  const [page, setPage] = useState(1);
 
   // Filter
   const filteredData = useMemo(() => {
@@ -63,6 +63,7 @@ export function DataTable<T extends Record<string, any>>({
 
   // Paginate
   const totalPages = Math.ceil(sortedData.length / pageSize) || 1;
+  const currentPage = Math.min(page, totalPages); // the list can become shorter than the page that is open
   const paginatedData = useMemo(() => {
     const start = (currentPage - 1) * pageSize;
     return sortedData.slice(start, start + pageSize);
@@ -79,7 +80,6 @@ export function DataTable<T extends Record<string, any>>({
   };
 
   const handleExportCsv = () => {
-    if (sortedData.length === 0) return;
     const exported = columns.filter((c) => c.accessorKey);
     // A leading quote stops spreadsheets from running typed-in text as a formula
     const quote = (value: unknown) => `"${String(value ?? '').replace(/^(?=[=+\-@\t\r])(?![+-]?[\d.]+$)/, "'").replace(/"/g, '""')}"`;
@@ -109,7 +109,7 @@ export function DataTable<T extends Record<string, any>>({
               value={search}
               onChange={(e) => {
                 setSearch(e.target.value);
-                setCurrentPage(1);
+                setPage(1);
               }}
               placeholder={searchPlaceholder ?? say('Search...')}
               className="w-full rounded-xl border border-slate-200 bg-white pl-9 pr-4 py-2 text-sm text-slate-900 outline-none focus:border-primary dark:border-slate-800 dark:bg-slate-900 dark:text-white"
@@ -121,6 +121,7 @@ export function DataTable<T extends Record<string, any>>({
           size="sm"
           variant="outline"
           onClick={handleExportCsv}
+          disabled={sortedData.length === 0}
           className="ml-auto text-xs font-bold flex items-center gap-1.5"
         >
           <Download className="h-3.5 w-3.5 text-slate-600 dark:text-slate-300" />
@@ -136,18 +137,19 @@ export function DataTable<T extends Record<string, any>>({
           <table className="w-full text-left border-collapse text-sm max-md:block">
             <thead className="max-md:block">
               <tr className="max-md:flex max-md:flex-wrap max-md:gap-x-1 max-md:px-1.5 border-b border-slate-200 bg-slate-50/80 text-xs font-bold text-slate-500 dark:border-slate-800 dark:bg-slate-800/80 dark:text-slate-400">
-                {columns.map((col, idx) => (
-                  <th
-                    key={idx}
-                    className={`select-none p-3.5 max-lg:px-2 max-md:p-2.5 ${col.sortable ? 'cursor-pointer' : 'max-md:hidden'}`}
-                    onClick={() => col.sortable && handleSort(col.accessorKey)}
-                  >
-                    <div className="flex items-center gap-1">
-                      <span>{col.header}</span>
-                      {col.sortable && <ArrowUpDown className="h-3 w-3 text-slate-400" />}
-                    </div>
-                  </th>
-                ))}
+                {columns.map((col, idx) => {
+                  if (!col.sortable) return <th key={idx} className="p-3.5 max-lg:px-2 max-md:hidden">{col.header}</th>;
+                  const sorted = sortKey === col.accessorKey;
+                  const Arrow = !sorted ? ArrowUpDown : sortOrder === 'asc' ? ArrowUp : ArrowDown;
+                  return (
+                    <th key={idx} aria-sort={!sorted ? 'none' : sortOrder === 'asc' ? 'ascending' : 'descending'} className="p-0">
+                      <button type="button" onClick={() => handleSort(col.accessorKey)} className={`flex w-full items-center gap-1 p-3.5 text-left max-lg:px-2 max-md:p-2.5 hover:text-slate-900 dark:hover:text-white ${sorted ? 'text-slate-900 dark:text-white' : ''}`}>
+                        {col.header}
+                        <Arrow className={`h-3 w-3 shrink-0 ${sorted ? '' : 'text-slate-400'}`} />
+                      </button>
+                    </th>
+                  );
+                })}
               </tr>
             </thead>
             <tbody className="max-md:block divide-y divide-slate-100 dark:divide-slate-800">
@@ -177,7 +179,8 @@ export function DataTable<T extends Record<string, any>>({
                 size="sm"
                 variant="outline"
                 disabled={currentPage === 1}
-                onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
+                onClick={() => setPage(currentPage - 1)}
+                aria-label={say('Previous page')}
                 className="h-8 w-8 p-0"
               >
                 <ChevronLeft className="h-4 w-4" />
@@ -189,7 +192,8 @@ export function DataTable<T extends Record<string, any>>({
                 size="sm"
                 variant="outline"
                 disabled={currentPage >= totalPages}
-                onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
+                onClick={() => setPage(currentPage + 1)}
+                aria-label={say('Next page')}
                 className="h-8 w-8 p-0"
               >
                 <ChevronRight className="h-4 w-4" />

@@ -600,6 +600,10 @@
   "Orders already placed pay {price} per kg on average. At this price we lose {amount} on them.": "ಈಗಾಗಲೇ ಬಂದ ಆರ್ಡರ್‌ಗಳ ಸರಾಸರಿ ಬೆಲೆ ಕೆಜಿಗೆ {price}. ಈ ಬೆಲೆಗೆ ಅವುಗಳಲ್ಲಿ ನಮಗೆ {amount} ನಷ್ಟ.",
   "Orders already placed pay {price} per kg on average. At this price we gain {amount} on them.": "ಈಗಾಗಲೇ ಬಂದ ಆರ್ಡರ್‌ಗಳ ಸರಾಸರಿ ಬೆಲೆ ಕೆಜಿಗೆ {price}. ಈ ಬೆಲೆಗೆ ಅವುಗಳಲ್ಲಿ ನಮಗೆ {amount} ಲಾಭ.",
   "Could not load the hubs": "ಹಬ್‌ಗಳು ಸಿಗಲಿಲ್ಲ",
+  "Could not load this hub": "ಈ ಹಬ್ ಸಿಗಲಿಲ್ಲ",
   "Could not load the transfers": "ವರ್ಗಾವಣೆಗಳು ಸಿಗಲಿಲ್ಲ",
-  "No other hub has enough of this crop right now.": "ಈಗ ಬೇರೆ ಯಾವ ಹಬ್‌ನಲ್ಲೂ ಈ ಬೆಳೆ ಸಾಕಷ್ಟಿಲ್ಲ."
+  "Could not load the trips": "ಟ್ರಿಪ್‌ಗಳು ಸಿಗಲಿಲ್ಲ",
+  "No other hub has enough of this crop right now.": "ಈಗ ಬೇರೆ ಯಾವ ಹಬ್‌ನಲ್ಲೂ ಈ ಬೆಳೆ ಸಾಕಷ್ಟಿಲ್ಲ.",
+  "Previous page": "ಹಿಂದಿನ ಪುಟ",
+  "Next page": "ಮುಂದಿನ ಪುಟ"
 }

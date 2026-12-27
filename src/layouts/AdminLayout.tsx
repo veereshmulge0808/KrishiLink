@@ -123,7 +123,7 @@ export const AdminLayout: React.FC = () => {
           <div className="flex items-center gap-2">
             <LanguageSwitch className="!border-slate-300 !bg-transparent !text-ink hover:!bg-slate-100 dark:!border-slate-700 dark:!text-white dark:hover:!bg-slate-800" />
             {!isHubStaff && (
-              <button type="button" onClick={() => navigate('/admin')} aria-label={say('{n} alerts', { n: alerts.length })} className={iconButton}>
+              <button type="button" onClick={() => navigate('/admin#alerts')} aria-label={say('{n} alerts', { n: alerts.length })} className={iconButton}>
                 <Bell className="h-4 w-4" />
                 {alerts.length > 0 && (
                   <span className="absolute -top-1 -right-1 h-5 min-w-[20px] px-1 rounded-full bg-red-600 text-xs font-bold text-white flex items-center justify-center">{alerts.length}</span>

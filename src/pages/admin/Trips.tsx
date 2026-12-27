@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { useSay } from '../../i18n/say';
 import { useAdminTrips } from '../../features/trips/hooks';
 import { DataTable, Column } from '../../components/common/DataTable';
+import { ErrorState } from '../../components/common/ErrorState';
 import { TripStatusPill } from '../../components/trip/TripStatusPill';
 import { formatDate } from '../../lib/format';
 import { Trip } from '../../types';
@@ -12,7 +13,7 @@ import { ArrowRight } from 'lucide-react';
 export const Trips: React.FC = () => {
   const say = useSay();
   const navigate = useNavigate();
-  const { data: trips = [], isLoading } = useAdminTrips();
+  const { data: trips = [], isLoading, error, refetch } = useAdminTrips();
 
   const columns: Column<Trip>[] = [
     {
@@ -93,6 +94,8 @@ export const Trips: React.FC = () => {
       ),
     },
   ];
+
+  if (error && trips.length === 0) return <ErrorState title={say('Could not load the trips')} message={error.message} onRetry={() => refetch()} />;
 
   return (
     <div className="space-y-6">
