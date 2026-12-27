@@ -26,6 +26,7 @@ from app.schemas.trip import (
     DutyUpdate, LocationPingIn,
 )
 from app.services import route_line, trip_service
+from app.services.settings_service import get_setting
 
 router = APIRouter(tags=["Dispatch & Driver"])
 
@@ -404,6 +405,7 @@ def trip_detail(trip) -> TripDetail:
              "kg_hub": float(row.kg_hub), "reject_kg": float(row.reject_kg or 0)}
             for row in object_session(trip).query(HubReceipt).filter_by(trip_id=trip.id)
         ],
+        farmer_wait_minutes=round(get_setting(object_session(trip), "farmer_wait_minutes")),
     )
 
 

@@ -4,14 +4,14 @@ from app.database import get_db
 from app.config import settings
 from app.schemas.auth import (
     OtpRequest, OtpRequestResponse, OtpVerify,
-    RefreshTokenRequest, TokenResponse, UserResponse, UserUpdate, PasswordLogin, PasswordRegistration
+    RefreshTokenRequest, TokenResponse, UserResponse, UserUpdate, PasswordChange, PasswordLogin, PasswordRegistration
 )
 from app.services.auth_service import request_otp, verify_otp, refresh_user_token
 from app.core.dependencies import get_current_user
 from app.models.user import PasswordCredential, User
-from app.services.password_service import login_with_password, register_password_account
+from app.services.password_service import change_password, login_with_password, register_password_account
 from app.models.enums import UserRole
-from app.core.security import create_access_token, create_refresh_token
+from app.core.security import issue_tokens
 from pydantic import BaseModel
 from pathlib import Path
 from sqlalchemy.engine import make_url
@@ -21,9 +21,10 @@ legacy_auth_router = APIRouter(tags=["Auth"])
 
 
 def password_session(user: User, email: str | None) -> TokenResponse:
+    access_token, refresh_token = issue_tokens(user)
     return TokenResponse(
-        access_token=create_access_token(user.id, user.role),
-        refresh_token=create_refresh_token(user.id, user.role),
+        access_token=access_token,
+        refresh_token=refresh_token,
         user=UserResponse.model_validate(user).model_copy(update={"email": email}),
     )
 
@@ -65,9 +66,10 @@ def api_demo_login(data: DemoLoginIn, db: Session = Depends(get_db)):
     user = db.query(User).filter(User.phone == phone, User.role == data.role, User.is_active.is_(True)).first()
     if user is None:
         raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail="Demo accounts are not seeded")
+    access_token, refresh_token = issue_tokens(user)
     return {
-        "access_token": create_access_token(user_id=user.id, role=user.role),
-        "refresh_token": create_refresh_token(user_id=user.id, role=user.role),
+        "access_token": access_token,
+        "refresh_token": refresh_token,
         "token_type": "bearer",
         "user": {"id": str(user.id), "phone": user.phone, "role": user.role.value, "name": user.name, "language": user.language, "is_active": user.is_active},
         "demo_mode": True,
@@ -131,3 +133,9 @@ def api_update_me(data: UserUpdate, current_user: User = Depends(get_current_use
     db.commit()
     db.refresh(current_user)
     return current_user
+
+
+@router.post("/me/password", response_model=TokenResponse)
+def api_change_password(data: PasswordChange, current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    email = change_password(db, current_user, data.current_password.get_secret_value(), data.new_password.get_secret_value())
+    return password_session(current_user, email)

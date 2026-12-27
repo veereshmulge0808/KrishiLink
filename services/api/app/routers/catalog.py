@@ -21,6 +21,8 @@ from app.schemas.crop import (
     CropResponse,
     CropCatalogItem,
     CropCatalogResponse,
+    ClosingTimesResponse,
+    FeesResponse,
     TodayPricesResponse,
     MarketplaceListingItem,
     MarketplaceListingsResponse,
@@ -30,6 +32,7 @@ from app.core.dependencies import require_roles
 from app.core.exceptions import NotFoundException, ConflictException
 from app.services.events import publish_marketplace_event
 from app.services.pricing_service import publish_prices, quoted_prices, suggest_price
+from app.services.settings_service import fee_steps, get_settings
 
 router = APIRouter(prefix="", tags=["Catalog & Prices"])
 
@@ -383,6 +386,20 @@ def get_crop_detail(id: uuid.UUID, db: Session = Depends(get_db)):
     if not crop:
         raise NotFoundException("Crop", id)
     return crop
+
+
+@router.get("/fees", response_model=FeesResponse)
+def get_fees(db: Session = Depends(get_db)):
+    """Who pays what, for the landing page and the basket. Public, like the prices."""
+    rules = get_settings(db)
+    return {"steps": fee_steps(db), "farmer_share_pct": 100 - rules["commission_pct"] - rules["logistics_share_pct"]}
+
+
+@router.get("/closing-times", response_model=ClosingTimesResponse)
+def get_closing_times(db: Session = Depends(get_db)):
+    """The hours the team set, so that every page shows the ones the server keeps to. Public, like the fees."""
+    rules = get_settings(db)
+    return {"listing": rules["listing_cutoff_time"], "order": rules["order_cutoff_time"]}
 
 
 @router.get("/prices/today", response_model=TodayPricesResponse)

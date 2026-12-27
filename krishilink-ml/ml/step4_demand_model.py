@@ -17,8 +17,8 @@ from ml.config import (
     ARTIFACTS_DIR,
     CALIBRATION_COVERAGE,
     CROPS,
-    DEFAULT_HOURLY_CUMULATIVE_PROFILE,
     DEMAND_CURVE_HOURS_IST,
+    HOURLY_CUMULATIVE_PROFILE,
     HUBS,
     MIN_DEMAND_HISTORY_DAYS,
     MIN_ORDER_DAYS_FOR_ML,
@@ -131,6 +131,7 @@ def train_demand_model(
         "baseline_spread": _baseline_spread(feats) if len(feats) else (0.7, 1.3),
         "history_days": {(str(h), str(c)): int(n) for (h, c), n in history.items()},
         "orders_source": orders_source,
+        "trained_through": str(orders["delivery_date"].max().date()),
         "trained_at": now.isoformat(),
     }
 
@@ -193,7 +194,7 @@ def predict_demand_and_curves(
     artifact: Optional[Dict[str, Any]] = None,
 ) -> Tuple[List[DemandForecastRecord], List[DemandCurvePoint]]:
     """
-    Per-(hub, crop) forecasts plus 04:00-10:00 IST cumulative hub curves whose final value
+    Per-(hub, crop) forecasts plus cumulative hub curves over the delivery hours, whose final value
     equals the sum of the hub's crop forecasts.
     """
     art = artifact or joblib.load(DEMAND_ARTIFACT_PATH)
@@ -235,7 +236,7 @@ def predict_demand_and_curves(
         hub_rows = [f for f in forecasts if f.hub_id == hub_id and not f.is_cold_start]
         totals = [sum(getattr(r, q) for r in hub_rows) for q in ("q10_kg", "q50_kg", "q90_kg")]
         for hour in DEMAND_CURVE_HOURS_IST:
-            q10, q50, q90 = (round(t * DEFAULT_HOURLY_CUMULATIVE_PROFILE[hour], 2) for t in totals)
+            q10, q50, q90 = (round(t * HOURLY_CUMULATIVE_PROFILE[hour], 2) for t in totals)
             curve_points.append(
                 DemandCurvePoint(hub_id=hub_id, delivery_date=delivery_date, hour_ist=hour, q10_kg=q10, q50_kg=q50, q90_kg=q90)
             )

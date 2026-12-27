@@ -23,6 +23,7 @@ from app.models.enums import (
 )
 from app.models.user import PasswordCredential
 from app.services.password_service import hash_password
+from app.services.settings_service import fee_rate
 
 LOCAL_PASSWORD = "123456"
 FORECASTS = Path(__file__).resolve().parents[3] / "krishilink-ml/artifacts/published/latest/price_bands.json"
@@ -33,6 +34,10 @@ HUBS = [
     ("Chikkaballapur Village Hub", HubType.VILLAGE, 13.4355, 77.7315, "Chikkaballapur", 6000),
     ("HSR Layout City Hub", HubType.CITY, 12.9116, 77.6389, "HSR Layout, Bengaluru", 4000),
     ("Whitefield City Hub", HubType.CITY, 12.9698, 77.7500, "Whitefield, Bengaluru", 4000),
+    ("Doddaballapur Village Hub", HubType.VILLAGE, 13.2957, 77.5364, "Doddaballapur", 6000),
+    ("Hoskote Village Hub", HubType.VILLAGE, 13.0707, 77.7982, "Hoskote", 6000),
+    ("Jayanagar City Hub", HubType.CITY, 12.9250, 77.5938, "Jayanagar, Bengaluru", 4000),
+    ("Malleshwaram City Hub", HubType.CITY, 13.0031, 77.5700, "Malleshwaram, Bengaluru", 4000),
 ]
 # slug, English, Kannada, category, organic, shelf life (h), usual low and high price (Rs per kg)
 CROPS = [
@@ -54,7 +59,12 @@ FARMERS = [
     ("+919876543211", "Muniyappa K", "Sugatur", "Kolar", 13.1755, 78.1512, 1),
     ("+919876543212", "Narayanappa", "Narasapura", "Kolar", 13.1395, 78.0052, 1),
     ("+919876543213", "Lakshmamma", "Nandi", "Chikkaballapur", 13.3873, 77.6990, 2),
+    ("+919876543214", "Venkatesh Murthy", "Tubagere", "Doddaballapur", 13.3738, 77.5702, 5),
+    ("+919876543215", "Gowramma", "Rajaghatta", "Doddaballapur", 13.3253, 77.5918, 5),
+    ("+919876543216", "Syed Rafiq", "Jadigenahalli", "Hoskote", 13.0510, 77.8526, 6),
+    ("+919876543217", "Chennamma", "Lakkondahalli", "Hoskote", 13.1081, 77.7763, 6),
 ]
+DISTRICTS = {"Doddaballapur": "Bengaluru Rural", "Hoskote": "Bengaluru Rural"}  # the others are named like their taluk
 BUYERS = [
     ("+919876543201", "Kiran Kumar", "HSR Tiffin Room", "restaurant", "14th Main, HSR Layout, Bengaluru", 12.9116, 77.6389, 3),
     ("+919876543231", "Divya S", "Whitefield Student Mess", "hostel", "Hope Farm Junction, Whitefield, Bengaluru", 12.9840, 77.7517, 4),
@@ -103,10 +113,12 @@ def seed() -> None:
     secret = hash_password(LOCAL_PASSWORD)
 
     with SessionLocal.begin() as db:
+        # Only a new database gets every place. One that is in use keeps the hubs and farmers it has.
+        known = set(db.scalars(select(Hub.name)))
         hubs = [
             _get_or_add(db, Hub, {"name": name}, type=kind, location={"lat": lat, "lng": lng}, address=address,
                         capacity_kg=capacity, active=True)
-            for name, kind, lat, lng, address, capacity in HUBS
+            for name, kind, lat, lng, address, capacity in HUBS if not known or name in known
         ]
         for hub in hubs[1:]:
             hub.parent_hub_id = hub.parent_hub_id or hubs[0].id
@@ -121,8 +133,10 @@ def seed() -> None:
 
         farmers = []
         for phone, name, village, taluk, lat, lng, hub in FARMERS:
+            if hub >= len(hubs):
+                continue
             user = _account(db, phone, name, UserRole.FARMER, secret)
-            _get_or_add(db, Farmer, {"user_id": user.id}, village=village, taluk=taluk, district=taluk, approved=True,
+            _get_or_add(db, Farmer, {"user_id": user.id}, village=village, taluk=taluk, district=DISTRICTS.get(taluk, taluk), approved=True,
                         location={"lat": lat, "lng": lng}, nearest_hub_id=hubs[hub].id, default_min_kg=20)
             farmers.append(user)
         buyers = []
@@ -147,7 +161,8 @@ def seed() -> None:
                 db.add(StockLedger(hub_id=hubs[0].id, crop_id=crop.id, delta_kg=300, reason=LedgerReason.ADJUSTMENT,
                                    ref_type="opening_stock", created_by=admin.id))
 
-        for user, slug, kg in zip(farmers, ("tomato", "french-beans", "cabbage", "carrot"), (180, 60, 240, 15)):
+        for user, slug, kg in zip(farmers, ("tomato", "french-beans", "cabbage", "carrot", "capsicum", "brinjal", "green-chilli", "coriander"),
+                                  (180, 60, 240, 15, 90, 70, 40, 30)):
             find = {"farmer_id": user.id, "crop_id": crops[slug].id, "listing_date": tomorrow}
             ready = datetime.combine(tomorrow, time(5), tzinfo=IST).astimezone(timezone.utc)
             _get_or_add(db, FarmerListing, find, est_kg=kg, ready_by=ready, min_kg_applied=20,
@@ -162,7 +177,7 @@ def seed() -> None:
                           price_per_kg_locked=round(float(db.get(PublishedPrice, (tomorrow, crops[slug].id)).reference) * 100))
                 for slug, kg in lines.items()
             ]
-            subtotal, fee = sum(round(i.price_per_kg_locked * i.qty_kg) for i in items), sum(lines.values()) * 150
+            subtotal, fee = sum(round(i.price_per_kg_locked * i.qty_kg) for i in items), sum(lines.values()) * fee_rate(db, sum(lines.values()))
             order = Order(buyer_id=user.id, delivery_hub_id=buyer.delivery_hub_id, delivery_date=tomorrow,
                           slot_start=time(8, 30), slot_end=time(11, 30), status=OrderStatus.PLACED, subtotal=subtotal,
                           delivery_fee=fee, total=subtotal + fee, payment_mode=PaymentMode.PREPAID,

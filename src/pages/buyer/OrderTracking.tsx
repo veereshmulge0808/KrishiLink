@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { ArrowLeft, Truck } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import { useSay } from '../../i18n/say';
 import { CallButton } from '../../components/call/CallButton';
 import { ErrorState } from '../../components/common/ErrorState';
 import { Notice } from '../../components/common/Notice';
@@ -14,6 +15,7 @@ import { clockText, hourInKarnataka } from '../../components/road/sky';
 import { Button } from '../../components/ui/button';
 import { useCancelOrder, useDeliveryCode, useOrders } from '../../features/orders/hooks';
 import { useOrderTracking, useTripRoad } from '../../features/tracking/hooks';
+import { feeSum } from '../../lib/fees';
 import { formatDate, formatPaiseToRupees } from '../../lib/format';
 import { lineTotals, orderStatusText, slotLabel } from '../../lib/orderText';
 import { useChannel } from '../../lib/realtime/useChannel';
@@ -31,6 +33,7 @@ export const OrderTracking: React.FC = () => {
   const navigate = useNavigate();
   const { t, i18n } = useTranslation();
   const isKn = i18n.language === 'kn';
+  const say = useSay();
 
   const orders = useOrders();
   const { data: tracking, isLoading, error, refetch } = useOrderTracking(id);
@@ -59,7 +62,7 @@ export const OrderTracking: React.FC = () => {
   if (!order || !tracking) {
     return (
       <div>
-        <ErrorState title="Could not open this order" message={(error ?? orders.error)?.message ?? ''} onRetry={() => { void refetch(); void orders.refetch(); }} />
+        <ErrorState title={say('Could not open this order')} message={(error ?? orders.error)?.message ?? ''} onRetry={() => { void refetch(); void orders.refetch(); }} />
       </div>
     );
   }
@@ -87,7 +90,7 @@ export const OrderTracking: React.FC = () => {
   const card = 'p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800';
 
   return (
-    <div className="w-full max-w-6xl mx-auto flex flex-col gap-4">
+    <div className="flex flex-col gap-4">
       <button type="button" onClick={() => navigate('/buyer/orders')} className="self-start min-h-[44px] flex items-center gap-1.5 text-sm font-bold text-slate-600 dark:text-slate-300">
         <ArrowLeft className="h-4 w-4" />
         {t('buyer.ordersTitle')}
@@ -100,7 +103,7 @@ export const OrderTracking: React.FC = () => {
             km={kmLeft}
             city={status === 'DELIVERED' || (kmLeft != null && kmLeft < 12) ? 1 : 0}
             hour={status === 'DELIVERED' ? 8.5 : undefined}
-            className="h-44 sm:h-56"
+            className="h-44 sm:h-56 2xl:h-72"
           />
         )}
         <div className="border-t-8 border-trim p-5">
@@ -110,7 +113,7 @@ export const OrderTracking: React.FC = () => {
               <p className="mt-1 text-blue-100">
                 {onTheWay && kmLeft != null
                   ? <><Odometer className="text-xl font-bold text-white">{kmLeft.toFixed(kmLeft < 10 ? 1 : 0)}</Odometer> {isKn ? 'ಕಿ.ಮೀ. ದೂರದಲ್ಲಿದೆ' : 'km to go by road'}</>
-                  : `Order #${order.id.slice(0, 8)}`}
+                  : say('Order #{id}', { id: order.id.slice(0, 8) })}
               </p>
             </div>
             {!onTheWay && status !== 'DELIVERED' && <StatusBadge status={text.label} variant={text.tone} />}
@@ -136,7 +139,7 @@ export const OrderTracking: React.FC = () => {
         </div>
       </section>
 
-      <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_380px] lg:items-start">
+      <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_380px] 2xl:grid-cols-[minmax(0,1fr)_480px] lg:items-start">
         <div className="space-y-4">
           {onTheWay && (vehicle || destination) && (
             <div className="rounded-2xl overflow-hidden border border-slate-200 dark:border-slate-800">
@@ -144,19 +147,19 @@ export const OrderTracking: React.FC = () => {
                 center={(vehicle || destination)!}
                 zoom={13}
                 vehicles={vehicle ? [{ id: 'delivery', name: tracking.driver?.name, location: vehicle, speed_kmh: vehicle.speed_kmh, eta_minutes: eta ?? undefined }] : []}
-                stops={destination ? [{ id: 'destination', type: 'DELIVERY', name: 'Your address', location: destination, status: 'EN_ROUTE' }] : []}
+                stops={destination ? [{ id: 'destination', type: 'DELIVERY', name: say('Your address'), location: destination, status: 'EN_ROUTE' }] : []}
                 routePolyline={road}
                 routeIsRoad={isRoad}
                 followVehicle
                 className="h-80 sm:h-[440px] w-full"
               />
-              {!vehicle && <p className="p-3 text-sm text-slate-500">The vehicle's position has not arrived yet.</p>}
-              {road && !isRoad && <p className="p-3 text-sm text-slate-500">The road service did not answer, so the dotted line is only the direction.</p>}
+              {!vehicle && <p className="p-3 text-sm text-slate-500">{say("The vehicle's position has not arrived yet.")}</p>}
+              {road && !isRoad && <p className="p-3 text-sm text-slate-500">{say('The road service did not answer, so the dotted line is only the direction.')}</p>}
             </div>
           )}
 
           <section className={card}>
-            <h3 className="font-black mb-2">Produce</h3>
+            <h3 className="font-black mb-2">{say('Produce')}</h3>
             <ul className="divide-y divide-slate-100 dark:divide-slate-800 text-sm">
               {order.items.map((item) => {
                 const line = lineTotals(item, status);
@@ -166,8 +169,8 @@ export const OrderTracking: React.FC = () => {
                       <span className="font-bold block">{(isKn ? item.crop?.name_kn : item.crop?.name_en) ?? item.crop_name}</span>
                       <span className="text-slate-500">
                         {line.kg} kg × {formatPaiseToRupees(line.price)}
-                        {line.kg !== item.qty_kg && ` · ordered ${item.qty_kg} kg`}
-                        {item.rejected_kg ? ` · returned ${item.rejected_kg} kg` : ''}
+                        {line.kg !== item.qty_kg && ` · ${say('ordered {kg} kg', { kg: item.qty_kg })}`}
+                        {item.rejected_kg ? ` · ${say('returned {kg} kg', { kg: item.rejected_kg })}` : ''}
                       </span>
                     </span>
                     <span className="font-bold">{formatPaiseToRupees(line.total)}</span>
@@ -177,11 +180,14 @@ export const OrderTracking: React.FC = () => {
             </ul>
             <div className="pt-3 mt-1 border-t border-slate-200 dark:border-slate-700 text-sm space-y-1">
               {order.delivery_fee !== undefined && (
-                <p className="flex justify-between"><span>Delivery</span><span className="font-bold">{formatPaiseToRupees(order.delivery_fee)}</span></p>
+                <p className="flex justify-between gap-3">
+                  <span>{say('Service and delivery')} <span className="text-slate-500">{feeSum(order.items.reduce((sum, item) => sum + lineTotals(item, order.status).kg, 0), order.delivery_fee)}</span></span>
+                  <span className="font-bold">{formatPaiseToRupees(order.delivery_fee)}</span>
+                </p>
               )}
-              <p className="flex justify-between text-base font-black"><span>Total</span><span>{formatPaiseToRupees(order.total)}</span></p>
+              <p className="flex justify-between text-base font-black"><span>{say('Total')}</span><span>{formatPaiseToRupees(order.total)}</span></p>
             </div>
-            <p className="text-sm text-slate-500 mt-3">{status === 'DELIVERED' ? 'Delivered to' : 'Goes to'} {order.address}</p>
+            <p className="text-sm text-slate-500 mt-3">{say(status === 'DELIVERED' ? 'Delivered to {address}' : 'Goes to {address}', { address: order.address })}</p>
           </section>
         </div>
 
@@ -197,22 +203,22 @@ export const OrderTracking: React.FC = () => {
                   <p className="text-sm text-slate-500">{tracking.driver.vehicle_no}</p>
                 </div>
               </div>
-              <CallButton name={tracking.driver.name} phone={tracking.driver.phone} label="Call driver" className="w-full" />
+              <CallButton name={tracking.driver.name} phone={tracking.driver.phone} label={say('Call driver')} className="w-full" />
             </section>
           )}
 
           {showCode && (
             <section className="space-y-3 rounded-2xl bg-sign-400 p-5 text-center text-ink">
-              <h3 className="font-bold">Delivery code</h3>
+              <h3 className="font-bold">{say('Delivery code')}</h3>
               {deliveryCode ? (
                 <>
                   <p className="text-5xl font-bold tracking-[0.2em] font-mono">{deliveryCode}</p>
-                  <button type="button" onClick={() => code.mutate(id)} disabled={code.isPending} className="min-h-[44px] text-sm font-bold underline underline-offset-4">Code not working? Get a new one</button>
+                  <button type="button" onClick={() => code.mutate(id)} disabled={code.isPending} className="min-h-[44px] text-sm font-bold underline underline-offset-4">{say('Code not working? Get a new one')}</button>
                 </>
               ) : (
-                <Button variant="outline" onClick={() => code.mutate(id)} disabled={code.isPending} className="w-full h-12 border-ink bg-white">Show my code</Button>
+                <Button variant="outline" onClick={() => code.mutate(id)} disabled={code.isPending} className="w-full h-12 border-ink bg-white">{say('Show my code')}</Button>
               )}
-              <p className="text-sm">Give this code to the driver only after you have checked and weighed the produce.</p>
+              <p className="text-sm">{say('Give this code to the driver only after you have checked and weighed the produce.')}</p>
               {code.error && <Notice tone="error">{code.error.message}</Notice>}
             </section>
           )}
@@ -222,19 +228,19 @@ export const OrderTracking: React.FC = () => {
               {cancel.error && <Notice tone="error">{cancel.error.message}</Notice>}
               {confirmingCancel ? (
                 <div className="flex gap-2">
-                  <Button variant="outline" onClick={() => setConfirmingCancel(false)} className="flex-1 h-11">Keep order</Button>
+                  <Button variant="outline" onClick={() => setConfirmingCancel(false)} className="flex-1 h-11">{say('Keep order')}</Button>
                   <Button
                     variant="destructive"
                     disabled={cancel.isPending}
                     onClick={() => cancel.mutate(id, { onSuccess: () => { setConfirmingCancel(false); void refetch(); } })}
                     className="flex-1 h-11"
                   >
-                    Yes, cancel it
+                    {say('Yes, cancel it')}
                   </Button>
                 </div>
               ) : (
                 <button type="button" onClick={() => setConfirmingCancel(true)} className="w-full min-h-[44px] text-sm font-bold text-slate-500 hover:text-red-600 underline underline-offset-4">
-                  Cancel this order
+                  {say('Cancel this order')}
                 </button>
               )}
             </section>

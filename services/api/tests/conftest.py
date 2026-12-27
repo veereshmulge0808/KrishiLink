@@ -1,3 +1,4 @@
+from contextlib import contextmanager
 import os
 import uuid
 from datetime import date
@@ -16,6 +17,7 @@ from app.models.crop import Crop
 from app.models.pricing import PublishedPrice
 from app.models.enums import UserRole, HubType, StockStatus
 from app.core.security import create_access_token
+from app.services import listing_service
 from app.config import settings
 
 # Set TEST_DATABASE_URL to a throwaway, already migrated Postgres to run the same tests there.
@@ -62,6 +64,14 @@ def db_session():
         yield session
     finally:
         session.close()
+
+
+@contextmanager
+def before_closing():
+    """Listings made inside were made in time, whatever hour the tests run at."""
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(listing_service, "check_cutoff_passed", lambda *_: False)
+        yield
 
 
 def make_auth_headers(user: User) -> dict:

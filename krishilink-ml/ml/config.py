@@ -42,25 +42,12 @@ CALIBRATION_COVERAGE: float = 0.85  # what the P10-P90 band is calibrated to con
 # Formula: suggested_procurement_kg = q50 + buffer_lambda * (q90 - q50)
 DEFAULT_PROCUREMENT_BUFFER_LAMBDA: float = 0.0
 
-# Fix 4: Reconciled hourly cumulative demand profile (04:00 to 10:00 IST)
-# Must be monotonically non-decreasing and end at 1.00 so hub curve == sum of crops.
-DEMAND_CURVE_HOURS_IST: List[str] = [
-    "04:00",
-    "05:00",
-    "06:00",
-    "07:00",
-    "08:00",
-    "09:00",
-    "10:00",
-]
-DEFAULT_HOURLY_CUMULATIVE_PROFILE: Dict[str, float] = {
-    "04:00": 0.10,  # Early farm pickup & hub intake start
-    "05:00": 0.25,
-    "06:00": 0.45,  # Mini-hub sorting complete
-    "07:00": 0.68,  # Delivery window opens (7-9 AM)
-    "08:00": 0.86,
-    "09:00": 0.96,  # Primary delivery target
-    "10:00": 1.00,  # Hard delivery cutoff
+# Fix 4: Hourly demand curve over the delivery hours, 8:30 to 11:30 (DELIVERY_SLOTS in src/lib/orderText.ts).
+# The kg are spread evenly, because no real delivery times have been measured yet. The last share is 1.00,
+# so the curve of a hub ends at the sum of its crops.
+DEMAND_CURVE_HOURS_IST: List[str] = ["08:30", "09:00", "09:30", "10:00", "10:30", "11:00", "11:30"]
+HOURLY_CUMULATIVE_PROFILE: Dict[str, float] = {
+    hour: step / (len(DEMAND_CURVE_HOURS_IST) - 1) for step, hour in enumerate(DEMAND_CURVE_HOURS_IST)
 }
 
 # Fix 5: Organic pricing rule (until >= 60 days of real organic mandi/order data exist)

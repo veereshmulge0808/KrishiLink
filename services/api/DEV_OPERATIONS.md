@@ -8,9 +8,9 @@ Without a `.env` file the API runs in development mode on `services/api/krishili
 
 | Variable | Purpose |
 |---|---|
-| `ENVIRONMENT` | `development` or `production`. Production refuses the default secret key |
+| `ENVIRONMENT` | `development` or `production`. Production refuses to start without its own `SECRET_KEY` |
 | `DEBUG` | `false` in production |
-| `SECRET_KEY` | Signs logins. Changing it signs everyone out |
+| `SECRET_KEY` | Signs logins, at least 32 characters. Changing it signs everyone out. In development a random one is kept in `.local-secret-key` |
 | `ALLOWED_ORIGINS` | Web addresses that may call the API, separated by commas |
 | `DATABASE_URL` | `postgresql+psycopg://user:password@host:5432/name` |
 | `ML_SERVICE_URL` | Address of the forecasting service |
@@ -24,7 +24,8 @@ Business rules such as cut-off times and fees are **not** environment settings. 
 | Command | Purpose |
 |---|---|
 | `python -m app.seed_local` | Add missing sample data. Works only on a local SQLite database |
-| `python -m app.create_admin --phone … --name …` | Create an administrator. Asks for a password of at least 12 characters |
+| `python -m app.create_admin --phone … --name …` | Create an administrator, or hub staff with `--hub "Hub name"`. Asks for a password of at least 12 characters |
+| `python -m app.create_admin --phone … --new-password` | Replace a forgotten staff password |
 | `python -m uvicorn app.main:app --reload` | API only |
 | `python -m pytest -q` | Tests, in memory |
 | `python -m pytest -q tests/test_delivery_flow.py` | One file |
@@ -51,4 +52,5 @@ app/
 - Change stock only through the stock ledger functions, so a history remains.
 - Write important admin actions to the audit log.
 - Add a test for the main path and for one refusal.
+- Every new address is private until it is added to `PUBLIC` in `tests/test_staff_access.py` on purpose.
 - After changing a model, add a migration.

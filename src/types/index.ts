@@ -182,6 +182,7 @@ export interface FarmerListing {
   message_en?: string;
   cutoff_at: string;
   created_at: string;
+  price_per_kg?: number | null; // paise, for the listing date. Empty until the price is out
   crop?: Crop;
 }
 
@@ -323,6 +324,8 @@ export interface Trip {
   driver?: { id?: string; name: string; phone?: string };
   vehicle?: Vehicle;
   incident_notes?: string;
+  /** Minutes to wait at a farm before it may be skipped, from Settings */
+  farmer_wait_minutes?: number;
   origin_name?: string;
   destination_name?: string;
 }

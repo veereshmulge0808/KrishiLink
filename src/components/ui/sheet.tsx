@@ -6,7 +6,7 @@ interface SheetProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   children: React.ReactNode;
-  side?: 'bottom' | 'right';
+  side?: 'bottom' | 'right' | 'left';
 }
 
 const SIDES = {
@@ -15,6 +15,8 @@ const SIDES = {
     // A centred card once the screen is wide enough
     'md:m-auto md:max-w-xl md:rounded-3xl',
   right: 'my-0 ml-auto mr-0 h-full max-h-none w-full sm:max-w-md border-l border-slate-200 dark:border-slate-800 animate-in slide-in-from-right duration-200',
+  // A menu fills the panel to its edges
+  left: 'my-0 ml-0 mr-auto h-full max-h-none w-60 overflow-x-hidden sheet-left [&>div]:p-0 [&>div>button:last-child]:text-white [&>div>button:last-child]:hover:bg-white/10',
 };
 
 export function Sheet({ open, onOpenChange, children, side = 'bottom' }: SheetProps) {

@@ -3,6 +3,8 @@ import { delay, ApiError, API_DEMO_MODE, requestApi } from './client';
 import { currentPosition } from '../currentPosition';
 import { getIstDateString, parseTimestamp } from '../format';
 import { getMyBuyerProfile } from './accounts';
+import { getFees } from './admin';
+import { feeFor } from '../fees';
 import { offlineQueue } from '../offlineQueue';
 import { unitPrice } from '../orderText';
 import { mockRealtime } from '../realtime/mockRealtime';
@@ -432,7 +434,7 @@ export async function createOrder(data: {
   });
 
   const buyer = await getMyBuyerProfile();
-  const deliveryFee = data.items.reduce((sum, item) => sum + item.qty_kg, 0) * buyer.delivery_fee_per_kg;
+  const deliveryFee = feeFor((await getFees()).steps, data.items.reduce((sum, item) => sum + item.qty_kg, 0));
   const orderId = 'order_' + Math.floor(100 + Math.random() * 900);
   const newOrder: Order = {
     id: orderId,
@@ -808,6 +810,7 @@ type TripRecord = Pick<Trip, 'id' | 'type' | 'status' | 'driver_id' | 'vehicle_i
   destination?: { name: string } | null;
   current_location?: Trip['current_location'] | null;
   hub_receipts?: { kg_hub: number }[];
+  farmer_wait_minutes?: number;
   stops: (Omit<TripStop, 'name' | 'address' | 'eta' | 'expected_kg'> & {
     name: string | null;
     address: string | null;
@@ -1121,6 +1124,18 @@ async function transferPresenter() {
   };
 }
 
+/** The other hubs that have enough of a crop, and how much is in their store by weight */
+export async function getDonorHubs(hubId: string, cropId: string): Promise<{ hub_id: string; kg: number }[]> {
+  if (!API_DEMO_MODE) {
+    const query = new URLSearchParams({ hub_id: hubId, crop_id: cropId });
+    return (await requestApi<{ items: { hub_id: string; kg: number }[] }>(`/transfers/donors?${query}`)).items;
+  }
+  await delay(120);
+  return mockDb.hubs
+    .filter(({ id }) => id !== hubId && mockDb.stockMatrix[id]?.[cropId]?.status === 'SUFFICIENT')
+    .map(({ id }) => ({ hub_id: id, kg: mockDb.stockMatrix[id][cropId].exact_kg ?? 0 }));
+}
+
 export async function createTransfer(data: {
   from_hub_id: string;
   to_hub_id: string;
@@ -1327,8 +1342,15 @@ export async function getPricingForecasts(): Promise<MLPriceForecast[]> {
   return [...mockDb.priceForecasts];
 }
 
+/** What is already ordered and listed for the day of a price. */
+export interface DayTrade {
+  ordered_kg: number;
+  ordered_price: number | null; // average the buyers pay, paise per kg
+  listed_kg: number;
+}
+
 /** A crop that still needs a price for the day. */
-export interface MissingPrice {
+export interface MissingPrice extends DayTrade {
   slug: string;
   name_en: string;
   name_kn: string;
@@ -1337,7 +1359,7 @@ export interface MissingPrice {
   suggested_by: string | null;
 }
 
-export interface PublishedPrice {
+export interface PublishedPrice extends DayTrade {
   slug: string; // crop key with dashes, such as "french-beans"
   name_en?: string;
   name_kn?: string;
@@ -1346,12 +1368,20 @@ export interface PublishedPrice {
   reference: number; // the price buyers pay
   published_at: string | null;
   override_reason: string | null;
+  can_go_down: boolean; // false once farmers can no longer take their harvest back
+}
+
+export interface DayPrices {
+  date: string;
+  items: PublishedPrice[];
+  missing: MissingPrice[];
+  fees: number; // our fee on the orders for the day, paise
 }
 
 /** Prices already published for tomorrow, and the crops still without one. */
-export async function getPublishedPrices(): Promise<{ date: string; items: PublishedPrice[]; missing: MissingPrice[] }> {
+export async function getPublishedPrices(): Promise<DayPrices> {
   if (!API_DEMO_MODE) return requestApi('/admin/prices');
-  return { date: getIstDateString(1), items: demoPublished, missing: [] };
+  return { date: getIstDateString(1), items: demoPublished, missing: [], fees: 0 };
 }
 
 let demoPublished: PublishedPrice[] = [];
@@ -1368,7 +1398,7 @@ export async function publishPrices(
   const slugs = items.map((item) => item.crop_id.replace(/_/g, '-'));
   demoPublished = [
     ...demoPublished.filter((price) => !slugs.includes(price.slug)),
-    ...items.map((item, index) => ({ ...item, slug: slugs[index], published_at: new Date().toISOString(), override_reason: item.override_reason ?? null })),
+    ...items.map((item, index) => ({ ...item, slug: slugs[index], published_at: new Date().toISOString(), override_reason: item.override_reason ?? null, ordered_kg: 0, ordered_price: null, listed_kg: 0, can_go_down: true })),
   ];
   for (const item of items) {
     const crop = mockDb.crops.find((c) => c.id === item.crop_id);

@@ -1,6 +1,5 @@
 import React, { useState } from 'react';
 import { useSay } from '../../i18n/say';
-import { PaintPicker } from '../../components/common/PaintPicker';
 import { Edit3, LocateFixed, LogOut } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { ErrorState } from '../../components/common/ErrorState';
@@ -86,7 +85,7 @@ export const BuyerAccount: React.FC = () => {
   ];
 
   return (
-    <div className="w-full max-w-5xl mx-auto flex flex-col gap-4">
+    <div className="flex flex-col gap-4">
       <h2 className="text-xl sm:text-2xl font-black">{t('buyer.accountTitle')}</h2>
       {message && <Notice tone="success" onClose={() => setMessage('')}>{message}</Notice>}
       {!profile.approved && <Notice tone="warning">{say('Our team still has to verify your business.')}</Notice>}
@@ -100,7 +99,7 @@ export const BuyerAccount: React.FC = () => {
         <Button onClick={openEditor} className="w-full sm:w-auto"><Edit3 className="h-4 w-4 mr-1.5" />{say('Edit details')}</Button>
       </section>
 
-      <div className="grid gap-4 md:grid-cols-2 md:items-start">
+      <div className="grid gap-4 md:grid-cols-2">
         <section className={card}>
           <h3 className="font-black mb-2">{say('Business')}</h3>
           <dl className="text-sm divide-y divide-slate-100 dark:divide-slate-800">
@@ -129,11 +128,6 @@ export const BuyerAccount: React.FC = () => {
           </Button>
         </section>
       </div>
-
-      <section className="rounded-3xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
-        <h3 className="mb-3 font-black">{say('Paint of the lorry')}</h3>
-        <PaintPicker />
-      </section>
 
       <Button variant="outline" onClick={logout} className="md:self-start h-12 text-red-600 border-red-200 hover:bg-red-50 hover:text-red-700 dark:border-red-900 font-bold">
         <LogOut className="h-4 w-4 mr-2" />

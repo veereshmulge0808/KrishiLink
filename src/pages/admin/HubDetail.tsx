@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { cropName, useSay } from '../../i18n/say';
 import { CropIcon } from '../../components/crop/CropIcon';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -9,19 +9,21 @@ import { useAdminTrips } from '../../features/trips/hooks';
 import { StockStatusButtons } from '../../components/stock/StockStatusButtons';
 import { LiveMap } from '../../components/map/LiveMap';
 import { Button } from '../../components/ui/button';
-import { ArrowLeft, Warehouse, Users, Truck, History } from 'lucide-react';
+import { ArrowLeft } from 'lucide-react';
+import { ErrorState } from '../../components/common/ErrorState';
 import { TableSkeleton } from '../../components/common/Skeletons';
 
 export const HubDetail: React.FC = () => {
   const say = useSay();
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
-  const { data: hub, isLoading: hubLoading } = useHubDetail(id || '');
+  const { data: hub, isLoading: hubLoading, error: hubError, refetch } = useHubDetail(id || '');
   const { data: matrixData } = useStockMatrix();
   const { data: trips = [] } = useAdminTrips(API_DEMO_MODE);
   const queries = useQueryClient();
   const [tripId, setTripId] = useState('');
   const [cropId, setCropId] = useState('');
+  const weights = useRef<HTMLFormElement>(null);
   const inbound = useQuery({
     queryKey: ['hub-inbound', id],
     enabled: !!id && !API_DEMO_MODE,
@@ -33,14 +35,14 @@ export const HubDetail: React.FC = () => {
     ),
     onSuccess: () => {
       setCropId('');
+      weights.current?.reset(); // the next crop has its own weights
       void queries.invalidateQueries({ queryKey: ['hub-inbound', id] });
       void queries.invalidateQueries({ queryKey: ['stock_matrix'] });
     },
   });
 
-  if (hubLoading || !hub) {
-    return <TableSkeleton rows={4} />;
-  }
+  if (hubLoading) return <TableSkeleton rows={4} />;
+  if (!hub) return <ErrorState title={say('Could not load this hub')} message={hubError?.message} onRetry={() => refetch()} />;
 
   const cropLabel = (key: string, name: string) => cropName(matrixData?.crops.find((crop) => crop.id === key), name);
   const tripCount = API_DEMO_MODE ? trips.filter((trip) => trip.hub_id === hub.id).length : inbound.data?.items.length;
@@ -94,7 +96,7 @@ export const HubDetail: React.FC = () => {
 
       {/* Stock Status for this hub */}
       {!API_DEMO_MODE && (
-        <form className="p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-4" onSubmit={(event) => {
+        <form ref={weights} className="p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-4" onSubmit={(event) => {
           event.preventDefault();
           const fields = new FormData(event.currentTarget);
           weighIn.mutate(Object.fromEntries(['kg_hub', 'grade_a_kg', 'grade_b_kg', 'reject_kg'].map((key) => [key, Number(fields.get(key))])));
@@ -143,6 +145,7 @@ export const HubDetail: React.FC = () => {
                     <CropIcon cropId={crop.id} name={crop.name_en} size="sm" />
                     <span className="text-xs font-bold text-slate-800 dark:text-slate-200">
                       {cropName(crop)}
+                      {!!cell?.exact_kg && <span className="block font-normal tabular-nums text-slate-500">{cell.exact_kg.toLocaleString('en-IN')} kg</span>}
                     </span>
                   </div>
                   {cell

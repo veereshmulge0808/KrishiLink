@@ -109,7 +109,14 @@
   88% { transform: scale(1.02, .96); }
   100% { transform: none; }
 }
-.crate-drop { transform-origin: 50% 100%; animation: crate-drop .6s both; }
+.crate-drop { transform-box: fill-box; transform-origin: 50% 100%; animation: crate-drop .6s both; }
+/* The heap leaves the crate for a moment as it lands. A fuller crate is a higher heap, a new row moves the others back. */
+.heap-jump { animation: heap-jump .52s .33s backwards; }
+@keyframes heap-jump { 0% { transform: none; animation-timing-function: ease-out; } 38% { transform: translateY(-15px); animation-timing-function: ease-in; } 68% { transform: translateY(2px); animation-timing-function: ease-out; } 84% { transform: translateY(-3px); } }
+.crate-heap { transition: transform .45s cubic-bezier(.3, 1.4, .5, 1); }
+.crate-place { transition: transform .4s cubic-bezier(.3, .9, .3, 1); }
+.crate-shadow { animation: crate-shadow .6s backwards; transform-box: fill-box; transform-origin: 50% 50%; }
+@keyframes crate-shadow { from { transform: scale(.4); opacity: 0; } 55% { transform: scale(1.04); opacity: .34; } }
 @keyframes tick-up { from { transform: translateY(.45em); opacity: .1; } }
 .tick-up { display: inline-block; animation: tick-up .19s ease-out; }
 @keyframes sheet-up { from { transform: translateY(40px); opacity: 0; } }
@@ -173,6 +180,25 @@
 .hop-over svg { transform-origin: 50% 90%; }
 @media (hover: hover) { .hop-over:hover svg { animation: hop .46s ease-out; } }
 
+/* A vegetable on the ground: it falls, lands and rocks to rest, and its shadow gathers under it. Touched, it lifts off */
+.standing { position: relative; display: block; aspect-ratio: 1; }
+.standing > svg { position: relative; display: block; width: 100%; height: 100%; transform-origin: 50% 96%; transition: transform .62s var(--fall); animation: crop-land .78s backwards calc(min(var(--i, 0), 14) * 48ms); }
+.standing-shadow { position: absolute; inset: auto 9% -1.5%; height: 13%; border-radius: 50%; background: radial-gradient(closest-side, rgb(11 9 5 / .46), rgb(11 9 5 / .2) 55%, transparent); transition: transform .62s var(--fall), opacity .62s var(--fall); animation: crop-shadow .78s backwards calc(min(var(--i, 0), 14) * 48ms); }
+@keyframes crop-land {
+  0% { transform: translateY(-130%) rotate(-10deg); opacity: 0; animation-timing-function: cubic-bezier(.5, 0, .9, .6); }
+  8% { opacity: 1; }
+  46% { transform: scale(1.07, .92); animation-timing-function: ease-out; }
+  64% { transform: translateY(-9%) rotate(4deg); animation-timing-function: ease-in; }
+  80% { transform: scale(1.025, .975); animation-timing-function: ease-out; }
+  90% { transform: rotate(-1.5deg); }
+}
+@keyframes crop-shadow { 0% { transform: scale(.35); opacity: 0; } 46% { transform: scale(1.08); opacity: 1; } 64% { transform: scale(.86); opacity: .75; } }
+@media (hover: hover) {
+  .touch-crop:hover .standing > svg { transform: translateY(-13%) rotate(-5deg) scale(1.06); transition: transform .3s cubic-bezier(.2, 1.5, .4, 1); }
+  .touch-crop:hover .standing-shadow { transform: scale(.74); opacity: .5; transition-duration: .3s; transition-timing-function: ease-out; }
+}
+.touch-crop:active .standing > svg { transform: scale(1.06, .92); transition-duration: .09s; }
+
 /* Odometer digits. The strip is drawn by the style sheet, so the text itself stays the plain number. */
 .digit { position: relative; display: inline-block; overflow: clip; vertical-align: bottom; -webkit-text-fill-color: transparent; }
 .digit::before {
@@ -203,8 +229,12 @@
 .step-line { transform-origin: 0 50%; animation: step-line .24s linear backwards; }
 @keyframes step-line { from { transform: scaleX(0); } }
 
-/* An empty crate drops and rocks to rest, then a leaf floats down onto it. The admin side gets the picture only. */
-.empty-crate .crate, .empty-crate .leaf { transform-box: fill-box; transform-origin: 50% 100%; }
+/* A page with nothing on it yet still fills the screen */
+.portal main > * > .empty-state, .portal main > .empty-state { min-height: min(62vh, 38rem); }
+
+/* An empty crate drops and rocks to rest, then a leaf swings down into it. The admin side gets the picture only. */
+.empty-crate .crate { transform-origin: 86px 76px; }
+.empty-crate .leaf-swing { transform-origin: 107px -72px; }
 .portal .empty-crate .crate { animation: empty-crate .8s both; }
 @keyframes empty-crate {
   0% { transform: translateY(-90px) rotate(-7deg); opacity: 0; animation-timing-function: cubic-bezier(.5, 0, .9, .6); }
@@ -214,15 +244,11 @@
   80% { transform: rotate(-1deg); }
   100% { transform: none; }
 }
-.portal .empty-crate .leaf { animation: leaf 2.1s .55s both; }
-@keyframes leaf {
-  0% { transform: translate(-34px, -84px) rotate(-46deg); opacity: 0; animation-timing-function: ease-in-out; }
-  12% { opacity: 1; }
-  32% { transform: translate(26px, -56px) rotate(26deg); animation-timing-function: ease-in-out; }
-  58% { transform: translate(-24px, -30px) rotate(-30deg); animation-timing-function: ease-in-out; }
-  82% { transform: translate(8px, -7px) rotate(12deg); animation-timing-function: ease-in-out; }
-  100% { transform: none; }
-}
+/* Two even movements at once: it sinks, and it swings from a point above itself, each swing smaller than the last */
+.portal .empty-crate .leaf-fall { animation: leaf-fall 3s .6s cubic-bezier(.32, .22, .62, 1) both; }
+.portal .empty-crate .leaf-swing { animation: leaf-swing 3s .6s ease-in-out both; }
+@keyframes leaf-fall { 0% { transform: translateY(-128px); opacity: 0; } 9% { opacity: 1; } }
+@keyframes leaf-swing { 0% { transform: rotate(-27deg); } 22% { transform: rotate(23deg); } 44% { transform: rotate(-17deg); } 64% { transform: rotate(10deg); } 82% { transform: rotate(-4deg); } }
 
 /* Lorry: the load drops in, wheels turn while a page loads */
 .load-item { transition: transform .62s var(--fall) calc(var(--i) * 95ms), opacity .12s calc(var(--i) * 95ms); }
@@ -279,11 +305,72 @@
 .crop-row li { transform: translateY(-140px); opacity: 0; }
 .crop-row.landed li { transform: none; opacity: 1; transition: transform .7s var(--fall) calc(var(--i) * 65ms), opacity .1s calc(var(--i) * 65ms); }
 
-/* The lorry that gets the new paint feels it: its load hops */
-.paint-choice [data-part='crop'] { transform-box: fill-box; transform-origin: 50% 100%; }
-.paint-choice[aria-checked='true'] [data-part='crop'] { animation: hop .46s ease-out .5s; }
-.paint-choice { transition: transform .2s cubic-bezier(.3, 1.6, .5, 1); }
-@media (hover: hover) { .paint-choice:hover { transform: translateY(-4px); } }
+/* A milestone is taller when the name needs two lines */
+.stone-tall .stone-top { transform: translateY(-10px); }
+
+/* The route board. The country under it is painted on a canvas. --near, --close and --night come from its script */
+.route-board { --near: 0; --close: 0; --night: 0; }
+.board-lit { opacity: var(--night); }
+.board-close { transform: scale(var(--close)); }
+.board-in-city .at-farm, .route-board:not(.board-in-city) .at-kitchen { display: none; }
+.board-town { opacity: calc(1 - var(--close) * 1.6); transition: fill .3s; }
+.board-village { opacity: calc(var(--near) * 2 - 1 - var(--close) * 1.6); }
+.board-brake { transition: fill .12s; }
+.board-braking .board-brake { fill: #ff2a1c; stroke: #ff6a5c; stroke-width: 2.5; }
+.board-ring { animation: board-ring .9s ease-out both; }
+@keyframes board-ring { from { transform: scale(.4); opacity: 1; } to { transform: scale(3); opacity: 0; } }
+.board-tick { transform-box: fill-box; transform-origin: 50% 50%; animation: board-tick .4s cubic-bezier(.3, 1.7, .5, 1) backwards; }
+g.board-tick { animation-delay: .75s; }
+@keyframes board-tick { from { transform: scale(0) rotate(-35deg); } }
+.board-tag { animation: board-tag 2.7s both; }
+@keyframes board-tag { 0% { transform: translateY(16px) scale(.3); opacity: 0; } 10% { transform: translateY(-3px) scale(1.08); opacity: 1; } 16%, 84% { transform: none; opacity: 1; } 100% { transform: translateY(-12px); opacity: 0; } }
+.board-steam { transform-box: fill-box; transform-origin: 50% 50%; opacity: 0; animation: board-steam 2.7s ease-out calc(1s + var(--i) * .9s) infinite; }
+@keyframes board-steam { from { transform: scale(.35); opacity: .85; } to { transform: translate(9px, -34px) scale(1.7); opacity: 0; } }
+.flying { opacity: 0; animation: flying .68s cubic-bezier(.45, .1, .55, .9) var(--wait); }
+@keyframes flying { from { transform: translate(var(--from)); opacity: 1; } 96% { opacity: 1; } to { transform: translate(var(--to)); opacity: 1; } }
+.flying-arc { animation: flying-arc .68s var(--wait) both; }
+@keyframes flying-arc { from { transform: scale(.7); animation-timing-function: cubic-bezier(.2, .6, .5, 1); } 50% { transform: translateY(-52px) scale(1.25) rotate(100deg); animation-timing-function: cubic-bezier(.5, 0, .8, .4); } to { transform: scale(.85) rotate(180deg); } }
+.haul { transition: transform .26s cubic-bezier(.3, 1.8, .5, 1) var(--wait); }
+.haul-off { transform: scale(0); transition-timing-function: ease-in; transition-duration: .1s; }
+.stop-now { position: absolute; inset: 0 0 auto; height: calc(100% / var(--rows)); transition: transform .55s cubic-bezier(.3, 1.25, .4, 1); }
+.stop-road { position: absolute; left: 22px; width: 4px; inset-block: calc(50% / var(--rows)); border-radius: 2px; background: rgb(255 255 255 / .28); }
+.stop-road > span { position: absolute; inset: 0; border-radius: 2px; background: #4fa656; transform: scaleY(var(--way, 0)); transform-origin: 50% 0; }
+.stop-road > i { position: absolute; left: 50%; top: calc(var(--way, 0) * 100%); z-index: 11; width: 14px; height: 22px; margin: -11px 0 0 -7px; border: 2px solid #fff; border-radius: 3px 3px 5px 5px; background: linear-gradient(rgb(var(--trim)) 62%, rgb(var(--sign-400)) 62%); }
+
+/* The backs of four lorries: each rolls up from further down the road, brakes and its lamps go dim again */
+.tail { transform: translateY(-46px) scale(.62); transform-origin: 50% 100%; opacity: 0; }
+.tail-here { transform: none; opacity: 1; transition: transform .95s cubic-bezier(.16, .9, .3, 1.04) calc(var(--i) * 130ms), opacity .14s calc(var(--i) * 130ms); }
+.tail-here .tail-lamp { animation: brake-lamp 1.5s linear calc(var(--i) * 130ms) backwards; }
+@keyframes brake-lamp { from, 62% { background-color: #ff5a4f; box-shadow: 0 0 16px 5px rgb(255 70 58 / .75); } }
+.tail-teeth { background-image: conic-gradient(from -45deg at bottom, #0000, rgb(var(--leaf)) 1deg 89deg, #0000 90deg); background-size: 40px 20px; background-position: 50% 100%; background-repeat: repeat-x; }
+.tail-road { position: absolute; inset: auto 0 0; height: 5.75rem; border-top: 6px solid #8a7650; background: linear-gradient(90deg, #fff 57%, #0000 0) 0 82% / 70px 5px repeat-x #3b3b40; }
+
+/* The menu of the team is a farm road before sunrise, from above. 240 x 1400 px, it joins on to itself. */
+.road-menu { position: relative; display: flex; flex: 1; flex-direction: column; min-height: 100%; overflow: hidden; background: var(--night) 0 0 / 240px 1400px repeat-y #0b0f1c; color: #fff; }
+/* What the headlights reach: the same picture in lamp light, cut to a cone that turns with the lorry */
+.road-beam { position: absolute; left: 0; top: 0; width: 340px; height: 350px; margin: -350px 0 0 -170px; overflow: hidden; transform-origin: 50% 100%; transform: translate(var(--x, 32px), var(--y, -400px)) rotate(var(--turn, 0deg)); transition: opacity .5s; opacity: .86; will-change: transform;
+  mask: radial-gradient(circle at 50% 100%, #0000 30px, #000 56px, rgb(0 0 0 / .8) 190px, #0000 345px), conic-gradient(from -34deg at 50% calc(100% - 26px), #0000, #000 20deg 48deg, #0000 68deg); mask-composite: intersect; }
+.road-beam > i { position: absolute; left: 170px; top: 350px; width: 240px; height: 2800px; background: var(--lit) 0 0 / 240px 1400px repeat-y; transform-origin: 0 0; transform: rotate(calc(-1 * var(--turn, 0deg))) translate(calc(-1 * var(--x, 32px)), calc(-1 * var(--y, -400px))); }
+.road-menu[data-drives='on'] .road-beam, .road-menu[data-drives='brakes'] .road-beam { opacity: 1; transition-duration: .1s; }
+/* Names stay easy to read over the fields */
+.road-shade { position: absolute; inset: 0; background: linear-gradient(90deg, #0000 56px, rgb(5 8 18 / .42) 84px 170px, rgb(5 8 18 / .2)); }
+.road-lorry { position: absolute; left: 0; top: 0; width: 48px; height: 101px; margin: -50.5px 0 0 -24px; transform: translate(var(--x, 32px), var(--y, -400px)) rotate(var(--turn, 0deg)); will-change: transform; }
+.road-lorry > i { position: absolute; inset: 0; background: var(--lorry) 50% / contain no-repeat; }
+.road-menu[data-drives='on'] .road-lorry > i, .road-menu[data-drives='brakes'] .road-lorry > i { animation: road-shake .16s linear infinite alternate; }
+@keyframes road-shake { from { transform: translateX(-.35px); } to { transform: translateX(.35px) rotate(.25deg); } }
+.road-lorry::before, .road-lorry::after { content: ''; position: absolute; bottom: 7px; width: 6px; height: 3px; border-radius: 2px; background: #ff3b2f; box-shadow: 0 0 5px 1px rgb(255 50 40 / .65); opacity: .55; transition: opacity .12s, box-shadow .12s; }
+.road-lorry::before { left: 13px; } .road-lorry::after { right: 13px; }
+.road-menu[data-drives='brakes'] .road-lorry::before, .road-menu[data-drives='brakes'] .road-lorry::after { opacity: 1; box-shadow: 0 0 13px 5px rgb(255 50 40 / .9), 0 5px 16px 6px rgb(255 40 30 / .55); }
+/* A name is a turning off the road: under the pointer its track lights up. The open page is a lorry's number plate. */
+.road-sign { position: relative; display: flex; align-items: center; min-height: 42px; border-radius: 6px; font-weight: 560; text-shadow: 0 1px 2px #000, 0 0 9px rgb(0 0 0 / .9); transition: transform .22s cubic-bezier(.3, 1.4, .5, 1), background-color .15s; }
+.road-sign::before { content: ''; position: absolute; right: 100%; top: 50%; width: 17px; height: 3px; margin-top: -1.5px; background: repeating-linear-gradient(90deg, #ffe7a8 0 5px, #0000 5px 9px); transform: scaleX(0); transform-origin: 0 50%; transition: transform .2s; }
+@media (hover: hover) { .road-sign:not(.plate):hover { background: rgb(255 231 168 / .16); transform: translateX(3px); } .road-sign:not(.plate):hover::before { transform: none; } }
+.plate { justify-content: center; border-radius: 5px; color: #17130a; text-shadow: 0 1px 0 #ffe9a0, 0 -.5px 0 rgb(80 50 0 / .55); font-weight: 720; letter-spacing: .02em;
+  background: radial-gradient(circle at 7px 7px, #7d7f84 0 1.6px, #3b3320 1.7px 2.5px, #0000 3px), radial-gradient(circle at calc(100% - 7px) 7px, #7d7f84 0 1.6px, #3b3320 1.7px 2.5px, #0000 3px), radial-gradient(circle at 7px calc(100% - 7px), #7d7f84 0 1.6px, #3b3320 1.7px 2.5px, #0000 3px), radial-gradient(circle at calc(100% - 7px) calc(100% - 7px), #7d7f84 0 1.6px, #3b3320 1.7px 2.5px, #0000 3px), linear-gradient(172deg, #ffdc62, #ffc51c 42%, #e9a800);
+  box-shadow: inset 0 0 0 1.5px #ffe48a, inset 0 0 0 3.5px #1c170b, inset 0 0 0 5px #ffd047, 0 2px 0 #7a5700, 0 5px 12px rgb(0 0 0 / .65); animation: plate-on .5s cubic-bezier(.3, 1.3, .4, 1); }
+@keyframes plate-on { from { transform: perspective(300px) rotateX(-88deg); filter: brightness(2.1); } 55% { transform: perspective(300px) rotateX(12deg); filter: brightness(1.35); } }
+.sheet-left { animation: sheet-left .26s cubic-bezier(.2, .9, .3, 1); }
+@keyframes sheet-left { from { transform: translateX(-100%); } }
 
 /* Pages: the frame stays, the tab marker slides, a picture grows into its page */
 ::view-transition { pointer-events: none; }
@@ -291,8 +378,9 @@
 ::view-transition-old(root), ::view-transition-new(root) { animation-duration: .18s; }
 ::view-transition-new(page) { animation: rise .3s cubic-bezier(.2, .8, .3, 1); }
 ::view-transition-old(page) { animation-duration: .1s; }
-.repainting * { view-transition-name: none !important; }
-.repainting::view-transition-old(root), .repainting::view-transition-new(root) { animation: none; mix-blend-mode: normal; }
+/* The road is always live, or there would be two lorries for a moment */
+::view-transition-old(admin-menu) { display: none; }
+::view-transition-new(admin-menu) { animation: none; }
 
 @media (prefers-reduced-motion: reduce) {
   ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; }

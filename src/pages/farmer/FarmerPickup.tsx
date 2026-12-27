@@ -71,7 +71,7 @@ export const FarmerPickup: React.FC = () => {
   return (
     <div className="flex flex-col gap-4">
       <section className="-mx-4 -mt-4 overflow-hidden bg-primary text-white sm:mx-0 sm:mt-0 sm:rounded-2xl">
-        <TripScene moving={onTheWay && !arrived} km={distance} away={away} loaded={false} className="h-48 sm:h-60" />
+        <TripScene moving={onTheWay && !arrived} km={distance} away={away} loaded={false} className="h-48 sm:h-60 2xl:h-72" />
         <div className="border-t-8 border-trim p-5">
           <h2>{status}</h2>
           <p className="mt-1 text-lg text-blue-100" aria-live="polite">
@@ -84,7 +84,7 @@ export const FarmerPickup: React.FC = () => {
         </div>
       </section>
 
-      <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_360px] lg:items-start">
+      <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_360px] 2xl:grid-cols-[minmax(0,1fr)_460px] lg:items-start">
         <div className="rounded-3xl overflow-hidden border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900">
           {pickup.location ? (
             <LiveMap

@@ -1,15 +1,18 @@
 import React, { useEffect, useState } from 'react';
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
-import { Eye, EyeOff, ShoppingBag, Sprout, Truck, Shield } from 'lucide-react';
+import { ShoppingBag, Sprout, Truck, Shield } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { LanguageSwitch } from '../../components/common/LanguageSwitch';
 import { Logo } from '../../components/common/Logo';
-import { TripScene } from '../../components/road/TripScene';
+import { RoundTrip } from '../../components/road/RoundTrip';
 import { Notice } from '../../components/common/Notice';
 import { Field, inputClass, TextField } from '../../components/forms/Field';
+import { MIN_PASSWORD, PasswordInput } from '../../components/forms/PasswordInput';
 import { PhoneInput } from '../../components/forms/PhoneInput';
 import { Button } from '../../components/ui/button';
+import { useClosingTimes } from '../../features/pricing/hooks';
+import { sayTime } from '../../lib/closing';
 import { API_DEMO_MODE, requestApi } from '../../lib/api/client';
 import { BUYER_TYPES } from '../../lib/constants';
 import { buyerType } from '../../lib/buyerType';
@@ -17,34 +20,7 @@ import { useAuthStore, type AuthSession } from '../../stores/authStore';
 import { Role } from '../../types';
 
 const dashboardPath = (role: Role) => (role === 'hub_staff' ? '/admin/hubs' : `/${role}`);
-const MIN_PASSWORD = 8;
 const EMPTY = { name: '', phone: '', password: '', business_type: BUYER_TYPES[0] as string, address: '', village: '', taluk: '' };
-
-const PasswordInput: React.FC<{ value: string; onChange: (value: string) => void; isNew?: boolean; isKn: boolean }> = ({ value, onChange, isNew, isKn }) => {
-  const [visible, setVisible] = useState(false);
-  return (
-    <div className="relative">
-      <input
-        type={visible ? 'text' : 'password'}
-        required
-        minLength={isNew ? MIN_PASSWORD : undefined}
-        autoComplete={isNew ? 'new-password' : 'current-password'}
-        aria-label={isKn ? 'ಪಾಸ್‌ವರ್ಡ್' : 'Password'}
-        value={value}
-        onChange={(event) => onChange(event.target.value)}
-        className={`${inputClass} pr-12`}
-      />
-      <button
-        type="button"
-        onClick={() => setVisible(!visible)}
-        aria-label={visible ? 'Hide password' : 'Show password'}
-        className="absolute inset-y-0 right-0 px-3 text-slate-500"
-      >
-        {visible ? <EyeOff className="h-5 w-5" /> : <Eye className="h-5 w-5" />}
-      </button>
-    </div>
-  );
-};
 
 export const Login: React.FC = () => {
   const navigate = useNavigate();
@@ -52,8 +28,9 @@ export const Login: React.FC = () => {
   const queries = useQueryClient();
   const [searchParams] = useSearchParams();
   const { i18n } = useTranslation();
+  const closes = useClosingTimes();
   const isKn = i18n.language === 'kn';
-  const { acceptSession, fetchCurrentUser, loginWithPhone, switchDemoRole } = useAuthStore();
+  const { acceptSession, ended, fetchCurrentUser, loginWithPhone, switchDemoRole } = useAuthStore();
 
   const [mode, setMode] = useState<'login' | 'register'>(searchParams.get('mode') === 'register' ? 'register' : 'login');
   const [role, setRole] = useState<'buyer' | 'farmer'>(searchParams.get('role') === 'farmer' ? 'farmer' : 'buyer');
@@ -122,9 +99,9 @@ export const Login: React.FC = () => {
   ] as const;
 
   return (
-    <div className="portal flex min-h-screen flex-col bg-white dark:bg-slate-950 lg:grid lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]">
+    <div className="portal flex min-h-screen flex-col bg-white dark:bg-slate-950 lg:grid lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)] 2xl:grid-cols-[minmax(0,1.65fr)_minmax(0,1fr)]">
       <section className="relative flex flex-col bg-primary lg:min-h-screen">
-        <TripScene moving km={67} maxLorry={440} lorryShare={0.6} sunAt={0.64} className="h-52 sm:h-[21rem] lg:h-auto lg:flex-1" />
+        <RoundTrip isKn={isKn} maxLorry={560} lorryShare={0.6} sunAt={0.64} className="h-52 sm:h-[21rem] lg:h-auto lg:flex-1" />
         <header className="absolute inset-x-0 top-0 flex items-center justify-between p-4 sm:p-6">
           <button type="button" onClick={() => navigate('/')} aria-label="KrishiLink home"><Logo size="sm" textColor="text-white" /></button>
           <LanguageSwitch className="!bg-ink/50" />
@@ -132,13 +109,13 @@ export const Login: React.FC = () => {
         <div className="hidden border-t-8 border-trim px-8 py-8 text-white lg:block">
           <h2 className="text-4xl">{isKn ? 'ಹೊಲದಿಂದ ಅಡುಗೆಮನೆಗೆ, ಒಂದೇ ರಾತ್ರಿಯಲ್ಲಿ' : 'From the farm to the kitchen overnight'}</h2>
           <p className="mt-2 max-w-md text-lg text-blue-100">
-            {isKn ? 'ರಾತ್ರಿ 8ರೊಳಗೆ ಆರ್ಡರ್ ಮಾಡಿ, ಬೆಳಿಗ್ಗೆ 11:30ರೊಳಗೆ ಪಡೆಯಿರಿ.' : 'Farmers list by 6 pm, kitchens order by 8 pm, and the lorry is there by 11:30 am.'}
+            {isKn ? `${sayTime(closes.order, true)}ರೊಳಗೆ ಆರ್ಡರ್ ಮಾಡಿ, ಬೆಳಿಗ್ಗೆ 11:30ರೊಳಗೆ ಪಡೆಯಿರಿ.` : `Farmers list by ${sayTime(closes.listing, false)}, kitchens order by ${sayTime(closes.order, false)}, and the lorry is there by 11:30 am.`}
           </p>
         </div>
       </section>
 
       <main className="flex flex-1 flex-col lg:justify-center">
-        <section className="mx-auto w-full max-w-lg px-4 py-8 sm:px-8">
+        <section className="mx-auto w-full max-w-lg px-4 py-8 sm:px-8 2xl:max-w-none 2xl:px-14">
           {API_DEMO_MODE ? (
             <div className="space-y-5">
               <div>
@@ -233,10 +210,15 @@ export const Login: React.FC = () => {
                 label={isKn ? 'ಪಾಸ್‌ವರ್ಡ್' : 'Password'}
                 hint={mode === 'register' ? (isKn ? `ಕನಿಷ್ಠ ${MIN_PASSWORD} ಅಕ್ಷರ` : `At least ${MIN_PASSWORD} characters`) : undefined}
               >
-                <PasswordInput value={form.password} onChange={(password) => change({ password })} isNew={mode === 'register'} isKn={isKn} />
+                <PasswordInput value={form.password} onChange={(password) => change({ password })} minLength={mode === 'register' ? MIN_PASSWORD : undefined} label={isKn ? 'ಪಾಸ್‌ವರ್ಡ್' : 'Password'} />
               </Field>
 
               {error && <Notice tone="error">{error}</Notice>}
+              {!error && ended && (
+                <Notice tone="info">
+                  {isKn ? 'ನಿಮ್ಮ ಲಾಗಿನ್ ಅವಧಿ ಮುಗಿದಿದೆ. ಮತ್ತೆ ಲಾಗಿನ್ ಆಗಿ.' : 'Your login has ended. Log in again.'}
+                </Notice>
+              )}
 
               <Button type="submit" size="xl" disabled={busy || form.phone.length !== 10} className="w-full font-black">
                 {busy ? (isKn ? 'ದಯವಿಟ್ಟು ಕಾಯಿರಿ…' : 'Please wait…') : mode === 'login' ? (isKn ? 'ಲಾಗಿನ್' : 'Log in') : isKn ? 'ಖಾತೆ ತೆರೆಯಿರಿ' : 'Create account'}

@@ -71,14 +71,15 @@ export function useSpring(target: number, draw: (value: number) => void, stiffne
 
 /** When `order` changes, the rows of a list slide to their new places instead of jumping. Rows are told apart by data-row. */
 export function useGlide(list: RefObject<HTMLElement>, order: string) {
-  const places = useRef(new Map<string, number>());
+  const places = useRef(new Map<string, [number, number]>());
   useLayoutEffect(() => {
-    const next = new Map<string, number>();
+    const next = new Map<string, [number, number]>();
     for (const row of list.current?.querySelectorAll<HTMLElement>(':scope > [data-row]') ?? []) {
       const key = row.dataset.row!;
-      next.set(key, row.offsetTop);
-      const moved = (places.current.get(key) ?? row.offsetTop) - row.offsetTop;
-      if (moved && !prefersStill()) row.animate([{ transform: `translateY(${moved}px)` }, { transform: 'none' }], { duration: 380, delay: 90, easing: 'cubic-bezier(.3, .9, .3, 1)', fill: 'backwards' });
+      const [left, top] = [row.offsetLeft, row.offsetTop];
+      next.set(key, [left, top]);
+      const [oldLeft, oldTop] = places.current.get(key) ?? [left, top];
+      if ((oldLeft !== left || oldTop !== top) && !prefersStill()) row.animate([{ transform: `translate(${oldLeft - left}px, ${oldTop - top}px)` }, { transform: 'none' }], { duration: 380, delay: 90, easing: 'cubic-bezier(.3, .9, .3, 1)', fill: 'backwards' });
     }
     places.current = next;
   }, [list, order]);

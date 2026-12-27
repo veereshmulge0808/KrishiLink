@@ -11,14 +11,12 @@ import { QuantityStepper } from './QuantityStepper';
 interface CropCardProps {
   crop: Crop;
   quantityInCart: number;
-  /** Paise per kg for delivery, to show what a kilogram costs at the door */
-  deliveryFee: number;
   onQuantityChange: (qty: number) => void;
   index?: number;
 }
 
 /** One line of the price list. */
-export const CropCard: React.FC<CropCardProps> = ({ crop, quantityInCart, deliveryFee, onQuantityChange, index = 0 }) => {
+export const CropCard: React.FC<CropCardProps> = ({ crop, quantityInCart, onQuantityChange, index = 0 }) => {
   const picture = useRef<HTMLAnchorElement>(null);
   const opening = useViewTransitionState(`/buyer/crop/${crop.id}`);
   const isKn = useTranslation().i18n.language === 'kn';
@@ -50,11 +48,6 @@ export const CropCard: React.FC<CropCardProps> = ({ crop, quantityInCart, delive
           <p className="leading-snug">
             <span className="text-lg font-bold tabular-nums">{crop.price_is_indicative && (isKn ? 'ಸುಮಾರು ' : 'About ')}{formatPaiseToRupees(unitPrice(crop))}</span>
             <span className="text-slate-600 dark:text-slate-300">/kg</span>
-            {deliveryFee > 0 && (
-              <span className="block text-sm text-slate-600 dark:text-slate-300">
-                {formatPaiseToRupees(unitPrice(crop) + deliveryFee)} {isKn ? 'ಡೆಲಿವರಿ ಸೇರಿ' : 'with delivery'}
-              </span>
-            )}
           </p>
         ) : (
           <p className="font-medium text-sign-700 dark:text-sign-400">{isKn ? 'ಬೆಲೆ ಇನ್ನೂ ಬಂದಿಲ್ಲ' : 'No price yet'}</p>

@@ -3,6 +3,7 @@ import { useMap } from 'react-leaflet';
 import L from 'leaflet';
 import type { LatLng } from '../../types';
 import { prefersStill } from '../../lib/motion';
+import { lorryColour } from '../../theme/lorry';
 import { cut, headingTo, locate, measure, placeAt } from '../../lib/routeLine';
 
 const ON_ROAD_KM = 0.3;
@@ -10,11 +11,11 @@ const ON_ROAD_KM = 0.3;
 /** The painted lorry seen from above, its front pointing north. */
 const LORRY_FROM_ABOVE = `<svg viewBox="0 0 40 72" width="30" height="54" aria-hidden="true">
 <rect x="4" y="3" width="32" height="67" rx="6" fill="#14171c" opacity=".28"/>
-<rect x="5" y="21" width="30" height="47" rx="2" fill="rgb(var(--trim))"/><rect x="8.500" y="24.500" width="23" height="40" fill="rgb(var(--body-600))"/>
+<rect x="5" y="21" width="30" height="47" rx="2" fill="${lorryColour('trim')}"/><rect x="8.500" y="24.500" width="23" height="40" fill="${lorryColour('body')}"/>
 <g fill="#e23a25"><circle cx="14" cy="31" r="4.500"/><circle cx="26" cy="45" r="4.500"/><circle cx="14" cy="58" r="4.500"/></g>
 <g fill="#86c257"><circle cx="26" cy="31" r="4.500"/><circle cx="14" cy="45" r="4.500"/><circle cx="26" cy="58" r="4.500"/></g>
-<path d="M7 9c0-4 3-6 7-6h12c4 0 7 2 7 6v11H7z" fill="rgb(var(--sign-400))"/><path d="M10 11h20l-2 6H12z" fill="#bfe3f5"/>
-<path d="M7 19h26v3H7z" fill="rgb(var(--trim))"/><path d="M10 3.500h5M25 3.500h5" stroke="#fff" stroke-width="2.500" stroke-linecap="round"/></svg>`;
+<path d="M7 9c0-4 3-6 7-6h12c4 0 7 2 7 6v11H7z" fill="${lorryColour('cab')}"/><path d="M10 11h20l-2 6H12z" fill="#bfe3f5"/>
+<path d="M7 19h26v3H7z" fill="${lorryColour('trim')}"/><path d="M10 3.500h5M25 3.500h5" stroke="#fff" stroke-width="2.500" stroke-linecap="round"/></svg>`;
 
 interface GlidingLorryProps {
   id: string;

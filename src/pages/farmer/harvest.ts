@@ -2,12 +2,9 @@ import { hourInKarnataka } from '../../components/road/sky';
 import { ApiError } from '../../lib/api/client';
 import { getIstDateString } from '../../lib/format';
 
-/** Harvest for a day is listed until 6 pm the evening before. */
-export const LISTING_CUTOFF_HOUR = 18;
-
-/** The next two days that can still be listed */
-export const openDays = () => {
-  const first = hourInKarnataka() < LISTING_CUTOFF_HOUR ? 1 : 2;
+/** The next two days that can still be listed. The list for a day closes at this hour the day before. */
+export const openDays = (closingHour: number) => {
+  const first = hourInKarnataka() < closingHour ? 1 : 2;
   return [getIstDateString(first), getIstDateString(first + 1)];
 };
 

@@ -21,3 +21,7 @@ krishilink-ml/artifacts/published/*
 # Local databases may hold real people's details
 *.db
 *.db-journal
+
+# Made on each computer: the key that signs logins, and the staff passwords of the sample data
+.local-secret-key
+*.staff-logins.txt

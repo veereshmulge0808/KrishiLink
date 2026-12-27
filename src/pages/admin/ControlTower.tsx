@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
-import { Link } from 'react-router-dom';
+import React, { useEffect, useRef, useState } from 'react';
+import { Link, useLocation } from 'react-router-dom';
 import { AlertTriangle } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { type Text, useSay } from '../../i18n/say';
@@ -12,6 +12,7 @@ import { useHubs } from '../../features/hubs/hooks';
 import { useAdminOverview, useAlerts } from '../../features/pricing/hooks';
 import { useAdminTrips } from '../../features/trips/hooks';
 import { formatPaiseToRupees } from '../../lib/format';
+import { prefersStill } from '../../lib/motion';
 import { useChannel } from '../../lib/realtime/useChannel';
 import { LatLng, TripType } from '../../types';
 
@@ -42,6 +43,12 @@ export const ControlTower: React.FC = () => {
   const stops = active.flatMap((trip) =>
     trip.stops.flatMap((stop) => (stop.location && stop.status !== 'COMPLETED' && stop.status !== 'SKIPPED' ? [{ ...stop, location: stop.location }] : [])));
 
+  // The bell leads here, from any page and from this one
+  const { hash, key } = useLocation();
+  const alertsRef = useRef<HTMLElement>(null);
+  useEffect(() => {
+    if (hash === '#alerts') alertsRef.current?.scrollIntoView({ block: 'start', behavior: prefersStill() ? 'auto' : 'smooth' });
+  }, [hash, key]);
   const data = overview.data;
   const loading = '…';
   const percent = (value: number | null | undefined, digits = 1) => (data ? (value == null ? '–' : `${value.toFixed(digits)}%`) : loading);
@@ -100,7 +107,7 @@ export const ControlTower: React.FC = () => {
           </section>
         </div>
 
-        <section className="space-y-3">
+        <section ref={alertsRef} className="scroll-mt-24 space-y-3">
           <h3 className="font-black flex items-center gap-2"><AlertTriangle className="h-4 w-4 text-amber-500" />{t('admin.alertsFeed')} ({alerts.length})</h3>
           <AlertsFeed alerts={alerts} />
         </section>

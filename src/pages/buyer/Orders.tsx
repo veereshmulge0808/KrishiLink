@@ -2,6 +2,7 @@ import React from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ChevronRight, Package, RotateCcw } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import { useSay } from '../../i18n/say';
 import { EmptyState } from '../../components/common/EmptyState';
 import { ErrorState } from '../../components/common/ErrorState';
 import { TableSkeleton } from '../../components/common/Skeletons';
@@ -19,15 +20,16 @@ export const Orders: React.FC = () => {
   const { reorder, ready } = useReorder();
   const { t, i18n } = useTranslation();
   const isKn = i18n.language === 'kn';
+  const say = useSay();
 
   return (
-    <div className="w-full max-w-6xl mx-auto flex flex-col gap-4">
+    <div className="flex flex-col gap-4">
       <h2 className="text-xl sm:text-2xl font-black">{t('buyer.ordersTitle')}</h2>
 
       {isLoading ? (
         <TableSkeleton rows={4} />
       ) : error ? (
-        <ErrorState title="Could not load your orders" message={error.message} onRetry={() => refetch()} />
+        <ErrorState title={say('Could not load your orders')} message={error.message} onRetry={() => refetch()} />
       ) : orders.length === 0 ? (
         <EmptyState
           icon={<Package className="h-8 w-8" />}
@@ -37,7 +39,7 @@ export const Orders: React.FC = () => {
           onAction={() => navigate('/buyer')}
         />
       ) : (
-        <div className="grid gap-4 md:grid-cols-2">
+        <div className="grid gap-4 grid-cols-[repeat(auto-fit,minmax(min(100%,23rem),1fr))]">
           {orders.map((order) => {
             const status = orderStatusText(order.status, isKn);
             const kg = order.items.reduce((sum, item) => sum + lineTotals(item, order.status).kg, 0);

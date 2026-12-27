@@ -4,7 +4,7 @@
 
 Farmers list what they will harvest. Kitchens order in the evening at a price fixed for the day. Overnight the team plans the lorry routes, and by 11:30 the next morning the vegetables are collected, weighed twice and delivered. KrishiLink is the website that runs all of it, in English and Kannada.
 
-![The KrishiLink landing page: scrolling drives a painted lorry from the evening order to the morning delivery](docs/images/one-night.webp)
+![The KrishiLink landing page: a painted lorry drives from the evening order to the morning delivery](docs/images/one-night.webp)
 
 [What it solves](#what-it-solves) · [One night, step by step](#one-night-step-by-step) · [Who uses it](#who-uses-it) · [Built-in checks](#built-in-checks) · [Start it](#start-it-on-your-computer) · [Test it](#test-it) · [How it is built](#how-it-is-built)
 
@@ -13,7 +13,7 @@ Farmers list what they will harvest. Kitchens order in the evening at a price fi
 | Problem | What KrishiLink does |
 |---|---|
 | A small harvest is not worth a lorry of its own | Farms near each other share one lorry, on a planned route |
-| Farmers cannot see how their money was worked out | The weight is agreed at the farm. The statement shows the accepted weight, the price and every deduction |
+| Farmers cannot see how their money was worked out | The weight is agreed at the farm. The statement shows the accepted weight and what it is worth, and the farmer gets all of it |
 | Kitchens do not know what will arrive, or when | They order from what is really available, and follow the lorry on a map |
 | Prices change between ordering and paying | The price per kg is fixed when the order is placed. Buyers pay only for the weight they accept |
 
@@ -38,13 +38,13 @@ These hours come from the route planner: one vehicle, five farms near Kolar and 
 <td width="25%"><img src="docs/images/buyer.webp" alt="Buyer screen: the order arrives about 9:30 am, 50 km to go, with the lorry on a map"></td>
 <td width="25%"><img src="docs/images/farmer.webp" alt="Farmer screen in Kannada: 180 kg of tomatoes listed for tomorrow, and pictures of crops to add"></td>
 <td width="25%"><img src="docs/images/driver.webp" alt="Driver screen: 2 kg returned as damaged, and the buyer's four-digit delivery code"></td>
-<td width="25%"><img src="docs/images/statement.webp" alt="Farmer statement: accepted weight, commission, transport share and net amount, stamped Paid"></td>
+<td width="25%"><img src="docs/images/statement.webp" alt="Farmer statement: accepted weight, value of the harvest, nothing taken off, stamped Paid"></td>
 </tr>
 <tr>
 <td align="center"><b>Buyer</b><br>follows the lorry</td>
 <td align="center"><b>Farmer</b><br>lists a harvest, in Kannada</td>
 <td align="center"><b>Driver</b><br>delivers with a code</td>
-<td align="center"><b>Farmer</b><br>sees every deduction</td>
+<td align="center"><b>Farmer</b><br>gets the full price</td>
 </tr>
 </table>
 
@@ -77,7 +77,7 @@ These hours come from the route planner: one vehicle, five farms near Kolar and 
 
 ### The look
 
-The site is painted like a Karnataka lorry, with signboard lettering, crates, a weighing dial and yellow printed slips. The lorry sways on its springs, and in the app things move to show what just happened: a crop flies into the basket, a paid statement is stamped. There are four paint sets to choose from. All movement stops for people who ask their device for less motion.
+The site is painted like a Karnataka lorry, with signboard lettering, crates, a weighing dial and yellow printed slips. The lorry sways on its springs, and in the app things move to show what just happened: a crop flies into the basket, a paid statement is stamped. Each opening of the site brings a lorry in another colour. The vegetables are photographs, and the team's menu is a farm road from above on which the lorry drives to the open page. All movement stops for people who ask their device for less motion.
 
 ## Built-in checks
 
@@ -86,7 +86,7 @@ The site is painted like a Karnataka lorry, with signboard lettering, crates, a 
 | Arrival | The driver's phone must be near the stop (150 m, plus some room for a weak GPS signal). Only the team can record an arrival without this, with a written reason |
 | Weight | Weighed at the farm and again at the hub. A difference of more than 2% raises an alert |
 | Delivery | Needs the buyer's four-digit code. Five wrong codes lock it until the buyer asks for a new one |
-| Money | 5% commission and 3% transport share for farmers, ₹1.50 per kg delivery for buyers, all shown on screen |
+| Money | Farmers get the full published price. Buyers pay one fee for service and delivery: ₹9 per kg, ₹8 from 100 kg, ₹7 from 250 kg. The fee of an order never goes up after it is placed |
 | Privacy | Buyers and farmers see only the road from the lorry to their own address, never the other stops |
 | Access | Each role opens only its own area. Hub staff handle loads and stock only at their own hubs |
 
@@ -138,10 +138,11 @@ Sample logins, password `123456`: buyer `9876543201`, farmer `9876543202`, drive
 | API | `cd services/api && ../../.venv/bin/python -m pytest -q` |
 | Forecasts and routes | `cd krishilink-ml && ../.venv/bin/python -m pytest -q` |
 | One order through all four areas | `npm run test:journey` |
+| Every other option of every area | `npm run test:options` |
 | Main screens on phone and computer | `npm run test:screens` |
 | Watch a test lorry drive live (sample data only) | `npm run drive` |
 
-The journey and screen tests open Google Chrome. All of the last three need the app running. `test:journey` also needs **fresh sample data**. Set `APP_URL` if the app is not on port 5173.
+The journey, options and screen tests open Google Chrome. All of the last four need the app running. `test:journey` and `test:options` also need **fresh sample data**, each its own. Set `APP_URL` if the app is not on port 5173.
 
 ## How it is built
 
@@ -174,7 +175,7 @@ Seven of the ten crops have no real price after April 2026. A free data.gov.in k
 
 ## Go live
 
-Use PostgreSQL, and copy `services/api/.env.example` to `services/api/.env` with your own secret key. The API refuses to start in production with the sample key. OSRM and OpenStreetMap run public servers that are for light use only, so plan your own or a paid service for real traffic.
+Use PostgreSQL, and copy `services/api/.env.example` to `services/api/.env` with your own secret key. The API refuses to start in production without one. OSRM and OpenStreetMap run public servers that are for light use only, so plan your own or a paid service for real traffic.
 
 The first administrator is created on the server:
 
@@ -182,6 +183,13 @@ The first administrator is created on the server:
 cd services/api
 ../../.venv/bin/python -m app.create_admin --phone 9XXXXXXXXX --name "Full Name"
 ```
+
+Add `--hub "Hub name"` to create a hub staff login for that hub. A forgotten staff password is replaced with `--phone 9XXXXXXXXX --new-password`.
+
+## Who can open the admin and hub screens
+
+- **Only staff accounts.** Nobody can register as staff. The server refuses every admin and hub address to buyers, farmers, drivers and visitors, and hub staff see only their own hub. A test tries every address, so a new one cannot be left open by accident.
+- **For now, a prototype.** Staff log in like everybody else. Stricter rules for staff (a private password for each computer, a lock after five tries, short sessions) were built and taken out again. They are in commit `bea0830` for when real people use the platform.
 
 ## More documents
 

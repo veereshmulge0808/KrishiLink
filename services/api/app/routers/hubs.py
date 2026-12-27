@@ -152,10 +152,12 @@ def api_get_hub(id: uuid.UUID, db: Session = Depends(get_db)):
 
 
 @router.get("/{id}/stock-status", response_model=dict)
-def api_get_hub_stock_status(id: uuid.UUID, db: Session = Depends(get_db)):
+def api_get_hub_stock_status(id: uuid.UUID, current_user: User = Depends(require_roles(UserRole.HUB_STAFF, UserRole.ADMIN)), db: Session = Depends(get_db)):
     hub = db.query(Hub).filter(Hub.id == id).first()
     if not hub:
         raise NotFoundException("Hub", id)
+    if current_user.role == UserRole.HUB_STAFF and not db.get(HubStaff, (current_user.id, id)):
+        raise ForbiddenException("Hub staff may only view an assigned hub")
 
     statuses = db.query(HubStockStatus).filter(HubStockStatus.hub_id == id).all()
     items = []

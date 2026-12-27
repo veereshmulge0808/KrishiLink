@@ -1,12 +1,14 @@
 import React from 'react';
 import { IndianRupee } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import { useSay } from '../../i18n/say';
 import { formatPaiseToRupees } from '../../lib/format';
 import { Order } from '../../types';
 
 /** How to pay for an order. There is no online payment yet: the buyer pays by UPI and the team records it. */
 export const PaymentDue: React.FC<{ order: Order }> = ({ order }) => {
   const { t } = useTranslation();
+  const say = useSay();
   const refund = order.refund ? formatPaiseToRupees(order.refund) : '';
   if (!refund && (order.status === 'CANCELLED' || !order.total)) return null;
   const paid = order.payment_status === 'SUCCESS';
@@ -24,17 +26,18 @@ export const PaymentDue: React.FC<{ order: Order }> = ({ order }) => {
           {order.refund_sent && order.refund_reference && <p>{t('buyer.refundReference')}: <span className="font-mono break-all">{order.refund_reference}</span></p>}
         </div>
       ) : paid ? (
-        <p className="font-bold">Payment of {formatPaiseToRupees(order.total)} received</p>
+        <p className="font-bold">{say('Payment of {amount} received', { amount: formatPaiseToRupees(order.total) })}</p>
       ) : (
         <div className="space-y-1">
-          <p className="font-bold">Payment pending: {formatPaiseToRupees(order.total)}</p>
+          <p className="font-bold">{say('Payment pending: {amount}', { amount: formatPaiseToRupees(order.total) })}</p>
           {order.payment_upi_id ? (
             <p>
-              Pay to UPI ID <strong className="font-mono break-all select-all">{order.payment_upi_id}</strong> and write{' '}
-              <strong className="font-mono">{order.id.slice(0, 8)}</strong> in the note. We confirm your order after checking it.
+              {say('Pay to UPI ID')} <strong className="font-mono break-all select-all">{order.payment_upi_id}</strong>.{' '}
+              {say('Write this in the note:')} <strong className="font-mono select-all">{order.id.slice(0, 8)}</strong>.{' '}
+              {say('We confirm your order after checking it.')}
             </p>
           ) : (
-            <p>Our team will contact you with the payment details.</p>
+            <p>{say('Our team will contact you with the payment details.')}</p>
           )}
         </div>
       )}

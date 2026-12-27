@@ -7,17 +7,18 @@
  */
 import { mkdir } from 'node:fs/promises';
 import { chromium } from 'playwright-core';
+import { PASSWORD, PHONES } from './logins.mjs';
 
 const SITE = process.env.APP_URL ?? 'http://localhost:5173';
 const [shots, ...only] = process.argv.slice(2);
 const SIZES = { phone: { width: 390, height: 844 }, desktop: { width: 1440, height: 900 } };
-const LOGIN = { buyer: '9876543201', farmer: '9876543202', driver: '9876543203', admin: '9876543204' };
 const SCREENS = {
   guest: ['/', '/auth/login'],
   buyer: ['/buyer', '/buyer/cart', '/buyer/orders', '/buyer/account'],
   farmer: ['/farmer', '/farmer/threshold', '/farmer/pickup', '/farmer/payments', '/farmer/profile'],
   driver: ['/driver', '/driver/history', '/driver/profile'],
   admin: ['', '/dispatch', '/trips', '/orders', '/hubs', '/transfers', '/pricing', '/forecasts', '/payments', '/farmers', '/buyers', '/drivers', '/settings'].map((page) => `/admin${page}`),
+  hub_staff: ['/admin/hubs', '/admin/transfers'],
 };
 
 const browser = await chromium.launch({ channel: 'chrome' });
@@ -29,16 +30,16 @@ async function login(role) {
     const page = await context.newPage();
     await page.goto(`${SITE}/auth/login`);
     const phone = page.locator('input[type=tel]');
-    const demo = page.locator('.grid > button').nth(Object.keys(LOGIN).indexOf(role));
+    const demo = page.locator('.grid > button').nth(Object.keys(PHONES).indexOf(role));
     await phone.or(page.locator('.grid > button')).first().waitFor();
     if (await phone.count()) {
-      await phone.fill(LOGIN[role]);
-      await page.locator('input[type=password]').fill('123456');
+      await phone.fill(PHONES[role]);
+      await page.locator('input[type=password]').fill(PASSWORD);
       await page.locator('form button[type=submit]').click();
     } else {
       await demo.click(); // the demo build has one button per role
     }
-    await page.waitForURL(`**/${role}`);
+    await page.waitForURL((url) => !url.pathname.startsWith('/auth'));
   }
   const state = await context.storageState();
   await context.close();
@@ -72,6 +73,7 @@ const jobs = [];
 await Promise.all(Object.entries(SCREENS).map(async ([role, paths]) => {
   const wanted = paths.filter((path) => only.length === 0 || only.includes(role) || only.includes(path));
   if (wanted.length === 0) return;
+  if (role === 'hub_staff' && process.env.DEMO) return; // the demo build has no hub staff
   const storageState = await login(role);
   for (const path of wanted) for (const size of Object.keys(SIZES)) jobs.push({ role, path, size, storageState });
 }));

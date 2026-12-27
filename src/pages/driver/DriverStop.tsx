@@ -49,7 +49,7 @@ export const DriverStop: React.FC = () => {
   const pickupCrops = stop.crop_id || !API_DEMO_MODE ? crops.filter((crop) => crop.id === stop.crop_id) : crops;
 
   return (
-    <div className="flex flex-col gap-4 w-full max-w-5xl mx-auto">
+    <div className="flex flex-col gap-4">
       <button type="button" onClick={back} className="self-start min-h-[44px] flex items-center gap-1.5 text-sm font-bold text-slate-600 dark:text-slate-300">
         <ArrowLeft className="h-4 w-4" />
         {isKn ? 'ಟ್ರಿಪ್‌ಗೆ ಹಿಂತಿರುಗಿ' : 'Back to trip'}
@@ -94,6 +94,7 @@ export const DriverStop: React.FC = () => {
             vehicleCapacityKg={trip.vehicle?.capacity_kg}
             loadedKg={trip.total_actual_kg}
             arrivedAt={stop.arrived_at}
+            waitMinutes={trip.farmer_wait_minutes}
             saving={saving}
             onSubmit={savePickup}
             onSkip={skipStop}

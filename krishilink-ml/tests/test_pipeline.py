@@ -160,8 +160,10 @@ def test_curves_add_up_and_new_pairs_are_cold_start(bundle, models) -> None:
     assert [(f.hub_id, f.crop_id) for f in cold] == [("hub_kolar", "capsicum")]
     for hub_id in HUBS:
         total = sum(f.q50_kg for f in forecasts if f.hub_id == hub_id and not f.is_cold_start)
-        end = next(c for c in curves if c.hub_id == hub_id and c.hour_ist == "10:00")
-        assert np.isclose(total, end.q50_kg, atol=0.05)
+        curve = [c for c in curves if c.hub_id == hub_id]
+        # Kitchens are served from 8:30 to 11:30. Nothing is delivered before, everything by the end
+        assert (curve[0].hour_ist, curve[0].q50_kg, curve[-1].hour_ist) == ("08:30", 0.0, "11:30")
+        assert np.isclose(total, curve[-1].q50_kg, atol=0.05)
 
 
 # --- App database ----------------------------------------------------------

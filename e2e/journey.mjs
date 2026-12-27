@@ -7,11 +7,11 @@
 import assert from 'node:assert/strict';
 import { mkdir } from 'node:fs/promises';
 import { chromium } from 'playwright-core';
+import { PASSWORD, PHONES as SAMPLE } from './logins.mjs';
 
 const SITE = process.env.APP_URL ?? 'http://localhost:5173';
 const SHOTS = process.argv[2];
-const PASSWORD = '123456';
-const PHONES = { buyer: '9876543201', farmer: '9876543202', driver: '9876543203', admin: '9876543204' };
+const PHONES = { ...SAMPLE };
 const PHONE_SIZE = { width: 390, height: 844 };
 const VEMGAL = { latitude: 13.1672, longitude: 78.0821 };
 const SUGATUR = { latitude: 13.1755, longitude: 78.1512 };
@@ -79,7 +79,7 @@ try {
   const quantity = buyer.locator('main ul li').first();
   await quantity.getByLabel('Quantity in kg').fill('40');
   await quantity.getByLabel('Quantity in kg').press('Enter');
-  await buyer.locator('main dl').last().getByText('40 kg').waitFor();
+  await buyer.locator('main dl').last().getByText('40 kg × ₹9').waitFor(); // the fee for an order under 100 kg
   await done(buyer, 'buyer fills the basket');
   await buyer.getByRole('button', { name: 'Review order' }).click();
   const shown = amount(await buyer.locator('dl').last().locator('dd').last().innerText());
@@ -240,7 +240,7 @@ try {
   await done(admin, 'admin records the payout');
 
   // The buyer gets the money for the returned kg back
-  await admin.getByRole('button', { name: 'Refund', exact: true }).click();
+  await admin.locator('tbody').getByRole('button', { name: 'Refund', exact: true }).click();
   await admin.getByLabel(/Refund reference/).fill('UTR112233445566');
   await done(admin, 'admin sends the refund');
   await admin.getByRole('button', { name: 'Mark as sent' }).click();

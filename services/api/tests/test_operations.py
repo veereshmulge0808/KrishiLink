@@ -6,6 +6,7 @@ from sqlalchemy.exc import IntegrityError
 from app.core.clock import ist_today
 from app.models.enums import Grade, LedgerReason, TransferStatus, TripType, TripStatus, StopType, OrderStatus
 from app.models.listing import FarmerListing, PickupReceipt
+from app.models.platform import Setting
 from app.models.payment import LedgerEntry, Payment, Settlement
 from app.models.stock import StockLedger
 from app.services import transfer_service
@@ -78,7 +79,13 @@ def test_settlement_is_verified_and_payout_remains_pending(db_session, seed_data
     settlement, = calculate_settlements(db_session, today)
     assert float(settlement.accepted_kg) == 8
     assert settlement.gross == 20800
-    assert settlement.net == 19136
+    assert settlement.net == 20800  # the farmer gets the full price
+
+    # The team can still set deductions, and a statement that is not approved yet follows them
+    db_session.add_all([Setting(key="commission_pct", value=5), Setting(key="logistics_share_pct", value=3)])
+    db_session.commit()
+    settlement, = calculate_settlements(db_session, today)
+    assert (settlement.commission, settlement.logistics_share, settlement.net) == (1040, 624, 19136)
     approve_settlement(db_session, settlement.id, f["admin_user"])
     payment = db_session.scalar(select(Payment).where(Payment.settlement_id == settlement.id))
     assert payment.status.value == "PENDING"

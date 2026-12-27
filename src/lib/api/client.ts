@@ -12,6 +12,8 @@ import { say } from '../../i18n/say';
 const TOKEN_KEY = 'krishilink_token';
 const REFRESH_KEY = 'krishilink_refresh_token';
 const DEFAULT_TIMEOUT_MS = 15_000;
+/** Sent to the window when the server no longer accepts this login */
+export const SESSION_ENDED = 'krishilink:session-ended';
 
 const resolveApiBaseUrl = () => {
   const configured = import.meta.env.VITE_API_BASE_URL?.trim();
@@ -65,6 +67,7 @@ let refreshInFlight: Promise<boolean> | null = null;
 async function tryRefreshToken(): Promise<boolean> {
   if (typeof window === 'undefined') return false;
   const refreshToken = localStorage.getItem(REFRESH_KEY);
+  if (!refreshToken) window.dispatchEvent(new Event(SESSION_ENDED));
   if (!refreshToken || refreshToken.startsWith('mock_')) return false;
 
   if (refreshInFlight) return refreshInFlight;
@@ -76,6 +79,7 @@ async function tryRefreshToken(): Promise<boolean> {
         headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
         body: JSON.stringify({ refresh_token: refreshToken }),
       });
+      if (response.status === 401) window.dispatchEvent(new Event(SESSION_ENDED));
       if (!response.ok) return false;
       const tokens = (await response.json()) as { access_token?: string; refresh_token?: string };
       if (!tokens.access_token) return false;

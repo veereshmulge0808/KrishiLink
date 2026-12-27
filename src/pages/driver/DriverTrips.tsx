@@ -67,7 +67,7 @@ export const DriverTrips: React.FC = () => {
           }
         />
       ) : (
-        <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+        <div className="grid gap-4 grid-cols-[repeat(auto-fit,minmax(min(100%,23rem),1fr))]">
           {trips.map((trip) => {
             const done = trip.stops.filter((stop) => stop.status === 'COMPLETED' || stop.status === 'SKIPPED').length;
             return (

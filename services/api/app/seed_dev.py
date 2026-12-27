@@ -98,7 +98,7 @@ def seed() -> dict[str, str]:
                 db.add(FarmerListing(farmer_id=farmer_user.id, crop_id=crops[i].id, listing_date=today, est_kg=75 + i * 10, status=ListingStatus.ELIGIBLE, min_kg_applied=5))
             settlement = db.scalar(select(Settlement).where(Settlement.farmer_id == farmer_user.id, Settlement.settle_date == today))
             if settlement is None:
-                db.add(Settlement(farmer_id=farmer_user.id, settle_date=today, accepted_kg=20, gross=60000, commission=3000, logistics_share=1800, net=55200, status="DRAFT"))
+                db.add(Settlement(farmer_id=farmer_user.id, settle_date=today, accepted_kg=20, gross=60000, commission=0, logistics_share=0, net=60000, status="DRAFT"))
         for i, buyer_user in enumerate(buyers):
             if db.get(Buyer, buyer_user.id) is None:
                 db.add(Buyer(user_id=buyer_user.id, business_name=names[UserRole.BUYER][i], business_type="restaurant", address="Bengaluru, Karnataka", delivery_hub_id=[city_a.id, city_b.id, central.id][i], approved=True))
@@ -150,7 +150,7 @@ def seed() -> dict[str, str]:
         # A pending order and historical delivered order make buyer history immediately useful.
         for buyer_user, order_status in [(buyers[0], OrderStatus.PLACED), (buyers[1], OrderStatus.DELIVERED)]:
             if not db.scalar(select(Order).where(Order.buyer_id == buyer_user.id, Order.delivery_date == today + timedelta(days=1))):
-                order = Order(buyer_id=buyer_user.id, delivery_hub_id=city_a.id, delivery_date=today + timedelta(days=1), status=order_status, subtotal=75000, delivery_fee=7500, total=82500, payment_mode=PaymentMode.PREPAID)
+                order = Order(buyer_id=buyer_user.id, delivery_hub_id=city_a.id, delivery_date=today + timedelta(days=1), status=order_status, subtotal=75000, delivery_fee=22500, total=97500, payment_mode=PaymentMode.PREPAID)
                 db.add(order)
                 db.flush()
                 db.add(OrderItem(order_id=order.id, crop_id=crops[0].id, qty_kg=25, confirmed_kg=25, delivered_kg=25 if order_status == OrderStatus.DELIVERED else None, price_per_kg_locked=3000))

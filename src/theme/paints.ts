@@ -1,10 +1,9 @@
 /**
- * The paint sets a person can choose. Each one repaints the lorry and the whole app.
+ * The colours of the app. The first set is the app itself; the others paint the backs of the lorries on the landing page.
  * tailwind.config.js turns every set into CSS variables, so colours are written down only here.
  */
 export interface Paint {
   id: string;
-  name: { en: string; kn: string };
   /** Body of the lorry: headers, buttons and links. White text must be readable on it. */
   body: string;
   /** Cab and signs: "you are here" and the next step. Dark text must be readable on it. */
@@ -16,10 +15,10 @@ export interface Paint {
 }
 
 export const PAINTS: Paint[] = [
-  { id: 'highway', name: { en: 'Highway blue', kn: 'ಹೆದ್ದಾರಿ ನೀಲಿ' }, body: '#0b3f8f', sign: '#ffc20e', trim: '#c51d1a', petal: '#f58fb0', leaf: '#2b7f31' },
-  { id: 'peacock', name: { en: 'Peacock', kn: 'ನವಿಲು' }, body: '#005a61', sign: '#ffb83d', trim: '#d02a55', petal: '#8fdccb', leaf: '#5b3a8c' },
-  { id: 'brinjal', name: { en: 'Brinjal', kn: 'ಬದನೆಕಾಯಿ' }, body: '#5a2170', sign: '#ffbe3b', trim: '#d6286a', petal: '#ffa9c6', leaf: '#1f8a70' },
-  { id: 'coffee', name: { en: 'Coorg coffee', kn: 'ಕೊಡಗಿನ ಕಾಫಿ' }, body: '#5b2c1c', sign: '#ffae34', trim: '#0f7f7a', petal: '#ffd9a0', leaf: '#6f8f2a' },
+  { id: 'highway', body: '#0b3f8f', sign: '#ffc20e', trim: '#c51d1a', petal: '#f58fb0', leaf: '#2b7f31' },
+  { id: 'peacock', body: '#005a61', sign: '#ffb83d', trim: '#d02a55', petal: '#8fdccb', leaf: '#5b3a8c' },
+  { id: 'brinjal', body: '#5a2170', sign: '#ffbe3b', trim: '#d6286a', petal: '#ffa9c6', leaf: '#1f8a70' },
+  { id: 'coffee', body: '#5b2c1c', sign: '#ffae34', trim: '#0f7f7a', petal: '#ffd9a0', leaf: '#6f8f2a' },
 ];
 
 export const DEFAULT_PAINT = PAINTS[0].id;
@@ -48,6 +47,3 @@ export function paintVariables(paint: Paint): Record<string, string> {
     '--page': mix(paint.body, '#ffffff', 0.955),
   };
 }
-
-/** A colour of the current paint for drawings and maps */
-export const paintColour = (name: string) => `rgb(var(--${name}))`;

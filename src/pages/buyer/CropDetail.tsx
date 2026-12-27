@@ -12,12 +12,14 @@ import { ArrowLeft } from 'lucide-react';
 import { Button } from '../../components/ui/button';
 import { ErrorState } from '../../components/common/ErrorState';
 import { useTranslation } from 'react-i18next';
+import { useSay } from '../../i18n/say';
 
 export const CropDetail: React.FC = () => {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const { t, i18n } = useTranslation();
   const isKn = i18n.language === 'kn';
+  const say = useSay();
 
   useMarketplaceEvents();
 
@@ -33,8 +35,8 @@ export const CropDetail: React.FC = () => {
     return (
       <div className="p-4">
         <ErrorState
-          title="Crop unavailable"
-          message="We could not load this crop's latest harvest details."
+          title={say('Crop unavailable')}
+          message={say("We could not load this crop's latest harvest details.")}
           onRetry={() => refetch()}
         />
       </div>
@@ -48,16 +50,16 @@ export const CropDetail: React.FC = () => {
   const days = (count: number) => (isKn ? `${count} ದಿನ` : count === 1 ? '1 day' : `${count} days`);
 
   return (
-    <div className="mx-auto flex w-full max-w-5xl flex-col gap-4">
+    <div className="flex flex-col gap-4">
       <button type="button" onClick={() => (window.history.state?.idx > 0 ? navigate(-1) : navigate('/buyer'))} className="flex min-h-[44px] items-center gap-1.5 self-start font-medium text-slate-600 hover:text-ink dark:text-slate-300">
         <ArrowLeft className="h-5 w-5" />
         {t('common.back')}
       </button>
 
-      <div className="grid gap-6 lg:grid-cols-2 lg:items-start lg:gap-10">
+      <div className="grid gap-6 lg:grid-cols-[minmax(0,5fr)_minmax(0,4fr)] lg:items-start lg:gap-10">
         <section>
           <div style={{ viewTransitionName: 'crop' } as React.CSSProperties} className="flex items-end justify-center overflow-hidden rounded-2xl bg-sign-400 px-6 pt-8">
-            <CrateStack kg={60} crop={cropArt(crop.name_en, crop.id)} className="aspect-[5/3] w-full max-w-sm" />
+            <CrateStack kg={60} crop={cropArt(crop.name_en, crop.id)} className="aspect-[5/3] w-full max-w-sm 2xl:max-w-lg" />
           </div>
           <div className="mt-5 flex items-start justify-between gap-4">
             <div>

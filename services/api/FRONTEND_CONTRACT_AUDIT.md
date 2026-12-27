@@ -6,16 +6,16 @@ Addresses are below `/api/v1`. All calls go through `src/lib/api/client.ts`, whi
 
 | Screen | Calls |
 |---|---|
-| Login | `/auth/login`, `/auth/register`, `/me` |
+| Login | `/auth/login`, `/auth/register`, `/me`, `/closing-times` |
 | Code entry (development only) | `/auth/otp/request`, `/auth/otp/verify` |
 
 ## Buyer
 
 | Screen | Calls |
 |---|---|
-| Market | `/crops`, `/marketplace/listings`, `/buyers/me`, `/events/stream` |
+| Market | `/crops`, `/marketplace/listings`, `/buyers/me`, `/fees`, `/closing-times`, `/events/stream` |
 | Crop | `/catalog/crops/{id}`, `/marketplace/listings`, `/events/stream` |
-| Cart, checkout | `/buyers/me`, `/crops`, `POST /orders/checkout` |
+| Cart, checkout | `/buyers/me`, `/crops`, `/fees`, `POST /orders/checkout` |
 | Orders | `/orders/history`, `/crops` |
 | Tracking | `/orders/{id}/tracking`, `…/delivery-code`, `…/cancel` |
 | Account | `GET, PUT /buyers/me`, `PUT /me` |
@@ -24,7 +24,7 @@ Addresses are below `/api/v1`. All calls go through `src/lib/api/client.ts`, whi
 
 | Screen | Calls |
 |---|---|
-| Today | `/crops`, `/farmers/me/listings`, `/farmers/me/threshold`, `/events/stream` |
+| Today | `/crops`, `/farmers/me/listings`, `/farmers/me/threshold`, `/closing-times`, `/events/stream` |
 | Smallest load | `GET, PUT /farmers/me/threshold` |
 | Pickup | `/farmers/me/pickup` |
 | Money | `/farmers/me/settlements` |

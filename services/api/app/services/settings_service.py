@@ -21,6 +21,10 @@ _RANGES = {
     "commission_pct": (0, 40),
     "logistics_share_pct": (0, 40),
     "delivery_fee_per_kg": (0, 100),
+    "bulk_from_kg": (1, 100_000),
+    "bulk_fee_per_kg": (0, 100),
+    "large_from_kg": (1, 100_000),
+    "large_fee_per_kg": (0, 100),
 }
 
 
@@ -33,9 +37,14 @@ def default_settings() -> dict[str, Any]:
         "variance_tolerance_pct": settings.WEIGHT_VARIANCE_TOLERANCE_PCT,
         "farmer_wait_minutes": 10,
         "arrival_geofence_m": settings.ARRIVAL_GEOFENCE_METERS,
-        "commission_pct": 5.0,
-        "logistics_share_pct": 3.0,
-        "delivery_fee_per_kg": 1.5,
+        # The farmer is paid the full published price. The buyer pays one fee, lower for bigger orders
+        "commission_pct": 0.0,
+        "logistics_share_pct": 0.0,
+        "delivery_fee_per_kg": 9.0,
+        "bulk_from_kg": 100,
+        "bulk_fee_per_kg": 8.0,
+        "large_from_kg": 250,
+        "large_fee_per_kg": 7.0,
         "payment_upi_id": "",
     }
 
@@ -75,3 +84,26 @@ def validate_settings(values: dict[str, Any]) -> dict[str, Any]:
         else:
             raise BusinessRuleException(f"Unknown setting: {key}")
     return clean
+
+
+def check_fee_steps(rules: dict[str, Any]) -> None:
+    """A bigger order must never cost more per kg than a smaller one."""
+    if rules["large_from_kg"] <= rules["bulk_from_kg"]:
+        raise BusinessRuleException("A large order must start at more kg than a bulk order")
+    if not rules["delivery_fee_per_kg"] >= rules["bulk_fee_per_kg"] >= rules["large_fee_per_kg"]:
+        raise BusinessRuleException("The fee per kg must not go up for bigger orders")
+
+
+def fee_steps(db: Session) -> list[dict[str, Any]]:
+    """What the buyer pays for service and delivery, in paise per kg, by the size of the whole order."""
+    rules = get_settings(db)
+    return [
+        {"from_kg": from_kg, "per_kg": round(float(rules[fee]) * 100)}
+        for from_kg, fee in ((0, "delivery_fee_per_kg"), (rules["bulk_from_kg"], "bulk_fee_per_kg"),
+                             (rules["large_from_kg"], "large_fee_per_kg"))
+    ]
+
+
+def fee_rate(db: Session, order_kg: float) -> int:
+    """Paise per kg for an order of this size."""
+    return [step["per_kg"] for step in fee_steps(db) if order_kg >= step["from_kg"] - 1e-6][-1]

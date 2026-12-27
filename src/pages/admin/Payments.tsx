@@ -129,8 +129,11 @@ export const Payments: React.FC = () => {
     { header: say('Collected on'), accessorKey: 'date', sortable: true, cell: (row) => formatDate(row.date) },
     { header: say('Accepted'), accessorKey: 'accepted_kg', sortable: true, cell: (row) => `${row.accepted_kg} kg` },
     { header: say('Produce value'), accessorKey: 'gross_amount', cell: (row) => formatPaiseToRupees(row.gross_amount) },
-    { header: say('Commission'), accessorKey: 'commission_amount', cell: (row) => `− ${formatPaiseToRupees(row.commission_amount)}` },
-    { header: say('Transport'), accessorKey: 'logistics_share', cell: (row) => `− ${formatPaiseToRupees(row.logistics_share)}` },
+    // Only while there are statements with deductions
+    ...(settlements.some((row) => row.net_amount !== row.gross_amount) ? [
+      { header: say('Commission'), accessorKey: 'commission_amount', cell: (row) => `− ${formatPaiseToRupees(row.commission_amount)}` },
+      { header: say('Transport'), accessorKey: 'logistics_share', cell: (row) => `− ${formatPaiseToRupees(row.logistics_share)}` },
+    ] satisfies Column<FarmerSettlement>[] : []),
     { header: say('To pay'), accessorKey: 'net_amount', sortable: true, cell: (row) => <span className="font-black">{formatPaiseToRupees(row.net_amount)}</span> },
     { header: say('Status'), accessorKey: 'status', sortable: true, cell: (row) => <StatusBadge status={say(STATUS[row.status].label)} variant={STATUS[row.status].tone} /> },
     {

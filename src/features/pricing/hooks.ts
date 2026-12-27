@@ -2,12 +2,15 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import {
   getAdminOverview,
   getAlerts,
+  getClosingTimes,
+  getFees,
   getPricingForecasts,
   getPublishedPrices,
   getSettings,
   publishPrices,
   updateSettings,
 } from '../../lib/api';
+import type { ClosingTimes } from '../../lib/closing';
 import { MLPriceForecast } from '../../types';
 import { API_DEMO_MODE, requestApi } from '../../lib/api/client';
 import { planDemoRoutes } from '../../lib/api/mock/demoRoutes';
@@ -20,6 +23,7 @@ export type LiveMLPriceForecast = MLPriceForecast & {
   is_stale?: boolean;
   last_price_date?: string;
   data_age_days?: number;
+  generated_at?: string;
   source?: 'live_ml' | 'mock';
 };
 
@@ -36,6 +40,7 @@ export interface LiveDemandForecastRow {
   suggested_procurement_kg: number;
   is_cold_start: boolean;
   model_type: 'v1_baseline' | 'v2_lgbm';
+  orders_source: 'simulated' | 'app_database';
 }
 
 export interface LiveDemandCurvePoint {
@@ -79,6 +84,7 @@ async function fetchPricingForecasts(): Promise<LiveMLPriceForecast[]> {
     is_stale: Boolean(payload.is_stale),
     last_price_date: item.last_price_date ?? undefined,
     data_age_days: item.data_age_days ?? undefined,
+    generated_at: item.generated_at,
     source: 'live_ml',
   }));
 }
@@ -101,11 +107,12 @@ export function usePricingForecasts() {
     queryKey: ['pricing_forecasts'],
     queryFn: fetchPricingForecasts,
     retry: 1,
+    refetchInterval: 5 * 60_000, // new mandi prices change the suggestions during the day
   });
 }
 
 export function usePublishedPrices() {
-  return useQuery({ queryKey: ['published_prices'], queryFn: getPublishedPrices });
+  return useQuery({ queryKey: ['published_prices'], queryFn: getPublishedPrices, refetchInterval: 60_000 });
 }
 
 export function useDemandForecasts() {
@@ -148,11 +155,24 @@ export function useSettings() {
   });
 }
 
+/** What the kitchen pays us per kg, and the farmer's share of the price. */
+export const useFees = () => useQuery({ queryKey: ['fees'], queryFn: getFees });
+
+/** The usual hours, shown for the moment until the ones from Settings arrive */
+const USUAL: ClosingTimes = { listing: '18:00', order: '20:00' };
+
+/** When farmers and kitchens have to be done for the next day. */
+export const useClosingTimes = (): ClosingTimes => useQuery({ queryKey: ['closing_times'], queryFn: getClosingTimes }).data ?? USUAL;
+
 export function useUpdateSettings() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: updateSettings,
-    onSuccess: (settings) => qc.setQueryData(['settings'], settings),
+    onSuccess: (settings) => {
+      qc.setQueryData(['settings'], settings);
+      qc.invalidateQueries({ queryKey: ['fees'] });
+      qc.invalidateQueries({ queryKey: ['closing_times'] });
+    },
   });
 }
 

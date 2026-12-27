@@ -36,7 +36,11 @@ const GROUPS: { title: Text; rules: Rule[] }[] = [
     rules: [
       { key: 'commission_pct', label: 'Commission (%)', hint: 'Taken from the farmer’s produce value', type: 'number', min: 0, max: 40, step: '0.1' },
       { key: 'logistics_share_pct', label: 'Transport share (%)', hint: 'Taken from the farmer’s produce value', type: 'number', min: 0, max: 40, step: '0.1' },
-      { key: 'delivery_fee_per_kg', label: 'Delivery fee (₹ per kg)', hint: 'Added to the buyer’s bill', type: 'number', min: 0, max: 100, step: '0.05' },
+      { key: 'delivery_fee_per_kg', label: 'Fee for small orders (₹ per kg)', hint: 'Service and delivery, added to the buyer’s bill', type: 'number', min: 0, max: 100, step: '0.05' },
+      { key: 'bulk_from_kg', label: 'A bulk order starts at (kg)', hint: 'The weight of the whole order', type: 'number', min: 1, max: 100000 },
+      { key: 'bulk_fee_per_kg', label: 'Fee for bulk orders (₹ per kg)', hint: 'For every kilogram of the order', type: 'number', min: 0, max: 100, step: '0.05' },
+      { key: 'large_from_kg', label: 'A large order starts at (kg)', hint: 'The weight of the whole order', type: 'number', min: 1, max: 100000 },
+      { key: 'large_fee_per_kg', label: 'Fee for large orders (₹ per kg)', hint: 'For every kilogram of the order', type: 'number', min: 0, max: 100, step: '0.05' },
       { key: 'payment_upi_id', label: 'Your UPI ID', hint: 'Buyers see this when they pay for an order', type: 'text' },
     ],
   },

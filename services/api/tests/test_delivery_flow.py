@@ -13,7 +13,7 @@ from app.models.payment import Payment
 from app.models.platform import AuditLog
 from app.models.stock import StockLedger
 from app.services.stock_service import get_hub_physical_stock
-from tests.conftest import make_auth_headers
+from tests.conftest import before_closing, make_auth_headers
 
 API = "/api/v1"
 
@@ -73,9 +73,9 @@ def test_order_is_paid_allocated_dispatched_and_delivered(api, who, seed_data, d
     assert allocate(api, who, seed_data, order["id"], 30, reference="").status_code == 422
     assert allocate(api, who, seed_data, order["id"], 41).status_code == 422
     allocated = allocate(api, who, seed_data, order["id"], 30).json()
-    # 30 kg x Rs 26 plus Rs 1.50 per kg delivery
-    assert (allocated["status"], allocated["total"], allocated["payment_status"]) == ("CONFIRMED", 82500, "SUCCESS")
-    assert db_session.query(Payment).one().amount == 82500
+    # 30 kg x Rs 26 plus the fee of Rs 9 per kg
+    assert (allocated["status"], allocated["total"], allocated["payment_status"]) == ("CONFIRMED", 105000, "SUCCESS")
+    assert db_session.query(Payment).one().amount == 105000
 
     trip = dispatch(api, who, seed_data, order["id"]).json()
     path = f"{API}/trips/{trip['id']}"
@@ -102,12 +102,12 @@ def test_order_is_paid_allocated_dispatched_and_delivered(api, who, seed_data, d
     done = api.post(f"{stop}/deliver", headers=who["driver"], json={"otp": code, "items": report})
     assert done.status_code == 200 and done.json()["status"] == "COMPLETED"
     assert api.post(f"{path}/return", headers=who["driver"]).json()["status"] == "RETURNED"
-    # 1 kg went back: Rs 26 plus its Rs 1.50 of the delivery fee
+    # 1 kg went back: Rs 26 plus its Rs 9 of the fee
     seen = api.get(f"{API}/orders/history/{order['id']}", headers=who["buyer"]).json()
-    assert (seen["status"], seen["subtotal"], seen["delivery_fee"], seen["total"]) == ("DELIVERED", 75400, 4350, 79750)
-    assert (seen["payment_status"], seen["refund"], seen["refund_sent"]) == ("SUCCESS", 2750, False)
+    assert (seen["status"], seen["subtotal"], seen["delivery_fee"], seen["total"]) == ("DELIVERED", 75400, 26100, 101500)
+    assert (seen["payment_status"], seen["refund"], seen["refund_sent"]) == ("SUCCESS", 3500, False)
     alerts = api.get(f"{API}/admin/alerts", headers=who["admin"]).json()["items"]
-    assert any("27.50" in alert["message"] and "did not accept" in alert["message"] for alert in alerts)
+    assert any("35" in alert["message"] and "did not accept" in alert["message"] for alert in alerts)
     assert api.get(f"{API}/admin/overview", headers=who["admin"]).json()["deliveries_measured"] == 1
     assert {row.action for row in db_session.query(AuditLog)} >= {"order.allocate"}
 
@@ -189,9 +189,38 @@ def test_settings_are_validated_and_change_behaviour(api, who, seed_data):
 
     for bad in ({"order_cutoff_time": "25:00"}, {"commission_pct": 90}, {"surprise": 1}, {"payment_upi_id": "nope"}):
         assert save(bad).status_code == 422
-    assert save({"delivery_fee_per_kg": 2, "payment_upi_id": "pilot@okbank"}).status_code == 200
+    assert save({"delivery_fee_per_kg": 9.5, "payment_upi_id": "pilot@okbank"}).status_code == 200
     order = place_order(api, who, seed_data, 10)
-    assert order["delivery_fee"] == 2000 and order["payment_upi_id"] == "pilot@okbank"
+    assert order["delivery_fee"] == 9500 and order["payment_upi_id"] == "pilot@okbank"
+
+
+def test_pages_show_the_closing_times_from_settings(api, who, seed_data):
+    assert api.get(f"{API}/closing-times").json() == {"listing": "18:00", "order": "20:00"}  # public
+    times = {"settings": {"listing_cutoff_time": "17:30", "order_cutoff_time": "19:00"}}
+    assert api.put(f"{API}/admin/settings", headers=who["admin"], json=times).status_code == 200
+    assert api.get(f"{API}/closing-times").json() == {"listing": "17:30", "order": "19:00"}
+
+
+def test_bigger_orders_pay_less_per_kg(api, who, seed_data):
+    fees = api.get(f"{API}/fees").json()  # public: the landing page shows it
+    assert fees == {"steps": [{"from_kg": 0, "per_kg": 900}, {"from_kg": 100, "per_kg": 800}, {"from_kg": 250, "per_kg": 700}],
+                    "farmer_share_pct": 100}
+    for kg, fee in ((99, 89_100), (100, 80_000), (249, 199_200), (250, 175_000)):
+        assert place_order(api, who, seed_data, kg)["delivery_fee"] == fee
+
+
+def test_the_fee_of_an_order_never_goes_up_after_it_is_placed(api, who, seed_data):
+    order = place_order(api, who, seed_data, 100)
+    changed = api.put(f"{API}/admin/settings", headers=who["admin"], json={"settings": {"delivery_fee_per_kg": 12, "bulk_fee_per_kg": 11}})
+    assert changed.status_code == 200
+    # We can bring only 90 kg, and the fees have gone up since. The buyer still pays Rs 8 per kg
+    assert allocate(api, who, seed_data, order["id"], 90).json()["total"] == 90 * (2600 + 800)
+
+
+def test_a_bigger_order_can_not_be_made_dearer_per_kg(api, who, seed_data):
+    for bad in ({"bulk_fee_per_kg": 10}, {"large_fee_per_kg": 8.5}, {"delivery_fee_per_kg": 7.5}, {"large_from_kg": 100}, {"bulk_from_kg": 300}):
+        assert api.put(f"{API}/admin/settings", headers=who["admin"], json={"settings": bad}).status_code == 422
+    assert api.get(f"{API}/fees").json()["steps"][1] == {"from_kg": 100, "per_kg": 800}
 
 
 def test_directory_lets_admin_add_a_driver_who_can_log_in(api, who, seed_data):
@@ -289,6 +318,94 @@ def test_published_prices_can_be_read_back(api, who, seed_data):
     assert api.get(f"{API}/admin/prices", headers=who["buyer"]).status_code == 403
 
 
+def _publish(api, who, seed_data, day, reference):
+    item = {"crop": seed_data["tomato"].slug, "low": 1000, "high": 6000, "reference": reference}
+    return api.post(f"{API}/admin/prices", headers=who["admin"], json={"date": str(day), "items": [item]})
+
+
+def list_tomatoes(api, who, seed_data, day, kg=80):
+    return api.post(f"{API}/farmers/me/listings", headers=who["farmer"], json={
+        "crop_id": str(seed_data["tomato"].id), "est_kg": kg, "listing_date": str(day)})
+
+
+def _tomato(api, who, day):
+    prices = api.get(f"{API}/admin/prices?date={day}", headers=who["admin"]).json()
+    return next(row for row in prices["items"] + prices["missing"] if row["slug"] == "tomato"), prices["fees"]
+
+
+def test_the_team_sees_what_a_new_price_costs_on_earlier_orders(api, who, seed_data):
+    """An order keeps its price. Farmers are paid the price of the day, so the difference is ours."""
+    first, second = place_order(api, who, seed_data, 40), place_order(api, who, seed_data, 20)
+    day, paid = first["delivery_date"], first["items"][0]["price_per_kg_locked"]
+    row, fees = _tomato(api, who, day)
+    assert (row["ordered_kg"], row["ordered_price"], fees) == (60, paid, first["delivery_fee"] + second["delivery_fee"])
+
+    assert _publish(api, who, seed_data, day, paid + 500).status_code == 200
+    row, _ = _tomato(api, who, day)
+    assert (row["reference"], row["ordered_price"]) == (paid + 500, paid)
+    again = api.get(f"{API}/orders/{first['id']}", headers=who["buyer"]).json()
+    assert again["items"][0]["price_per_kg_locked"] == paid and again["total"] == first["total"]
+
+    api.post(f"{API}/orders/{second['id']}/cancel", headers=who["buyer"])
+    row, fees = _tomato(api, who, day)
+    assert (row["ordered_kg"], fees) == (40, first["delivery_fee"])
+
+
+@pytest.mark.parametrize("cutoff, lower", [("23:59", 200), ("00:00", 409)])
+def test_a_price_does_not_go_down_once_farmers_are_committed(api, who, seed_data, cutoff, lower):
+    day = ist_today() + timedelta(days=1)
+    assert _publish(api, who, seed_data, day, 3000).status_code == 200
+    settings = {"settings": {"listing_cutoff_time": cutoff}}
+    assert api.put(f"{API}/admin/settings", headers=who["admin"], json=settings).status_code == 200
+    assert _publish(api, who, seed_data, day, 2900).status_code == 200, "nobody has listed this crop yet"
+    with before_closing():
+        assert list_tomatoes(api, who, seed_data, day).status_code == 201
+
+    row, _ = _tomato(api, who, day)
+    assert row["listed_kg"] == 80 and row["can_go_down"] == (lower == 200)
+    assert _publish(api, who, seed_data, day, 2800).status_code == lower
+    assert _publish(api, who, seed_data, day, 3100).status_code == 200
+    mine = api.get(f"{API}/farmers/me/listings", headers=who["farmer"]).json()["items"]
+    assert next(row for row in mine if row["listing_date"] == str(day))["price_per_kg"] == 3100
+
+
+def test_nothing_in_the_farmers_list_changes_after_it_closes(api, who, seed_data):
+    tomorrow = ist_today() + timedelta(days=1)
+    with before_closing():
+        listing = list_tomatoes(api, who, seed_data, tomorrow).json()
+    closed = {"settings": {"listing_cutoff_time": "00:00"}}  # the list for tomorrow closed when today began
+    assert api.put(f"{API}/admin/settings", headers=who["admin"], json=closed).status_code == 200
+
+    mine = f"{API}/farmers/me/listings/{listing['id']}"
+    refused = [
+        list_tomatoes(api, who, seed_data, tomorrow, kg=30),  # listing the crop again would replace the 80 kg
+        list_tomatoes(api, who, seed_data, ist_today()),
+        api.put(mine, headers=who["farmer"], json={"est_kg": 30}),
+        api.delete(mine, headers=who["farmer"]),
+    ]
+    assert [(answer.status_code, answer.json()["error"]["code"]) for answer in refused] == [(400, "CUTOFF_PASSED")] * 4
+    items = api.get(f"{API}/farmers/me/listings", headers=who["farmer"]).json()["items"]
+    assert [(item["est_kg"], item["status"]) for item in items] == [(80, "ELIGIBLE")]
+    assert list_tomatoes(api, who, seed_data, tomorrow + timedelta(days=1)).status_code == 201, "the day after is still open"
+
+
+def test_the_team_is_reminded_of_tomorrows_price(api, who, seed_data):
+    today = ist_today()
+    tomorrow = today + timedelta(days=1)
+
+    def reminded():
+        alerts = api.get(f"{API}/admin/alerts", headers=who["admin"]).json()["items"]
+        return any("price for tomorrow" in alert["title"] for alert in alerts)
+
+    assert _publish(api, who, seed_data, today, 3000).status_code == 200
+    assert not reminded()
+    with before_closing():
+        list_tomatoes(api, who, seed_data, tomorrow)
+    assert reminded()
+    assert _publish(api, who, seed_data, tomorrow, 3000).status_code == 200
+    assert not reminded()
+
+
 def test_the_business_day_follows_india_time(monkeypatch):
     class LateEvening(datetime):
         @classmethod
@@ -310,7 +427,9 @@ def test_arrival_needs_the_driver_to_be_there_or_the_team_to_confirm(api, who, s
     trip = response.json()["id"]
     api.post(f"{API}/trips/{trip}/acknowledge", headers=who["driver"])
     assert api.post(f"{API}/trips/{trip}/start", headers=who["driver"]).status_code == 200
+    assert api.put(f"{API}/admin/settings", headers=who["admin"], json={"settings": {"farmer_wait_minutes": 4}}).status_code == 200
     detail = api.get(f"{API}/driver/me/trips/{trip}", headers=who["driver"]).json()
+    assert detail["farmer_wait_minutes"] == 4  # the waiting time of Settings reaches the driver
     arrive = f"{API}/trips/{trip}/stops/{detail['stops'][0]['id']}/arrive"
     near = {"lat": 12.9027, "lng": 77.6}  # about 300 m away
 
@@ -369,7 +488,7 @@ def test_checkout_is_the_only_way_to_order_and_never_orders_twice(api, who, seed
     assert db_session.query(Payment).count() == 1
 
 
-@pytest.mark.parametrize("accepted,total,paid,refund", [(40, 110000, True, 0), (25, 68750, False, 0), (0, 0, False, 0), (0, 0, True, 110000)])
+@pytest.mark.parametrize("accepted,total,paid,refund", [(40, 140000, True, 0), (25, 87500, False, 0), (0, 0, False, 0), (0, 0, True, 140000)])
 def test_the_buyer_pays_only_for_accepted_kg(api, who, seed_data, db_session, accepted, total, paid, refund):
     stock(db_session, seed_data, 100)
     order = place_order(api, who, seed_data)
@@ -399,7 +518,7 @@ def test_a_refund_is_recorded_once_and_its_alert_goes_away(api, who, seed_data, 
         return [row["title"] for row in api.get(f"{API}/admin/alerts", headers=who["admin"]).json()["items"]]
 
     refund = api.get(f"{API}/admin/refunds", headers=who["admin"]).json()["items"][0]
-    assert (refund["amount"], refund["sent"], refund["buyer_name"], refund["paid_with"]) == (110000, False, "Hotel Anand", "UPI123456")
+    assert (refund["amount"], refund["sent"], refund["buyer_name"], refund["paid_with"]) == (140000, False, "Hotel Anand", "UPI123456")
     assert "Refund due" in alerts()
 
     send = f"{API}/admin/refunds/{refund['id']}/mark-sent"
@@ -410,7 +529,7 @@ def test_a_refund_is_recorded_once_and_its_alert_goes_away(api, who, seed_data, 
     assert api.post(send, headers=who["admin"], json={"reference": "UTR0005678"}).status_code == 409
     assert "Refund due" not in alerts()
     seen = api.get(f"{API}/orders/history/{order['id']}", headers=who["buyer"]).json()
-    assert (seen["refund"], seen["refund_sent"], seen["refund_reference"]) == (110000, True, "UTR0001234")
+    assert (seen["refund"], seen["refund_sent"], seen["refund_reference"]) == (140000, True, "UTR0001234")
     assert db_session.query(AuditLog).filter_by(action="refund.sent").count() == 1
 
     second = place_order(api, who, seed_data)

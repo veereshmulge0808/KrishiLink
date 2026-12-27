@@ -21,8 +21,11 @@ PUBLISHED_DIR.mkdir(parents=True, exist_ok=True)
 
 def _dump_json(path: Path, payload: Any) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
-    with path.open("w", encoding="utf-8") as f:
+    # Swapped in when complete: the app may be reading while a new forecast is published
+    draft = path.with_suffix(".tmp")
+    with draft.open("w", encoding="utf-8") as f:
         json.dump(payload, f, indent=2, default=str)
+    draft.replace(path)
 
 
 def publish_to_json(

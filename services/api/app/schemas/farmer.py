@@ -96,6 +96,7 @@ class FarmerListingResponse(BaseModel):
     created_at: datetime
     message_kn: Optional[str] = None
     cutoff_at: Optional[datetime] = None
+    price_per_kg: Optional[int] = Field(default=None, description="Published price for the listing date, paise. Empty until it is out")
 
     model_config = ConfigDict(from_attributes=True)
 

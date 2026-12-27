@@ -8,6 +8,7 @@ from app.routers.admin import (
     api_admin_overview, api_dispatch_pool,
     api_admin_map_live, api_get_settings, api_update_settings
 )
+from tests.conftest import before_closing
 
 
 def test_admin_control_tower_and_dispatch(db_session, seed_data):
@@ -17,15 +18,16 @@ def test_admin_control_tower_and_dispatch(db_session, seed_data):
     today = ist_today()
 
     # 1. Create an eligible farmer listing for today
-    submit_listing(
-        data=FarmerListingCreate(
-            crop_id=tomato_id,
-            est_kg=150.0,
-            listing_date=today
-        ),
-        current_user=farmer_user,
-        db=db_session
-    )
+    with before_closing():
+        submit_listing(
+            data=FarmerListingCreate(
+                crop_id=tomato_id,
+                est_kg=150.0,
+                listing_date=today
+            ),
+            current_user=farmer_user,
+            db=db_session
+        )
 
     # 2. View dispatch pool
     pool = api_dispatch_pool(date=today, current_user=admin_user, db=db_session)

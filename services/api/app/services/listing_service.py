@@ -44,6 +44,12 @@ def listing_cutoff(listing_date: date, db: Optional[Session] = None) -> datetime
     )
 
 
+def refuse_if_closed(db: Session, listing_date: date, action: str) -> None:
+    """The routes and the prices are made from the list, so nothing in it changes once it has closed."""
+    if check_cutoff_passed(listing_date, db):
+        raise CutoffPassedException(cutoff_time=f"D-1 {get_setting(db, 'listing_cutoff_time')} IST", action=action)
+
+
 def create_or_update_listing(
     db: Session,
     farmer_id: uuid.UUID,
@@ -52,17 +58,12 @@ def create_or_update_listing(
     est_kg: float,
     ready_from: Optional[datetime] = None,
     ready_by: Optional[datetime] = None,
-    enforce_cutoff: bool = True
 ) -> FarmerListing:
     crop = db.query(Crop).filter(Crop.id == crop_id, Crop.active == True).first()
     if not crop:
         raise NotFoundException("Crop", crop_id)
 
-    if enforce_cutoff and check_cutoff_passed(listing_date, db):
-        raise CutoffPassedException(
-            cutoff_time=f"D-1 {get_setting(db, 'listing_cutoff_time')} IST",
-            action="new listings or edits"
-        )
+    refuse_if_closed(db, listing_date, "new listings or edits")
 
     min_kg = get_applicable_threshold(db, farmer_id, crop_id)
 

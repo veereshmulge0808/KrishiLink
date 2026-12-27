@@ -38,8 +38,8 @@ export const DriverLayout: React.FC = () => {
   const banner = (
     <>
       {(!isOnline || queue.pending > 0) && (
-        <div className="bg-amber-400 text-slate-950 px-4 sm:px-6 py-2 text-sm font-bold" role="status">
-          <div className="max-w-7xl mx-auto flex items-center justify-between gap-3">
+        <div className="bg-amber-400 text-slate-950 px-4 sm:px-6 lg:px-8 2xl:px-10 py-2 text-sm font-bold" role="status">
+          <div className="flex items-center justify-between gap-3">
             <span className="flex items-center gap-2">
               {!isOnline && <WifiOff className="h-4 w-4 shrink-0" />}
               {!isOnline && (isKn ? 'ನೆಟ್‌ವರ್ಕ್ ಇಲ್ಲ.' : 'No network.')}{' '}
@@ -61,8 +61,8 @@ export const DriverLayout: React.FC = () => {
         </div>
       )}
       {queue.rejected.length > 0 && (
-        <div className="bg-red-600 text-white px-4 sm:px-6 py-2 text-sm" role="alert">
-          <div className="max-w-7xl mx-auto flex items-start justify-between gap-3">
+        <div className="bg-red-600 text-white px-4 sm:px-6 lg:px-8 2xl:px-10 py-2 text-sm" role="alert">
+          <div className="flex items-start justify-between gap-3">
             <span>
               <strong>{isKn ? 'ದಾಖಲಾಗಲಿಲ್ಲ: ' : 'Not accepted: '}</strong>
               {queue.rejected.map((item) => `${item.label} (${item.reason})`).join('; ')}
@@ -74,8 +74,8 @@ export const DriverLayout: React.FC = () => {
         </div>
       )}
       {gpsError && (
-        <div className="bg-slate-800 text-white px-4 sm:px-6 py-2 text-sm" role="status">
-          <span className="max-w-7xl mx-auto flex items-center gap-2">
+        <div className="bg-slate-800 text-white px-4 sm:px-6 lg:px-8 2xl:px-10 py-2 text-sm" role="status">
+          <span className="flex items-center gap-2">
             <MapPinOff className="h-4 w-4 shrink-0" />
             {isKn ? 'ಸ್ಥಳ ಹಂಚಿಕೆ ಆಗುತ್ತಿಲ್ಲ. ಫೋನ್‌ನಲ್ಲಿ ಲೊಕೇಶನ್ ಅನುಮತಿ ನೀಡಿ.' : gpsError}
           </span>
