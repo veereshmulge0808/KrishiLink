@@ -18,7 +18,6 @@ import { useAlerts } from '../features/pricing/hooks';
 import { updateMyName } from '../lib/api';
 import { APP_NAME, APP_NAME_KN } from '../lib/constants';
 import { API_DEMO_MODE } from '../lib/api/client';
-import { useStaffSession } from '../lib/staffSession';
 import { useAuthStore } from '../stores/authStore';
 import { useUiStore } from '../stores/uiStore';
 import { useLogout } from './PortalLayout';
@@ -29,7 +28,6 @@ export const AdminLayout: React.FC = () => {
   const { pathname } = useLocation();
   const { t, i18n } = useTranslation();
   const logout = useLogout();
-  useStaffSession((why) => { logout(); useAuthStore.setState({ ended: why }); });
   const { darkMode, toggleDarkMode, sidebarOpen, toggleSidebar } = useUiStore();
   const { user, setUser } = useAuthStore();
   const isHubStaff = user?.role === 'hub_staff';
@@ -165,7 +163,7 @@ export const AdminLayout: React.FC = () => {
               {say('Change password')}
             </Button>
           )}
-          {passwordSaved && <Notice tone="success" className="mt-3">{say('Your password is changed. Every other device is logged out.')}</Notice>}
+          {passwordSaved && <Notice tone="success" className="mt-3">{say('Your password is changed')}</Notice>}
           {error && <Notice tone="error" className="mt-3">{error}</Notice>}
           <DialogFooter className="mt-5">
             <Button type="button" variant="outline" onClick={logout} className="text-red-600 border-red-200 hover:bg-red-50 hover:text-red-700 sm:mr-auto">

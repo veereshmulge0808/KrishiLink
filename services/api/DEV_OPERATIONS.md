@@ -15,8 +15,6 @@ Without a `.env` file the API runs in development mode on `services/api/krishili
 | `DATABASE_URL` | `postgresql+psycopg://user:password@host:5432/name` |
 | `ML_SERVICE_URL` | Address of the forecasting service |
 | `ACCESS_TOKEN_EXPIRE_MINUTES`, `REFRESH_TOKEN_EXPIRE_DAYS` | 120 and 30 by default |
-| `STAFF_ACCESS_TOKEN_MINUTES`, `STAFF_SESSION_HOURS` | 30 and 12 by default, for admin and hub staff |
-| `STAFF_PASSWORD` | Password for the sample staff of a throwaway test database |
 | `MOCK_OTP` | Login codes without SMS, development only |
 
 Business rules such as cut-off times and fees are **not** environment settings. An admin changes them on the Settings screen.
@@ -42,7 +40,7 @@ app/
 ├─ services/   business rules: trips, orders, stock, transfers, settlements
 ├─ models/     tables
 ├─ schemas/    request and response fields
-├─ core/       errors, tokens, staff sessions, India clock
+├─ core/       errors, tokens, India clock
 └─ seed_local.py, create_admin.py
 ```
 

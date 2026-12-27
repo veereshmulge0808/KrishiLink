@@ -1,16 +1,15 @@
 import { create } from 'zustand';
 import { User, Role } from '../types';
 import { changeLanguage } from '../i18n';
-import { API_DEMO_MODE, ApiError, requestApi } from '../lib/api/client';
-import { STAFF_SEEN_KEY } from '../lib/staffSession';
+import { API_DEMO_MODE, ApiError, requestApi, SESSION_ENDED } from '../lib/api/client';
 
 export interface AuthState {
   user: User | null;
   role: Role;
   token: string | null;
   isAuthenticated: boolean;
-  /** Why the last staff login ended by itself. The login page says so. */
-  ended?: 'idle' | 'expired';
+  /** The server no longer accepted the last login. The login page says so. */
+  ended: boolean;
   acceptSession: (session: AuthSession) => User;
   setUser: (user: User | null) => void;
   loginWithPhone: (phone: string) => Promise<string>;
@@ -92,6 +91,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   role: demoUser?.role ?? 'buyer',
   token: API_DEMO_MODE ? 'mock_jwt_token_buyer_123' : null,
   isAuthenticated: API_DEMO_MODE,
+  ended: false,
 
   acceptSession: (session) => {
     sessionVersion++;
@@ -99,8 +99,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     localStorage.setItem(tokenKey, session.access_token);
     localStorage.setItem(refreshKey, session.refresh_token);
     localStorage.setItem(userKey, JSON.stringify(user));
-    localStorage.removeItem(STAFF_SEEN_KEY);
-    set({ user, role: user.role, token: session.access_token, isAuthenticated: true, ended: undefined });
+    set({ user, role: user.role, token: session.access_token, isAuthenticated: true, ended: false });
     return user;
   },
 
@@ -137,8 +136,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     localStorage.removeItem(tokenKey);
     localStorage.removeItem(refreshKey);
     localStorage.removeItem(userKey);
-    localStorage.removeItem(STAFF_SEEN_KEY);
-    set({ user: null, role: 'buyer', token: null, isAuthenticated: false, ended: undefined });
+    set({ user: null, role: 'buyer', token: null, isAuthenticated: false, ended: false });
   },
 
   switchDemoRole: (role) => {
@@ -180,3 +178,10 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     return restoring;
   },
 }));
+
+// In every portal: a login the server refuses goes back to the login page instead of leaving broken screens
+window.addEventListener(SESSION_ENDED, () => {
+  if (API_DEMO_MODE || !useAuthStore.getState().isAuthenticated) return;
+  useAuthStore.getState().logout();
+  useAuthStore.setState({ ended: true });
+});

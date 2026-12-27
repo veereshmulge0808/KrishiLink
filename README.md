@@ -120,9 +120,7 @@ npm ci
 
 Open <http://localhost:5173>. The API description is at <http://localhost:8000/docs>.
 
-Sample logins, password `123456`: buyer `9876543201`, farmer `9876543202`, driver `9876543203`.
-
-The admin and hub staff logins are private. The first start makes a random password for each and writes them to `services/api/krishilink.staff-logins.txt`, which git ignores.
+Sample logins, password `123456`: buyer `9876543201`, farmer `9876543202`, driver `9876543203`, admin `9876543204`, hub staff `9876543205`.
 
 | Task | Linux or macOS |
 |---|---|
@@ -190,9 +188,7 @@ Add `--hub "Hub name"` to create a hub staff login for that hub. A forgotten sta
 ## Who can open the admin and hub screens
 
 - **Only staff accounts.** Nobody can register as staff. The server refuses every admin and hub address to buyers, farmers, drivers and visitors, and hub staff see only their own hub. A test tries every address, so a new one cannot be left open by accident.
-- **Strong passwords.** At least 12 characters, changed under "Your account". A new password logs out every other device.
-- **Five tries.** After five wrong passwords a staff login is locked for 15 minutes, and the admin's "Today" page shows a warning. Every staff login is kept in the audit log.
-- **Short sessions.** Staff log in again after 12 hours, or when the screen was not used for 30 minutes.
+- **For now, a prototype.** Staff log in like everybody else. Stricter rules for staff (a private password for each computer, a lock after five tries, short sessions) were built and taken out again. They are in commit `bea0830` for when real people use the platform.
 
 ## More documents
 

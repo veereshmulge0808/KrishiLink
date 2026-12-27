@@ -8,14 +8,10 @@ import pytest
 
 from app import seed_local
 from app.config import settings
-from app.core.clock import ist_today
-from app.core.security import decode_token
 from app.main import app
 from app.models.enums import UserRole
-from app.models.platform import AuditLog
-from app.models.user import PasswordCredential, User
+from app.models.user import PasswordCredential
 from app.services import password_service
-from app.services.insight_service import list_alerts
 from app.services.password_service import password_matches, set_password
 from tests.test_delivery_flow import API, api, who  # noqa: F401 - fixtures
 
@@ -109,40 +105,14 @@ def test_nobody_can_make_themselves_staff(api):
         assert api.post(f"{API}/auth/register", json=body).status_code == 403
 
 
-def test_staff_login_locks_after_five_tries_and_warns_the_team(api, admin, db_session):
-    assert [login(api, admin, "wrong").status_code for _ in range(6)] == [401] * 5 + [429]
-    password_service._failures.clear()  # a restart does not help
-    assert login(api, admin).status_code == 429
-    warning = next(alert for alert in list_alerts(db_session, ist_today()) if alert.type == "LOGIN")
-    assert "5 wrong tries" in warning.message and warning.title_kn
-    for row in db_session.query(AuditLog).filter_by(action="staff.login_failed"):
-        row.created_at = datetime.now(timezone.utc) - timedelta(minutes=16)
-    db_session.commit()
-    assert login(api, admin).status_code == 200
-    assert db_session.query(AuditLog).filter_by(action="staff.login", entity_id=admin.id).count() == 1
-
-
-def test_a_new_password_ends_every_other_session(api, admin):
-    stolen = login(api, admin).json()
-    change = lambda current, new: api.post(f"{API}/me/password", headers=bearer(stolen), json={"current_password": current, "new_password": new})
+def test_a_password_can_be_changed(api, admin):
+    session = login(api, admin).json()
+    change = lambda current, new: api.post(f"{API}/me/password", headers=bearer(session), json={"current_password": current, "new_password": new})
     assert change("not-this-one", NEW_PASSWORD).json()["error"]["code"] == "WRONG_PASSWORD"
-    for weak in ("short-one", f"kolar{admin.phone[-10:]}", "aaaaaaaaaaaaaaaa"):
-        assert change(PASSWORD, weak).json()["error"]["code"] == "WEAK_PASSWORD"
-    fresh = change(PASSWORD, NEW_PASSWORD)
-    assert fresh.status_code == 200, fresh.text
-    assert api.get(f"{API}/admin/overview", headers=bearer(stolen)).status_code == 401
-    assert api.post(f"{API}/auth/refresh", json={"refresh_token": stolen["refresh_token"]}).status_code == 401
-    assert api.get(f"{API}/admin/overview", headers=bearer(fresh.json())).status_code == 200
+    assert change(PASSWORD, PASSWORD).json()["error"]["code"] == "SAME_PASSWORD"
+    assert change(PASSWORD, "short").status_code == 422
+    assert change(PASSWORD, NEW_PASSWORD).status_code == 200
     assert login(api, admin).status_code == 401 and login(api, admin, NEW_PASSWORD).status_code == 200
-
-
-def test_a_staff_session_ends_after_a_working_day(api, admin):
-    first = login(api, admin).json()
-    end = decode_token(first["refresh_token"], "refresh")["exp"]
-    assert end - datetime.now(timezone.utc).timestamp() <= settings.STAFF_SESSION_HOURS * 3600
-    renewed = api.post(f"{API}/auth/refresh", json={"refresh_token": first["refresh_token"]}).json()
-    assert decode_token(renewed["refresh_token"], "refresh")["exp"] == end  # renewing does not make it longer
-    assert decode_token(renewed["access_token"])["exp"] <= end
 
 
 def test_logins_signed_with_the_old_public_key_are_refused(api, admin):
@@ -153,26 +123,9 @@ def test_logins_signed_with_the_old_public_key_are_refused(api, admin):
     assert api.get(f"{API}/admin/overview", headers={"Authorization": f"Bearer {forged}"}).status_code == 401
 
 
-def test_sample_staff_get_a_private_password(db_session, monkeypatch, tmp_path):
-    monkeypatch.setattr(settings, "DATABASE_URL", f"sqlite+pysqlite:///{tmp_path}/sample.db")
-    monkeypatch.delenv("STAFF_PASSWORD", raising=False)
-    add = lambda: seed_local._staff_account(db_session, "+919876543204", "Anita Rao", UserRole.ADMIN)
-    stored = lambda: db_session.get(PasswordCredential, user.id).password_hash
-    # An older database still has the public one
-    user = User(phone="+919876543204", name="Anita Rao", role=UserRole.ADMIN)
-    db_session.add(user)
-    db_session.flush()
-    db_session.add(PasswordCredential(user_id=user.id, password_hash=password_service.hash_password("123456")))
-    db_session.commit()
-    add()
-    note = tmp_path / "sample.staff-logins.txt"
-    password = next(line for line in note.read_text().splitlines() if line.startswith("9876543204")).split()[1]
-    assert note.stat().st_mode & 0o077 == 0
-    assert password_matches(password, stored()) and not password_matches("123456", stored())
-    # Starting again changes nothing, and neither does a password chosen in the app
-    kept = stored()
-    add()
-    assert stored() == kept
-    set_password(db_session, user, PASSWORD)
-    add()
-    assert password_matches(PASSWORD, stored())
+def test_every_sample_login_has_the_same_password(db_session):
+    secret = password_service.hash_password(seed_local.LOCAL_PASSWORD)
+    for phone, role in (("+919876543204", UserRole.ADMIN), ("+919876543205", UserRole.HUB_STAFF), ("+919876543201", UserRole.BUYER)):
+        user = seed_local._account(db_session, phone, "Sample", role, secret)
+        db_session.flush()
+        assert password_matches("123456", db_session.get(PasswordCredential, user.id).password_hash)

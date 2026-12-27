@@ -16,7 +16,6 @@ import { sayTime } from '../../lib/closing';
 import { API_DEMO_MODE, requestApi } from '../../lib/api/client';
 import { BUYER_TYPES } from '../../lib/constants';
 import { buyerType } from '../../lib/buyerType';
-import { STAFF_IDLE_MINUTES } from '../../lib/staffSession';
 import { useAuthStore, type AuthSession } from '../../stores/authStore';
 import { Role } from '../../types';
 
@@ -217,9 +216,7 @@ export const Login: React.FC = () => {
               {error && <Notice tone="error">{error}</Notice>}
               {!error && ended && (
                 <Notice tone="info">
-                  {ended === 'idle'
-                    ? isKn ? `${STAFF_IDLE_MINUTES} ನಿಮಿಷ ಬಳಸದ ಕಾರಣ ಲಾಗ್ ಔಟ್ ಮಾಡಲಾಗಿದೆ.` : `You were logged out because this screen was not used for ${STAFF_IDLE_MINUTES} minutes.`
-                    : isKn ? 'ನಿಮ್ಮ ಲಾಗಿನ್ ಅವಧಿ ಮುಗಿದಿದೆ. ಮತ್ತೆ ಲಾಗಿನ್ ಆಗಿ.' : 'Your login has ended. Log in again.'}
+                  {isKn ? 'ನಿಮ್ಮ ಲಾಗಿನ್ ಅವಧಿ ಮುಗಿದಿದೆ. ಮತ್ತೆ ಲಾಗಿನ್ ಆಗಿ.' : 'Your login has ended. Log in again.'}
                 </Notice>
               )}
 

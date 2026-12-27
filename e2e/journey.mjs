@@ -7,7 +7,7 @@
 import assert from 'node:assert/strict';
 import { mkdir } from 'node:fs/promises';
 import { chromium } from 'playwright-core';
-import { passwordOf, PHONES as SAMPLE } from './logins.mjs';
+import { PASSWORD, PHONES as SAMPLE } from './logins.mjs';
 
 const SITE = process.env.APP_URL ?? 'http://localhost:5173';
 const SHOTS = process.argv[2];
@@ -35,7 +35,7 @@ async function open(role, options = {}) {
   });
   await page.goto(`${SITE}/auth/login`);
   await page.locator('input[type=tel]').fill(PHONES[role]);
-  await page.locator('input[type=password]').fill(passwordOf(PHONES[role]));
+  await page.locator('input[type=password]').fill(PASSWORD);
   await page.locator('form button[type=submit]').click();
   await page.waitForURL(`**/${role}`);
   return page;

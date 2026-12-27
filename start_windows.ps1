@@ -44,5 +44,4 @@ Write-Host "  - Core API Gateway     : http://localhost:8000/docs"
 Write-Host "  - Vite Frontend        : http://localhost:5173"
 Write-Host ""
 Write-Host "Sample logins (password 123456):" -ForegroundColor Yellow
-Write-Host "  Buyer: 9876543201 | Farmer: 9876543202 | Driver: 9876543203"
-Write-Host "  Admin and hub staff logins are private to this computer: services\api\krishilink.staff-logins.txt"
+Write-Host "  Buyer: 9876543201 | Farmer: 9876543202 | Driver: 9876543203 | Admin: 9876543204 | Hub staff: 9876543205"

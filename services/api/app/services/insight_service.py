@@ -14,14 +14,12 @@ from app.models.hub import Hub
 from app.models.listing import FarmerListing, PickupReceipt
 from app.models.order import Order
 from app.models.payment import Payment, Settlement
-from app.models.platform import AuditLog, Incident
+from app.models.platform import Incident
 from app.models.pricing import PublishedPrice
 from app.models.stock import HubStockStatus
 from app.models.trip import HubReceipt, Trip, TripStop
-from app.models.user import User
 from app.schemas.admin import AlertOut
 from app.services.listing_service import check_cutoff_passed
-from app.services.password_service import STAFF_LOGIN_FAILED
 from app.services.pricing_service import day_trade
 from app.services.settings_service import get_setting
 
@@ -91,18 +89,6 @@ def list_alerts(db: Session, today: date) -> list[AlertOut]:
             (f"Incident: {incident.type.title()}", f"ತೊಂದರೆ: {incident.type.title()}"),
             (incident.notes or "No details given", incident.notes or "ವಿವರ ನೀಡಿಲ್ಲ"),
             incident.created_at, "trip", ("Open trip", f"/admin/trips/{incident.trip_id}") if incident.trip_id else None)
-
-    tries = (
-        db.query(User.id, User.name, func.count(AuditLog.id), func.max(AuditLog.created_at))
-        .join(User, User.id == AuditLog.entity_id)
-        .filter(AuditLog.action == STAFF_LOGIN_FAILED, AuditLog.created_at >= now - timedelta(days=1))
-        .group_by(User.id, User.name).having(func.count(AuditLog.id) >= 3).all()
-    )
-    for user_id, name, count, last in tries:
-        add("LOGIN", "high", user_id,
-            (f"Wrong passwords for {name}", f"{name} ಖಾತೆಗೆ ತಪ್ಪು ಪಾಸ್‌ವರ್ಡ್"),
-            (f"{count} wrong tries in the last 24 hours. If it was not {name}, change that password.",
-             f"ಕಳೆದ 24 ಗಂಟೆಗಳಲ್ಲಿ {count} ತಪ್ಪು ಪ್ರಯತ್ನ. ಅದು {name} ಅಲ್ಲದಿದ್ದರೆ ಆ ಪಾಸ್‌ವರ್ಡ್ ಬದಲಾಯಿಸಿ."), last)
 
     waiting = db.query(Order).filter(Order.status == OrderStatus.PLACED, Order.delivery_date >= today).all()
     for order in waiting:

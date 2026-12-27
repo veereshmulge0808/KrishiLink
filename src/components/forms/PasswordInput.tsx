@@ -4,8 +4,6 @@ import { useSay } from '../../i18n/say';
 import { inputClass } from './Field';
 
 export const MIN_PASSWORD = 8;
-/** Admin and hub staff. The server checks it too. */
-export const MIN_STAFF_PASSWORD = 12;
 
 interface PasswordInputProps {
   label: string;

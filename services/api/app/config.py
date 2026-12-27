@@ -31,9 +31,6 @@ class Settings(BaseSettings):
     ALGORITHM: str = "HS256"
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 120
     REFRESH_TOKEN_EXPIRE_DAYS: int = 30
-    # Admin and hub staff: a short token, and a new login every working day
-    STAFF_ACCESS_TOKEN_MINUTES: int = 30
-    STAFF_SESSION_HOURS: int = 12
 
     # Database
     DATABASE_URL: str = f"sqlite+pysqlite:///{_DEFAULT_DB_FILE}"

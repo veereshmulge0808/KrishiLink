@@ -8,7 +8,6 @@ Create a staff account, or give one a new password. Runs only on the server itse
 import argparse
 import getpass
 
-from app.core.staff import STAFF_ROLES, weak_staff_password
 from app.database import SessionLocal
 from app.models.enums import UserRole
 from app.models.hub import Hub, HubStaff
@@ -16,12 +15,14 @@ from app.models.user import User
 from app.schemas.auth import normalize_phone
 from app.services.password_service import set_password
 
+MIN_PASSWORD_LENGTH = 12
+STAFF_ROLES = (UserRole.HUB_STAFF, UserRole.ADMIN, UserRole.SUPER_ADMIN)
 
-def ask_password(phone: str) -> str:
-    password = getpass.getpass("Password (at least 12 characters): ")
-    problem = weak_staff_password(password, phone)
-    if problem:
-        raise SystemExit(problem)
+
+def ask_password() -> str:
+    password = getpass.getpass(f"Password (at least {MIN_PASSWORD_LENGTH} characters): ")
+    if len(password) < MIN_PASSWORD_LENGTH:
+        raise SystemExit(f"Use at least {MIN_PASSWORD_LENGTH} characters")
     if password != getpass.getpass("Repeat password: "):
         raise SystemExit("The passwords do not match")
     return password
@@ -40,8 +41,8 @@ def main() -> None:
         if args.new_password:
             if user is None or user.role not in STAFF_ROLES:
                 raise SystemExit("There is no staff account with this phone number")
-            set_password(db, user, ask_password(phone))
-            print(f"New password saved for {user.name}. Their open sessions have ended")
+            set_password(db, user, ask_password())
+            print(f"New password saved for {user.name}")
             return
         if user is not None:
             raise SystemExit("This phone number already has an account")
@@ -55,7 +56,7 @@ def main() -> None:
         db.flush()
         if hub:
             db.add(HubStaff(user_id=user.id, hub_id=hub.id))
-        set_password(db, user, ask_password(phone))
+        set_password(db, user, ask_password())
         print(f"{'Hub staff' if hub else 'Administrator'} created")
 
 
