@@ -37,6 +37,12 @@ class Settings(BaseSettings):
     TEST_DATABASE_URL: str = "sqlite+pysqlite:///:memory:"
     DB_ECHO: bool = False
 
+    # The built website, when the API serves it too. Empty: the website runs by itself
+    WEB_DIR: str = ""
+
+    # Sample data only: the password of the admin and the hub staff. Empty: the same as every sample login
+    STAFF_PASSWORD: str = ""
+
     # CORS
     ALLOWED_ORIGINS: Annotated[List[str], NoDecode] = [
         "http://localhost:3000",
@@ -85,6 +91,11 @@ class Settings(BaseSettings):
     @property
     def is_development(self) -> bool:
         return self.ENVIRONMENT.lower() in ("development", "dev", "local")
+
+    @property
+    def has_sample_data(self) -> bool:
+        """This computer, or an online copy with invented people only (ENVIRONMENT=sample)."""
+        return self.is_development or self.ENVIRONMENT.lower() == "sample"
 
     @property
     def demo_login_allowed(self) -> bool:

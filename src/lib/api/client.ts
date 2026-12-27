@@ -7,6 +7,7 @@
  *   - Structured ApiError envelopes matching backend 05_API_SPEC.md
  */
 
+import { create } from 'zustand';
 import { say } from '../../i18n/say';
 
 const TOKEN_KEY = 'krishilink_token';
@@ -14,6 +15,10 @@ const REFRESH_KEY = 'krishilink_refresh_token';
 const DEFAULT_TIMEOUT_MS = 15_000;
 /** Sent to the window when the server no longer accepts this login */
 export const SESSION_ENDED = 'krishilink:session-ended';
+
+/** True while the server is very slow to answer. After a quiet time a free server needs about a minute to start. */
+export const useServerStarting = create(() => ({ starting: false }));
+const setStarting = (starting: boolean) => useServerStarting.setState({ starting });
 
 const resolveApiBaseUrl = () => {
   const configured = import.meta.env.VITE_API_BASE_URL?.trim();
@@ -123,17 +128,25 @@ export async function requestApi<T>(
   const execute = async (): Promise<Response> => {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), timeoutMs);
+    const timedOut = () => {
+      setStarting(true);
+      return new ApiError('TIMEOUT', say('The request timed out. Please check your connection and try again.'));
+    };
     try {
-      return await fetch(`${API_BASE_URL}${path}`, {
+      const answer = await fetch(`${API_BASE_URL}${path}`, {
         method,
         headers: buildHeaders(body, options?.idempotencyKey),
         body: body === undefined ? undefined : JSON.stringify(body),
         signal: controller.signal,
       });
+      // The API never answers with a web page. The host does, while the server is still starting
+      if (answer.headers.get('content-type')?.includes('text/html')) throw timedOut();
+      setStarting(false);
+      return answer;
     } catch (err) {
-      if (err instanceof DOMException && err.name === 'AbortError') {
-        throw new ApiError('TIMEOUT', say('The request timed out. Please check your connection and try again.'));
-      }
+      if (err instanceof ApiError) throw err;
+      if (err instanceof DOMException && err.name === 'AbortError') throw timedOut();
+      setStarting(false);
       throw new ApiError('NETWORK_ERROR', say('KrishiLink cannot be reached. Check your network and try again.'));
     } finally {
       clearTimeout(timer);
@@ -167,6 +180,20 @@ export async function requestApi<T>(
     return undefined as T;
   }
   return response.json();
+}
+
+/** Waits up to two minutes for a server that is starting. Without a network it fails at once. */
+export async function serverReady(): Promise<void> {
+  const end = Date.now() + 120_000;
+  for (;;) {
+    try {
+      await requestApi('/health', 'GET', undefined, { timeoutMs: 8_000, skipAuthRefresh: true });
+      return;
+    } catch (error) {
+      if (!(error instanceof ApiError) || error.code !== 'TIMEOUT' || Date.now() > end) throw error;
+      await delay(2_000);
+    }
+  }
 }
 
 // Simulates network latency for demo mode

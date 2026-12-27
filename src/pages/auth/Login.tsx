@@ -13,7 +13,7 @@ import { PhoneInput } from '../../components/forms/PhoneInput';
 import { Button } from '../../components/ui/button';
 import { useClosingTimes } from '../../features/pricing/hooks';
 import { sayTime } from '../../lib/closing';
-import { API_DEMO_MODE, requestApi } from '../../lib/api/client';
+import { API_DEMO_MODE, requestApi, serverReady } from '../../lib/api/client';
 import { BUYER_TYPES } from '../../lib/constants';
 import { buyerType } from '../../lib/buyerType';
 import { useAuthStore, type AuthSession } from '../../stores/authStore';
@@ -63,14 +63,17 @@ export const Login: React.FC = () => {
     setError('');
     const { phone, password, name, business_type, address, village, taluk } = form;
     try {
+      await serverReady();
+      // Passwords are checked one after the other, so a busy moment can take longer than other requests
+      const patient = { timeoutMs: 60_000 };
       const session = mode === 'login'
-        ? await requestApi<AuthSession>('/auth/login', 'POST', { phone, password })
+        ? await requestApi<AuthSession>('/auth/login', 'POST', { phone, password }, patient)
         : await requestApi<AuthSession>('/auth/register', 'POST', {
             role, phone, password, name: name.trim(),
             ...(role === 'buyer'
               ? { business_name: name.trim(), business_type, address: address.trim() }
               : { village: village.trim(), taluk: taluk.trim() }),
-          });
+          }, patient);
       queries.clear();
       navigate(dashboardPath(acceptSession(session).role), { replace: true });
     } catch (problem) {

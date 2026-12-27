@@ -2,11 +2,13 @@
 Fill the local SQLite database with sample data: python -m app.seed_local
 
 Safe to run again. It adds only what is missing, so today's prices, listings and orders are always there.
-All people and businesses are invented. It refuses to touch anything but a local development database.
+All people and businesses are invented. It refuses to touch anything but a local SQLite file, on this computer or in
+an online copy that holds sample data only (ENVIRONMENT=sample).
 """
 from __future__ import annotations
 
 import json
+import secrets
 from datetime import datetime, time, timedelta, timezone
 from pathlib import Path
 
@@ -26,6 +28,7 @@ from app.services.password_service import hash_password
 from app.services.settings_service import fee_rate
 
 LOCAL_PASSWORD = "123456"
+MIN_STAFF_PASSWORD = 8
 FORECASTS = Path(__file__).resolve().parents[3] / "krishilink-ml/artifacts/published/latest/price_bands.json"
 
 HUBS = [
@@ -75,7 +78,7 @@ DRIVERS = [("+919876543203", "Suresh Kumar", "KA0120180098765", 0), ("+919876543
 
 
 def require_local_database() -> None:
-    if not settings.is_development or make_url(settings.DATABASE_URL).get_backend_name() != "sqlite":
+    if not settings.has_sample_data or make_url(settings.DATABASE_URL).get_backend_name() != "sqlite":
         raise SystemExit("Refusing to add sample data: this is not a local SQLite development database")
 
 
@@ -95,6 +98,16 @@ def _account(db: Session, phone: str, name: str, role: UserRole, password_hash: 
     return user
 
 
+def _staff_password() -> str:
+    """Anyone can read the sample password, so it never opens the staff screens of an online copy."""
+    if settings.is_development:
+        return settings.STAFF_PASSWORD or LOCAL_PASSWORD
+    if len(settings.STAFF_PASSWORD) >= MIN_STAFF_PASSWORD:
+        return settings.STAFF_PASSWORD
+    print(f"Admin and hub staff cannot log in: set STAFF_PASSWORD to at least {MIN_STAFF_PASSWORD} characters")
+    return secrets.token_urlsafe(24)
+
+
 def _price_ranges() -> dict[str, tuple[float, float, float]]:
     """Forecast ranges when the ML service has published them, else the usual ranges above."""
     ranges = {slug: (low, high, (low + high) / 2) for slug, *_, low, high in CROPS}
@@ -110,7 +123,7 @@ def seed() -> None:
     Base.metadata.create_all(bind=engine)
     today = ist_today()
     tomorrow = today + timedelta(days=1)
-    secret = hash_password(LOCAL_PASSWORD)
+    secret, staff_secret = hash_password(LOCAL_PASSWORD), hash_password(_staff_password())
 
     with SessionLocal.begin() as db:
         # Only a new database gets every place. One that is in use keeps the hubs and farmers it has.
@@ -127,8 +140,8 @@ def seed() -> None:
                               shelf_life_hours=hours, min_order_kg=5, default_min_kg=20, active=True)
             for slug, en, kn, category, organic, hours, _, _ in CROPS
         }
-        admin = _account(db, "+919876543204", "Anita Rao", UserRole.ADMIN, secret)
-        staff = _account(db, "+919876543205", "Praveen Nayak", UserRole.HUB_STAFF, secret)
+        admin = _account(db, "+919876543204", "Anita Rao", UserRole.ADMIN, staff_secret)
+        staff = _account(db, "+919876543205", "Praveen Nayak", UserRole.HUB_STAFF, staff_secret)
         _get_or_add(db, HubStaff, {"user_id": staff.id, "hub_id": hubs[0].id})
 
         farmers = []
@@ -190,4 +203,4 @@ def seed() -> None:
 
 if __name__ == "__main__":
     seed()
-    print(f"Sample data is ready for {ist_today()}. Password for every sample login: {LOCAL_PASSWORD}")
+    print(f"Sample data is ready for {ist_today()}. Password of the sample logins: {LOCAL_PASSWORD}")

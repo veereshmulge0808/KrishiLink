@@ -1,6 +1,7 @@
 import hashlib
 import hmac
 import secrets
+import threading
 import time
 
 from fastapi import HTTPException
@@ -14,10 +15,15 @@ from app.schemas.auth import PasswordLogin, PasswordRegistration
 from app.services.settings_service import get_setting
 
 
+# Each check needs 32 MB for a moment. Many logins in the same second would otherwise use up a small server
+_one_at_a_time = threading.Lock()
+
+
 def derive_password(password: str, salt: bytes) -> bytes:
-    return hashlib.scrypt(
-        password.encode("utf-8"), salt=salt, n=2**15, r=8, p=3, maxmem=64 * 1024**2,
-    )
+    with _one_at_a_time:
+        return hashlib.scrypt(
+            password.encode("utf-8"), salt=salt, n=2**15, r=8, p=3, maxmem=64 * 1024**2,
+        )
 
 
 def hash_password(password: str) -> str:

@@ -1,0 +1,14 @@
+# Puts a copy with sample data online on Render's free plan: New > Blueprint, then this repository.
+# There is no health check address on purpose. Render then only looks whether the port is open, and a busy
+# minute on this small server does not count as a failure, which would restart it and reset the data.
+services:
+  - type: web
+    name: krishilink
+    runtime: docker
+    plan: free
+    region: singapore
+    envVars:
+      - key: SECRET_KEY # signs the logins
+        generateValue: true
+      - key: STAFF_PASSWORD # admin and hub staff, at least 8 characters. Render asks for it once
+        sync: false
