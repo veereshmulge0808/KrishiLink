@@ -1,6 +1,7 @@
+import asyncio
 import uuid
 import jwt
-from typing import List, Optional
+from typing import AsyncIterator, List, Optional
 from fastapi import Depends, Header, Request, status
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 from sqlalchemy.orm import Session
@@ -11,6 +12,17 @@ from app.models.user import User
 from app.models.enums import UserRole
 
 bearer_scheme = HTTPBearer(auto_error=False)
+_password_line = asyncio.Lock()
+
+
+async def password_turn() -> AsyncIterator[None]:
+    """Requests that check or save a password wait here, in the order they came.
+
+    A password takes seconds on a small server. Waiting here uses no thread and no database connection, so the
+    other pages keep working however many people log in at once. Must be the first parameter of the endpoint.
+    """
+    async with _password_line:
+        yield
 
 
 def get_token_from_header(auth: Optional[HTTPAuthorizationCredentials] = Depends(bearer_scheme)) -> str:

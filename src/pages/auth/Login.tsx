@@ -64,8 +64,8 @@ export const Login: React.FC = () => {
     const { phone, password, name, business_type, address, village, taluk } = form;
     try {
       await serverReady();
-      // Passwords are checked one after the other, so a busy moment can take longer than other requests
-      const patient = { timeoutMs: 60_000 };
+      // Passwords are checked one after the other. When a whole room logs in at once, the last one waits minutes
+      const patient = { timeoutMs: 240_000 };
       const session = mode === 'login'
         ? await requestApi<AuthSession>('/auth/login', 'POST', { phone, password }, patient)
         : await requestApi<AuthSession>('/auth/register', 'POST', {

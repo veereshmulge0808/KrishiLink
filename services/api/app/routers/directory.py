@@ -5,7 +5,7 @@ from fastapi import APIRouter, Depends
 from sqlalchemy import func
 from sqlalchemy.orm import Session, joinedload
 
-from app.core.dependencies import require_roles
+from app.core.dependencies import password_turn, require_roles
 from app.core.exceptions import ConflictException, NotFoundException
 from app.database import get_db
 from app.models.enums import PaymentDirection, PaymentStatus, UserRole
@@ -86,10 +86,11 @@ def _apply(profile, user: User, values: dict) -> dict:
 def _new_user(db: Session, data: NewAccount, role: UserRole, language: str) -> User:
     if db.query(User.id).filter_by(phone=data.phone).first():
         raise ConflictException("This phone number already has an account")
+    password_hash = hash_password(data.password.get_secret_value())  # slow, so before anything is saved
     user = User(phone=data.phone, name=data.name.strip(), role=role, language=language)
     db.add(user)
     db.flush()
-    db.add(PasswordCredential(user_id=user.id, password_hash=hash_password(data.password.get_secret_value())))
+    db.add(PasswordCredential(user_id=user.id, password_hash=password_hash))
     return user
 
 
@@ -103,7 +104,8 @@ def list_farmers(_: User = Depends(admin_only), db: Session = Depends(get_db)):
 
 
 @router.post("/farmers", status_code=201)
-def create_farmer(data: FarmerCreate, actor: User = Depends(admin_only), db: Session = Depends(get_db)):
+def create_farmer(data: FarmerCreate, _: None = Depends(password_turn), actor: User = Depends(admin_only),
+                  db: Session = Depends(get_db)):
     _check_exists(db, Hub, data.nearest_hub_id, "Hub")
     user = _new_user(db, data, UserRole.FARMER, "kn")
     farmer = Farmer(user_id=user.id, default_min_kg=get_setting(db, "default_farmer_threshold_kg"), approved=True)
@@ -173,7 +175,8 @@ def list_drivers(_: User = Depends(admin_only), db: Session = Depends(get_db)):
 
 
 @router.post("/drivers", status_code=201)
-def create_driver(data: DriverCreate, actor: User = Depends(admin_only), db: Session = Depends(get_db)):
+def create_driver(data: DriverCreate, _: None = Depends(password_turn), actor: User = Depends(admin_only),
+                  db: Session = Depends(get_db)):
     _check_exists(db, Vehicle, data.vehicle_id, "Vehicle")
     _check_exists(db, Hub, data.home_hub_id, "Hub")
     user = _new_user(db, data, UserRole.DRIVER, "kn")
