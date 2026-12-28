@@ -1,7 +1,9 @@
 """The online copy with sample data: one address for the website and the API, and a private password for the staff."""
+import asyncio
 import threading
 import time
 
+import httpx
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
@@ -9,6 +11,8 @@ from sqlalchemy import select
 
 from app import seed_local
 from app.config import settings
+from app.database import get_db
+from app.main import app as api
 from app.models.enums import UserRole
 from app.models.user import PasswordCredential, User
 from app.services import password_service
@@ -83,3 +87,44 @@ def test_passwords_are_checked_one_at_a_time(monkeypatch):
     for thread in threads:
         thread.join()
     assert most == 1
+
+
+def test_a_crowd_logging_in_leaves_the_rest_of_the_site_free(sample, monkeypatch):  # noqa: F811
+    """Waiting logins used up the threads and database connections, so other pages stopped and some logins failed."""
+    seed_local.seed()
+    connections, derive = [], password_service.derive_password
+
+    def watched(password, salt):
+        connections.append(seed_local.engine.pool.checkedout())
+        return derive(password, salt)
+
+    def session():
+        with seed_local.SessionLocal() as db:
+            yield db
+
+    monkeypatch.setattr(password_service, "derive_password", watched)
+    monkeypatch.setitem(api.dependency_overrides, get_db, session)
+
+    async def busy_moment():
+        transport = httpx.ASGITransport(app=api, raise_app_exceptions=False)
+        async with httpx.AsyncClient(transport=transport, base_url="http://test/api/v1") as client:
+            def log_in(phone="9876543201"):
+                return client.post("/auth/login", json={"phone": phone, "password": "123456"})
+
+            admin = {"Authorization": f"Bearer {(await log_in('9876543204')).json()['access_token']}"}
+            person = {"password": "malnad-coffee", "name": "Savitha", "village": "Vemgal", "taluk": "Kolar"}
+            crowd = [asyncio.create_task(ask) for ask in [
+                *(log_in() for _ in range(45)),
+                client.post("/auth/register", json={**person, "phone": "9811100002", "role": "farmer"}),
+                client.post("/admin/farmers", json={**person, "phone": "9811100003"}, headers=admin),
+                client.post("/me/password", json={"current_password": "123456", "new_password": "green-lorry-11"}, headers=admin),
+            ]]
+            await asyncio.wait(crowd, return_when=asyncio.FIRST_COMPLETED)
+            page = await client.get("/crops")
+            still_waiting = sum(not task.done() for task in crowd)
+            return page.status_code, still_waiting, [answer.status_code for answer in await asyncio.gather(*crowd)]
+
+    page, still_waiting, answers = asyncio.run(asyncio.wait_for(busy_moment(), 60))
+    assert page == 200 and still_waiting > 24, "the page had to wait for the logins"
+    assert answers == [200] * 45 + [201, 201, 200]
+    assert max(connections) <= 2  # the one whose turn it is, and the page

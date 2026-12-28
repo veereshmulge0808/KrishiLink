@@ -95,12 +95,13 @@ def register_password_account(db: Session, data: PasswordRegistration) -> tuple[
         raise HTTPException(status_code=403, detail="This role requires an administrator-created account")
     if db.query(User.id).filter_by(phone=data.phone).first():
         raise HTTPException(status_code=409, detail="This phone number already has an account")
+    password_hash = hash_password(data.password.get_secret_value())  # slow, so before anything is saved
     user = User(phone=data.phone, name=data.name.strip(), role=data.role,
                 language="kn" if data.role == UserRole.FARMER else "en")
     db.add(user)
     try:
         db.flush()
-        db.add(PasswordCredential(user_id=user.id, password_hash=hash_password(data.password.get_secret_value()), contact_email=data.email))
+        db.add(PasswordCredential(user_id=user.id, password_hash=password_hash, contact_email=data.email))
         if data.role == UserRole.BUYER:
             db.add(Buyer(user_id=user.id, business_name=data.business_name or user.name,
                          business_type=data.business_type, address=data.address))

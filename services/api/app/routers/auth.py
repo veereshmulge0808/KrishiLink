@@ -7,7 +7,7 @@ from app.schemas.auth import (
     RefreshTokenRequest, TokenResponse, UserResponse, UserUpdate, PasswordChange, PasswordLogin, PasswordRegistration
 )
 from app.services.auth_service import request_otp, verify_otp, refresh_user_token
-from app.core.dependencies import get_current_user
+from app.core.dependencies import get_current_user, password_turn
 from app.models.user import PasswordCredential, User
 from app.services.password_service import change_password, login_with_password, register_password_account
 from app.models.enums import UserRole
@@ -31,13 +31,13 @@ def password_session(user: User, email: str | None) -> TokenResponse:
 
 @legacy_auth_router.post("/api/auth/login", include_in_schema=False)
 @router.post("/auth/login", response_model=TokenResponse)
-def password_login(data: PasswordLogin, db: Session = Depends(get_db)):
+def password_login(data: PasswordLogin, _: None = Depends(password_turn), db: Session = Depends(get_db)):
     return password_session(*login_with_password(db, data))
 
 
 @legacy_auth_router.post("/api/auth/register", status_code=201, include_in_schema=False)
 @router.post("/auth/register", response_model=TokenResponse, status_code=201)
-def password_registration(data: PasswordRegistration, db: Session = Depends(get_db)):
+def password_registration(data: PasswordRegistration, _: None = Depends(password_turn), db: Session = Depends(get_db)):
     return password_session(*register_password_account(db, data))
 
 
@@ -136,6 +136,7 @@ def api_update_me(data: UserUpdate, current_user: User = Depends(get_current_use
 
 
 @router.post("/me/password", response_model=TokenResponse)
-def api_change_password(data: PasswordChange, current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+def api_change_password(data: PasswordChange, _: None = Depends(password_turn), current_user: User = Depends(get_current_user),
+                        db: Session = Depends(get_db)):
     email = change_password(db, current_user, data.current_password.get_secret_value(), data.new_password.get_secret_value())
     return password_session(current_user, email)
