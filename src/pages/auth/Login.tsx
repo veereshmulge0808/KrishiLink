@@ -1,5 +1,5 @@
-import React, { useEffect, useState } from 'react';
-import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
+import React, { useState } from 'react';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { ShoppingBag, Sprout, Truck, Shield } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
@@ -24,13 +24,12 @@ const EMPTY = { name: '', phone: '', password: '', business_type: BUYER_TYPES[0]
 
 export const Login: React.FC = () => {
   const navigate = useNavigate();
-  const location = useLocation();
   const queries = useQueryClient();
   const [searchParams] = useSearchParams();
   const { i18n } = useTranslation();
   const closes = useClosingTimes();
   const isKn = i18n.language === 'kn';
-  const { acceptSession, ended, fetchCurrentUser, loginWithPhone, switchDemoRole } = useAuthStore();
+  const { acceptSession, ended, loginWithPhone, switchDemoRole } = useAuthStore();
 
   const [mode, setMode] = useState<'login' | 'register'>(searchParams.get('mode') === 'register' ? 'register' : 'login');
   const [role, setRole] = useState<'buyer' | 'farmer'>(searchParams.get('role') === 'farmer' ? 'farmer' : 'buyer');
@@ -38,18 +37,6 @@ export const Login: React.FC = () => {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const change = (part: Partial<typeof EMPTY>) => setForm((current) => ({ ...current, ...part }));
-
-  // Someone sent here from a page they may open goes straight back to it when their session is still valid
-  useEffect(() => {
-    const from = location.state?.from;
-    if (API_DEMO_MODE || !from || typeof from.pathname !== 'string' ||
-        !/^\/(buyer|farmer|driver|admin)(\/|$)/.test(from.pathname)) return;
-    let active = true;
-    void fetchCurrentUser().then(() => {
-      if (active && useAuthStore.getState().isAuthenticated) navigate(from, { replace: true });
-    });
-    return () => { active = false; };
-  }, [fetchCurrentUser, location.state, navigate]);
 
   const openDemo = (demoRole: Role) => {
     queries.clear();
