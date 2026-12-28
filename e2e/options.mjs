@@ -108,6 +108,26 @@ await check('visitor: private pages ask for a login', async () => {
     await page.waitForURL('**/auth/login');
   }
 });
+await check('visitor: a page opened again waits for a slow server without showing the login page', async () => {
+  const visitor = page;
+  page = await open('farmer', PHONE);
+  try {
+    const seen = [];
+    page.on('framenavigated', (frame) => seen.push(new URL(frame.url()).pathname));
+    await page.route('**/api/v1/me', async (route) => { await new Promise((done) => setTimeout(done, 1500)); await route.continue(); });
+    await go('/farmer/payments');
+    await see('On its way');
+    await see('No payments yet');
+    assert.deepEqual([...new Set(seen)], ['/farmer/payments']);
+    // A login the server does not know any more still ends at the login page
+    await page.evaluate(() => { localStorage.setItem('krishilink_token', 'old'); localStorage.setItem('krishilink_refresh_token', 'old'); });
+    await go('/farmer/payments');
+    await page.waitForURL('**/auth/login');
+  } finally {
+    await page.context().close();
+    page = visitor;
+  }
+});
 await check('visitor: a wrong password is refused in words', async () => {
   await login(page, '9811100099', 'not-the-password');
   await page.getByRole('alert').waitFor();

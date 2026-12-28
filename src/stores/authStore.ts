@@ -1,7 +1,7 @@
 import { create } from 'zustand';
 import { User, Role } from '../types';
 import { changeLanguage } from '../i18n';
-import { API_DEMO_MODE, ApiError, requestApi, SESSION_ENDED } from '../lib/api/client';
+import { API_DEMO_MODE, ApiError, requestApi, serverReady, SESSION_ENDED } from '../lib/api/client';
 
 export interface AuthState {
   user: User | null;
@@ -83,6 +83,20 @@ const demoUser = API_DEMO_MODE
     })()
   : null;
 
+/** True when this browser kept a login that the server has not confirmed yet */
+export const hasSavedLogin = () => !API_DEMO_MODE && localStorage.getItem(tokenKey) !== null;
+
+/** Who the saved login belongs to. A server that is still starting gets the time it needs. */
+async function askWhoIAm(): Promise<AuthSession['user']> {
+  try {
+    return await requestApi<AuthSession['user']>('/me');
+  } catch (error) {
+    if (!(error instanceof ApiError) || error.code !== 'TIMEOUT') throw error;
+    await serverReady();
+    return requestApi<AuthSession['user']>('/me');
+  }
+}
+
 let sessionVersion = 0;
 let restoring: Promise<void> | undefined;
 
@@ -148,14 +162,14 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   },
 
   fetchCurrentUser: () => {
-    if (API_DEMO_MODE || !localStorage.getItem(tokenKey)) return Promise.resolve();
+    if (!hasSavedLogin()) return Promise.resolve();
     if (restoring) return restoring;
     const version = sessionVersion;
     restoring = (async () => {
       try {
         let user: AuthSession['user'];
         try {
-          user = await requestApi<AuthSession['user']>('/me');
+          user = await askWhoIAm();
         } catch (error) {
           const refresh_token = localStorage.getItem(refreshKey);
           if (!(error instanceof ApiError) || error.code !== 'HTTP_401' && error.code !== 'UNAUTHENTICATED' ||
